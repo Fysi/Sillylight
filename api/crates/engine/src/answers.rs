@@ -1,6 +1,8 @@
 //! Everyday questions: washing, windscreen, driest hour.
 
-use crate::{Label, Scene};
+use crate::{
+    Label, Scene, answers_driest::driest_hour, answers_washing::washing, answers_windscreen::windscreen,
+};
 use serde::{Deserialize, Serialize};
 use sl_core::{Between, Input, NearForecast, Patch, Say, Sunshine};
 
@@ -37,6 +39,6 @@ pub struct Inputs<'a> {
 }
 
 /// Always one of each kind, in the order to show them.
-pub fn answers(_scene: Scene<'_>, _inputs: Inputs<'_>) -> Vec<Answer> {
-    Vec::new()
+pub fn answers(scene: Scene<'_>, inputs: Inputs<'_>) -> Vec<Answer> {
+    vec![washing(scene, inputs), windscreen(scene, inputs), driest_hour(scene, inputs)]
 }
