@@ -19,6 +19,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +44,7 @@ import app.sillylight.core.api.Suggestions
 import app.sillylight.core.install.MomentLabel
 import app.sillylight.core.install.asked
 import app.sillylight.core.load.Screen
+import app.sillylight.core.moments.DayAndHours
 import app.sillylight.core.moments.inOrder
 import app.sillylight.core.moments.isOver
 import app.sillylight.core.moments.steps
@@ -175,16 +177,18 @@ private fun ColumnScope.Choices(
     offers.firstOrNull()?.let { next ->
         NextUp(next, times, shown.now, state.place, state.saving, { onWatch(next) }, { onChange(times.date(next.window.from)) })
     }
-    Heading(stringResource(R.string.moments_suggestions))
+    // Above the suggestions, because there can be a dozen of those.
+    FilledTonalButton({ onChange(null) }, ButtonDefaults.shapes()) { Text(stringResource(R.string.moments_another)) }
+    if (offers.size > 1) Heading(stringResource(R.string.moments_suggestions))
     for (offer in offers.drop(1)) {
         Card({ onChange(times.date(offer.window.from)) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = quietCard()) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(offer.name, style = MaterialTheme.typography.titleMediumEmphasized)
                 Text(span(times, offer.window, shown.now), style = MaterialTheme.typography.bodyMedium)
+                OneDay(offer, times, state.place, Modifier.padding(top = 10.dp).height(20.dp))
             }
         }
     }
-    FilledTonalButton({ onChange(null) }, ButtonDefaults.shapes()) { Text(stringResource(R.string.moments_another)) }
     Credits(shown.value.sources)
 }
 
@@ -213,7 +217,10 @@ private fun NextUp(
             Text(suggestion.name, Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.displaySmallEmphasized)
             Text(span(times, suggestion.window, now), style = MaterialTheme.typography.titleMedium)
             Text(place.name, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(20.dp))
+            // Sunrise and sunset can be the very colour of this card.
+            Surface(Modifier.padding(vertical = 16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+                OneDay(suggestion, times, place, Modifier.padding(16.dp).height(48.dp))
+            }
             WatchIt(saving, onWatch) {
                 FilledTonalButton(onChange, ButtonDefaults.shapesFor(LARGE), Modifier.heightIn(min = LARGE)) {
                     Text(stringResource(R.string.moments_change))
@@ -222,6 +229,11 @@ private fun NextUp(
         }
     }
 }
+
+/** How much of the light of that day it has, from midnight to midnight: the same picture as where the hours are picked. */
+@Composable
+private fun OneDay(suggestion: Suggestion, times: LocalTimes, place: Place, modifier: Modifier) =
+    DayOfLight(DayAndHours.of(suggestion.window, times), times, place.cell, until = 24, modifier.fillMaxWidth())
 
 /** The button that saves, what is happening after a tap on it, and why that did not work. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

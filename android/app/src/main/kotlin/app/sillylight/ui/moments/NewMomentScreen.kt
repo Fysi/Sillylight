@@ -1,8 +1,6 @@
 package app.sillylight.ui.moments
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +20,6 @@ import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SelectableDates
@@ -30,6 +27,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -39,11 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -59,14 +57,12 @@ import app.sillylight.core.load.Screen
 import app.sillylight.core.moments.DayAndHours
 import app.sillylight.core.moments.FURTHEST
 import app.sillylight.core.moments.canBeWatched
-import app.sillylight.core.moments.daylight
 import app.sillylight.core.time.DayLabel
 import app.sillylight.core.time.LocalTimes
 import app.sillylight.ui.common.Page
 import app.sillylight.ui.common.ScreenState
 import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.day
-import app.sillylight.ui.sky.toColor
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
@@ -94,10 +90,17 @@ fun NewMomentScreen(
         val times = remember(shown.value.timeZone) { LocalTimes(shown.value.timeZone) }
         val window = chosen.window(times)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            OutlinedTextField(
+            TextField(
                 name, Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.moments_name)) },
                 supportingText = { Text(stringResource(R.string.moments_name_about)) },
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
             )
             Part(stringResource(R.string.moments_day)) {
                 Text(LocalResources.current.day(DayLabel.OnDate(chosen.date)), style = MaterialTheme.typography.displaySmallEmphasized)
@@ -185,27 +188,19 @@ private fun PickHours(chosen: DayAndHours, times: LocalTimes, cell: CellPoint, o
         state.endValue = chosen.to.toFloat()
         state.startValue = chosen.from.toFloat()
     }
-    val dark = isSystemInDarkTheme()
-    val light = remember(chosen.date, cell, times, dark) { daylight(chosen.date, cell, times, dark).map { it.toColor() } }
-    val shade = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f)
+    val haptics = LocalHapticFeedback.current
     val from = times.clock(times.at(chosen.date, chosen.from))
     val to = times.clock(times.at(chosen.date, chosen.to))
     RangeSlider(
         state,
         onValueChange = {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             val start = it.start.roundToInt()
             onHours(if (start != chosen.from) chosen.startingAt(start) else chosen.endingAt(it.endInclusive.roundToInt()))
         },
         startThumb = { Thumb(from) },
         endThumb = { Thumb(to) },
-        track = {
-            Canvas(Modifier.fillMaxWidth().height(56.dp).clip(MaterialTheme.shapes.large)) {
-                drawRect(Brush.horizontalGradient(light))
-                val hour = size.width / last
-                drawRect(shade, size = Size(chosen.from * hour, size.height))
-                drawRect(shade, Offset(chosen.to * hour, 0f), Size(size.width - chosen.to * hour, size.height))
-            }
-        },
+        track = { DayOfLight(chosen, times, cell, until = DayAndHours.LATEST_HOUR, Modifier.fillMaxWidth().height(56.dp)) },
     )
     Box(Modifier.fillMaxWidth()) {
         for (hour in if (LocalDensity.current.fontScale > 1.3f) listOf(0, 24) else listOf(0, 12, 24)) {

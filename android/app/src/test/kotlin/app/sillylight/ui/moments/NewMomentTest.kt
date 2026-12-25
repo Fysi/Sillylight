@@ -2,6 +2,8 @@ package app.sillylight.ui.moments
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -58,8 +60,8 @@ class NewMomentTest {
     private val greenwich = NewMomentState().place
     private val wedding get() = NewMomentState(fresh(suggestions), DayAndHours(LocalDate(2027, 5, 1), 13, 22), greenwich)
 
-    private fun show(state: NewMomentState, name: String = "Wedding", onHours: (DayAndHours) -> Unit = {}, onDay: (LocalDate) -> Unit = {}) = compose.setContent {
-        Dressed { NewMomentScreen(state, TextFieldState(name), onRefresh = {}, onDay, onHours, onPlace = {}, onSave = {}, onBack = {}) }
+    private fun show(state: NewMomentState, name: String = "Wedding", onDay: (LocalDate) -> Unit = {}) = compose.setContent {
+        Dressed { NewMomentScreen(state, TextFieldState(name), onRefresh = {}, onDay, onHours = {}, onPlace = {}, onSave = {}, onBack = {}) }
     }
 
     // Pictures.
@@ -98,12 +100,18 @@ class NewMomentTest {
 
     @Test fun `each end of the hours says its time and can be moved without dragging`() {
         val picked = mutableListOf<DayAndHours>()
-        show(wedding, onHours = { picked += it })
+        val hand = Hand()
+        compose.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides hand) {
+                Dressed { NewMomentScreen(wedding, TextFieldState(), {}, {}, { picked += it }, {}, {}, {}) }
+            }
+        }
         compose.onNodeWithText("1pm to 10pm").performScrollTo()
         compose.onNode(hasContentDescription("1pm", substring = true)).performSemanticsAction(SemanticsActions.SetProgress) { set -> assertTrue(set(15f)) }
         assertEquals(DayAndHours(LocalDate(2027, 5, 1), 15, 22), picked.last())
         compose.onNode(hasContentDescription("10pm", substring = true)).performSemanticsAction(SemanticsActions.SetProgress) { set -> assertTrue(set(25f)) }
         assertEquals(DayAndHours(LocalDate(2027, 5, 1), 13, 25), picked.last())
+        assertEquals("a tick for each", picked.size, hand.ticks)
     }
 
     @Test fun `what has begun cannot be watched, and it says so`() {
