@@ -18,3 +18,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: ./verify secrets --strict
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The migrations are compared with main.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/worker/package-lock.json
+      - run: rustup toolchain install
+        working-directory: api
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: api
+      # The build tool that belongs to the worker crate. It takes minutes to compile and its folder names its version.
+      - uses: actions/cache@v6
+        with:
+          path: api/worker/.tools
+          key: worker-tools-${{ hashFiles('api/Cargo.toml') }}
+          restore-keys: worker-tools-
+      - run: npm --prefix api/worker ci
+      - run: ./verify api --strict

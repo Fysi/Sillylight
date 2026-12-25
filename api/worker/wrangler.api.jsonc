@@ -4,7 +4,6 @@
   "name": "sillylight-weather-api",
   "main": "build/ship/index.js",
   "compatibility_date": "2026-12-17",
-  "build": { "command": "node scripts/build.mjs ship", "watch_dir": ["src", "../crates"] },
   "observability": {
     // Queries hold somebody's cell. Invocation logs hold URLs, and the address and town of the caller.
     "redact_query_string": true,

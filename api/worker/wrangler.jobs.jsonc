@@ -4,7 +4,6 @@
   "name": "sillylight-weather-jobs",
   "main": "build/ship/index.js",
   "compatibility_date": "2026-12-17",
-  "build": { "command": "node scripts/build.mjs ship", "watch_dir": ["src", "../crates"] },
   "observability": {
     // The reasons are in wrangler.api.jsonc.
     "redact_query_string": true,

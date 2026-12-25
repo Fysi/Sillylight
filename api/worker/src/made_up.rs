@@ -15,12 +15,13 @@ use sl_core::{
     ports::{Caps, HttpRequest, Moment, MomentKind, Pace, Report, ReportKind, Spend},
     region::{Credited, Place, RegionInfo},
 };
-use sl_testkit::{TestOutlook, Testland, TestlandWords};
+use sl_testkit::{TestOutlook, TestScan, Testland, TestlandWords};
 
 pub const PROBE_PATH: &str = "/probe";
 
 pub fn add(parts: &mut Parts) {
-    parts.regions.push(Box::new(Testland::default()));
+    let scan = Some(TestScan::default());
+    parts.regions.push(Box::new(Testland { scan, ..Testland::default() }));
     parts.regions.push(Box::new(Probe));
     parts.books.push(Box::new(TestlandWords));
     parts.outlook = Box::new(TestOutlook { down: false });
