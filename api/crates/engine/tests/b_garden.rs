@@ -124,7 +124,10 @@ fn a_gap_between_houses_is_wide_enough_or_it_is_not() {
     for date in
         ["2026-11-10", "2026-11-25", "2026-12-10", "2026-12-25", "2026-12-26", "2027-01-10", "2027-02-10"]
     {
-        assert_eq!(day_at(date, &narrow).season, Season::Returns { earliest: back, latest: back }, "{date}");
+        let day = day_at(date, &narrow);
+        assert_eq!(day.season, Season::Returns { earliest: back, latest: back }, "{date}");
+        // Not together with an invitation to sit in it today.
+        assert_eq!(day.lines, [Say::SunReturns { earliest: back, latest: back }], "{date}");
         assert_eq!(day_at(date, &wide).season, Season::AllYear, "{date}");
     }
 

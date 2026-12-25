@@ -16,9 +16,10 @@ use sl_patch::{
 
 /// Every answer comes in steps of five minutes, because finer would be false.
 pub const STEP_SECS: i64 = BLOCK_MINUTES as i64 * MINUTE;
-/// A spot counts as sunny from three steps, 15 minutes in the day. Less is a gleam between two chimneys. Our
-/// judgement.
-pub const SUNNY_STEPS: usize = 3;
+/// A spot counts as sunny from 15 minutes in the day. Less is a gleam between two chimneys. Our judgement.
+const SUNNY_SECS: i64 = 15 * MINUTE;
+/// Steps in a row that must be that long. A step is looked at once, so three can be as short as 10 minutes.
+pub const SUNNY_STEPS: usize = (SUNNY_SECS / STEP_SECS) as usize + 1;
 /// The sun is back on a patch when this share of its points is sunny again. The same share as below which
 /// `sl_patch::sunlight` calls it shade. Our judgement.
 const SUNNY_SHARE: u32 = 4;
@@ -72,13 +73,12 @@ fn lit(skylines: &[Skyline], sun: &SunPosition) -> Lit {
     if sun.altitude <= 0.0 { 0 } else { skylines.iter().enumerate().map(bit).sum() }
 }
 
-/// The points that get at least [`SUNNY_STEPS`] worth of sun on the local day that starts at `from`.
+/// The points that get at least [`SUNNY_SECS`] of sun on the local day that starts at `from`.
 ///
 /// Timed to the second. In whole steps, a gap between houses that lets the sun through for 14 minutes would be sunny on
 /// some days and not on others, depending on how the steps fall. Works outwards from midday and stops at the first dark
 /// step or once every point has had enough, which makes a year cheap.
 fn sunny_points(from: UnixTime, at: LatLon, skylines: &[Skyline]) -> Lit {
-    let enough = SUNNY_STEPS as i64 * STEP_SECS;
     let everything = (0..skylines.len()).fold(0, |all, point| all | (1 << point));
     let noon = solar_noon(from.plus(DAY / 2), at);
     let mut sunny = 0;
@@ -91,7 +91,7 @@ fn sunny_points(from: UnixTime, at: LatLon, skylines: &[Skyline]) -> Lit {
             for (point, (skyline, had)) in skylines.iter().zip(&mut had).enumerate() {
                 if !is_lit(sunny, point) {
                     *had += lit_between(skyline, last, next);
-                    sunny |= Lit::from(*had >= enough) << point;
+                    sunny |= Lit::from(*had >= SUNNY_SECS) << point;
                 }
             }
             last = next;
