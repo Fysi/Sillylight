@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The first frame before Compose draws: close to the shader's upper sky, so there is no flash. -->
+    <color name="first_frame">#1A3F7A</color>
+    <color name="icon_background">#2F6FC4</color>
+</resources>

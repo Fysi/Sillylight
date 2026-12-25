@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icons use only the alpha channel, so the eyes are holes and the fence has gaps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M54,28.5v-4.5 M43.2,31.3l-2.3,-3.9 M64.8,31.3l2.3,-3.9 M35.3,39.2l-3.9,-2.3 M72.7,39.2l3.9,-2.3 M32.5,50h-4.5 M75.5,50h4.5" />
+    <group>
+        <!-- The sun stops just short of the picket tops, following their zigzag. -->
+        <clip-path android:pathData="M0,0h108v61.5l-7.5,-7.5l-7.75,7.75l-7.75,-7.75l-7.75,7.75l-7.75,-7.75l-7.75,7.75l-7.75,-7.75l-7.75,7.75l-7.75,-7.75l-7.75,7.75l-7.75,-7.75l-7.75,7.75l-7.75,-7.75l-7.5,7.5z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,33.5a17,17 0 1,0 0.01,0z M47.5,40.5a4.7,5.7 0 1,0 0.01,0z M61,40.5a4.7,5.7 0 1,0 0.01,0z" />
+    </group>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49.7,43.4a2.4,2.9 0 1,0 0.01,0z M63.2,43.4a2.4,2.9 0 1,0 0.01,0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M1.5,63l6,-6l6,6v45h-12z M17,63l6,-6l6,6v45h-12z M32.5,63l6,-6l6,6v45h-12z M48,63l6,-6l6,6v45h-12z M63.5,63l6,-6l6,6v45h-12z M79,63l6,-6l6,6v45h-12z M94.5,63l6,-6l6,6v45h-12z" />
+</vector>

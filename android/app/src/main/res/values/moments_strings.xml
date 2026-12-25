@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="moments_none">You are not watching anything yet.</string>
+    <string name="moments_suggestions">Suggestions</string>
+    <string name="moments_unnamed">A moment</string>
+    <string name="moments_span">%1$s, %2$s to %3$s</string>
+    <string name="moments_watch">Watch %1$s</string>
+    <string name="moments_stop">Stop watching %1$s</string>
+</resources>

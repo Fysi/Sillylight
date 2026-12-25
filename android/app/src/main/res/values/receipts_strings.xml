@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipts_here">The last fortnight here</string>
+    <string name="receipts_region">Everywhere we forecast</string>
+    <string name="receipts_check">%1$s: we said %2$d%%. %3$s</string>
+    <string name="receipts_pending">Not measured yet.</string>
+    <string name="receipts_not_measured">The measurements were not good enough to tell.</string>
+    <string name="receipts_rained">It rained.</string>
+    <string name="receipts_stayed_dry">It stayed dry.</string>
+    <string name="receipts_gauge">Measured by %1$s, %2$.1f km away.</string>
+    <string name="receipts_radar">Measured by radar.</string>
+    <string name="receipts_replayed">Worked out afterwards from archived forecasts.</string>
+    <plurals name="receipts_region_live">
+        <item quantity="one">Live, over %1$d day</item>
+        <item quantity="other">Live, over %1$d days</item>
+    </plurals>
+    <plurals name="receipts_region_replayed">
+        <item quantity="one">Worked out afterwards, over %1$d day</item>
+        <item quantity="other">Worked out afterwards, over %1$d days</item>
+    </plurals>
+    <plurals name="receipts_bin">
+        <item quantity="one">When we said about %1$.0f%%, it rained on %2$d out of %3$d day.</item>
+        <item quantity="other">When we said about %1$.0f%%, it rained on %2$d out of %3$d days.</item>
+    </plurals>
+</resources>

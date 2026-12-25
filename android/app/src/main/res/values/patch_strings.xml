@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="patch_about">Drop a pin on your garden, balcony or yard and see when the sun reaches it.</string>
+    <string name="patch_example">Try it on the Royal Observatory</string>
+    <string name="patch_making">Working out the sky from here</string>
+    <string name="patch_preparing">The laser scan of this area is on its way. We will keep asking while this is open.</string>
+    <string name="patch_not_covered">There is no laser scan we can use here.</string>
+    <string name="patch_make_again">Make it again</string>
+    <string name="patch_forget">Delete this patch</string>
+    <string name="patch_survey">Scan: %1$s, flown %2$s.</string>
+    <string name="patch_open_sky">Open sky from the middle: %1$.0f%%.</string>
+    <string name="patch_sun">%1$s, sun from %2$s to %3$s under a clear sky.</string>
+    <string name="patch_all_year">Some sun all year.</string>
+    <string name="patch_never">The sun never gets here.</string>
+    <string name="patch_leaves">The sun leaves from about %1$s.</string>
+    <string name="patch_returns">The sun comes back from about %1$s.</string>
+    <string name="patch_season_unknown">We cannot say how this changes through the year.</string>
+</resources>

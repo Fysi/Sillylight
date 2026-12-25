@@ -1,0 +1,126 @@
+package app.sillylight.ui.moments
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import app.sillylight.Deletion
+import app.sillylight.app
+import app.sillylight.container
+import app.sillylight.core.api.ApiError
+import app.sillylight.core.api.Moments
+import app.sillylight.core.api.Suggestion
+import app.sillylight.core.api.Suggestions
+import app.sillylight.core.install.asked
+import app.sillylight.core.load.Screen
+import app.sillylight.ui.Dressed
+import app.sillylight.ui.PHONE
+import app.sillylight.ui.SERVER_ERROR
+import app.sillylight.ui.SMALL_PHONE
+import app.sillylight.ui.assertUsable
+import app.sillylight.ui.await
+import app.sillylight.ui.fixture
+import app.sillylight.ui.fresh
+import app.sillylight.ui.photograph
+import app.sillylight.ui.settings.SettingsViewModel
+import app.sillylight.ui.stale
+import app.sillylight.ui.texts
+import kotlin.time.Duration.Companion.days
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = PHONE)
+class MomentsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val moments get() = fixture(Moments.serializer(), "moments")
+    private val suggestions get() = fixture(Suggestions.serializer(), "suggestions")
+    private val good get() = MomentsState(fresh(moments), fresh(suggestions), mapOf(moments.moments[0].asked to "Barbecue"))
+
+    @Composable
+    private fun Moments(state: MomentsState, onWatch: (Suggestion) -> Unit = {}, onStop: (String) -> Unit = {}) = Dressed {
+        MomentsScreen(state, onRefresh = {}, onWatch, onStop, onSettings = {})
+    }
+
+    // Pictures.
+
+    @Test fun light() = picture("moments-light", good)
+
+    @Test @Config(qualifiers = "+night") fun dark() = picture("moments-dark", good)
+
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun `double text on the smallest phone`() = picture("moments-small-text-2x", good)
+
+    @Test fun offline() = picture("moments-offline", good.copy(moments = stale(moments)))
+
+    @Test fun failed() = picture("moments-failed", MomentsState(Screen.Failed(SERVER_ERROR), Screen.Failed(SERVER_ERROR)))
+
+    private fun picture(name: String, state: MomentsState) {
+        compose.setContent { Moments(state) }
+        compose.photograph(name)
+        compose.assertUsable()
+    }
+
+    // What it says.
+
+    @Test fun `each button does its own thing`() {
+        val watched = mutableListOf<String>()
+        val stopped = mutableListOf<String>()
+        compose.setContent { Moments(good, { watched += it.name }, { stopped += it }) }
+        compose.onNodeWithText("Stop watching A moment").performScrollTo().performClick()
+        compose.onNodeWithText("Watch Easter Monday").performScrollTo().performClick()
+        assertEquals(listOf("example-2"), stopped)
+        assertEquals(listOf("Easter Monday"), watched)
+    }
+
+    @Test fun `a suggestion that has begun is gone, and yesterday's answer too`() {
+        compose.setContent { Moments(good.copy(moments = stale(moments, 8.days), suggestions = stale(suggestions, 8.days))) }
+        val texts = compose.texts()
+        assertTrue("$texts", texts.none { it == "Watch New Year's Day" } && "Watch Easter Monday" in texts)
+        assertTrue("$texts", moments.moments.flatMap { it.lines }.none { it.text in texts })
+    }
+
+    // Where it comes from.
+
+    @Test fun `looking does not make an install, and saving makes one`() {
+        val model = MomentsViewModel(app.container)
+        model.state.await("nothing yet") { (it.moments as? Screen.Fresh)?.value?.moments?.isEmpty() == true && it.suggestions is Screen.Fresh }
+        assertEquals(listOf("GET /v1/moments/suggestions"), app.fixtures.asked)
+
+        model.watch(suggestions.suggestions[0])
+        val state = model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 2 }
+        assertEquals(listOf("POST /v1/installs", "POST /v1/moments", "GET /v1/moments"), app.fixtures.asked.drop(1))
+        assertEquals(listOf("New Year's Day"), state.names.values.toList())
+    }
+
+    @Test fun `after deleting my data an open screen has nothing left to show`() {
+        val model = MomentsViewModel(app.container)
+        model.state.await("nothing yet") { it.suggestions is Screen.Fresh }
+        model.watch(suggestions.suggestions[0])
+        model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 2 }
+        val settings = SettingsViewModel(app.container)
+        settings.deleteMyData()
+        settings.deletion.await("the end of it") { it == Deletion.Done }
+        val state = model.state.await("nothing") { (it.moments as? Screen.Fresh)?.value?.moments?.isEmpty() == true }
+        assertTrue(state.names.isEmpty())
+    }
+
+    @Test fun `a tap that does not work says why`() {
+        val model = MomentsViewModel(app.container)
+        model.state.await("nothing yet") { it.moments is Screen.Fresh }
+        app.fixtures.brokenWith = 0
+        model.watch(suggestions.suggestions[0])
+        val state = model.state.await("a problem") { it.problem != null }
+        assertEquals(ApiError.Offline, state.problem)
+        assertTrue(state.names.isEmpty())
+    }
+}

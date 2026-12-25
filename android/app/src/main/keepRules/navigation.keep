@@ -1,0 +1,3 @@
+# Android saves the open screens by class name and may hand them back to a newer version of the app.
+# `checkNavigationNames` in build.gradle.kts fails if this stops working.
+-keepnames class * implements androidx.navigation3.runtime.NavKey

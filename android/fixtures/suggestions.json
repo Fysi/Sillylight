@@ -1,0 +1,11 @@
+{
+ "time_zone": "Europe/London",
+ "suggestions": [
+  {"name": "New Year's Day", "window": {"from": "2027-01-01T09:00:00Z", "to": "2027-01-01T17:00:00Z"}},
+  {"name": "Easter Monday", "window": {"from": "2027-03-29T08:00:00Z", "to": "2027-03-29T16:00:00Z"}},
+  {"name": "Early May bank holiday", "window": {"from": "2027-05-03T08:00:00Z", "to": "2027-05-03T16:00:00Z"}}
+ ],
+ "sources": [
+  {"id": "example-holidays", "name": "Example bank holidays", "url": "https://example.com/example-holidays", "class": "open", "licence": "None. This is invented.", "licence_url": "https://example.com/licence", "credit": "Example bank holidays: made up for testing. Not real weather.", "modified": true}
+ ]
+}
