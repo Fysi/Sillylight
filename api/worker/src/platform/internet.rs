@@ -49,12 +49,10 @@ async fn open(request: HttpRequest) -> Result<Exchange, Fault> {
     let reply = web_sys::Response::from(reply.map_err(|_| broken(&deadline))?);
     let headers: Vec<_> = Headers(reply.headers()).entries().collect();
     let chunks = reply.body().map(|body| ReadableStream::from_raw(body.unchecked_into()).into_stream());
-    let promised = promised_bytes(&headers);
-    if promised.is_some_and(|size| size > max_bytes) {
+    if promised_bytes(&headers).is_some_and(|size| size > max_bytes) {
         return Err(Fault::TooLarge);
     }
-    let body =
-        Body { chunks: SendWrapper(chunks), deadline, room: max_bytes, missing: promised.unwrap_or(0) };
+    let body = Body { chunks: SendWrapper(chunks), deadline, room: max_bytes };
     Ok(Exchange { status: reply.status(), headers, body })
 }
 
@@ -86,15 +84,14 @@ fn broken(deadline: &AbortSignal) -> Fault {
 
 /// A body on its way in. Dropping it cancels the rest.
 ///
-/// This reads the stream itself, because `worker::ByteStream` takes some broken connections for the end.
+/// This reads the stream itself, because `worker::ByteStream` takes some broken connections for the end. A body that
+/// is shorter than its `content-length` needs no check here: the runtime fails the stream.
 struct Body {
     /// `None` for a reply without a body, and once it has ended or failed.
     chunks: SendWrapper<Option<IntoStream<'static>>>,
     deadline: AbortSignal,
     /// Bytes we still accept.
     room: usize,
-    /// Bytes the server still owes us.
-    missing: usize,
 }
 
 #[async_trait]
@@ -105,11 +102,9 @@ impl ByteStream for Body {
         let bytes = match read.into_send().await.map(|read| read.0) {
             Some(Ok(chunk)) => Bytes::from(Uint8Array::new(&chunk).to_vec()),
             Some(Err(_)) => return Err(broken(&self.deadline)),
-            None if self.missing > 0 => return Err(Fault::Network),
             None => return Ok(None),
         };
         self.room = self.room.checked_sub(bytes.len()).ok_or(Fault::TooLarge)?;
-        self.missing = self.missing.saturating_sub(bytes.len());
         self.chunks.0 = Some(chunks.0);
         Ok(Some(bytes))
     }
