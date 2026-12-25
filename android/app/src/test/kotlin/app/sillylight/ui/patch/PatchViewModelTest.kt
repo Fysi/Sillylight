@@ -4,6 +4,7 @@ import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.GardenDay
+import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Place
 import app.sillylight.core.api.PlaceKind
 import app.sillylight.core.api.StandingOn
@@ -223,6 +224,19 @@ class PatchViewModelTest {
         app.fixtures.instead["POST /v1/patches/preview"] = """{"status": "not_covered"}"""
         keep(Garden(OBSERVATORY, StandingOn.Ground, Greenwich.patch))
         PatchViewModel(app.container).awaitA<PatchState.Made>("no picture") { it.picture is PatchState.Picture.Missing }
+    }
+
+    @Test fun `the kept picture is not used for a pin somewhere else`() {
+        fun asked() = app.fixtures.asked.count { it == "POST /v1/patches/preview" }
+        keep(Garden(OBSERVATORY, StandingOn.Ground, Greenwich.patch))
+        val model = PatchViewModel(app.container)
+        model.awaitThePicture()
+        model.state.await("a copy") { files("relief") == 1 }
+        assertEquals(1, asked())
+        // By the river, a kilometre away. The app was closed before the picture of that came.
+        keep(Garden(Pin(51.4826, -0.0077), StandingOn.Ground, Greenwich.patch))
+        PatchViewModel(app.container).awaitThePicture()
+        assertTrue("asked again", asked() > 1)
     }
 
     @Test fun `a new patch takes what was said about the old one with it`() {
