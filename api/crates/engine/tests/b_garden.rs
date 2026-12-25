@@ -108,16 +108,44 @@ fn the_sun_comes_back_over_a_wall_at_the_equinox() {
 }
 
 /// Between two houses the sun shines for up to 14 minutes and 15 seconds a day all winter. That is under a quarter of
-/// an hour on every day until 25 March, when it clears the roofs.
+/// an hour on every day until 25 March, when it clears the roofs. Through a gap one degree wider it is never less than 15
+/// minutes and 18 seconds. Both from DE421 again, in steps of 3 seconds.
 #[test]
-fn a_gap_that_is_too_narrow_stays_too_narrow() {
-    let gap = patch(&[((0.0, 0.0), &|bearing| if (bearing - 180.0).abs() < 1.75 { 0.0 } else { 40.0 })]);
+fn a_gap_between_houses_is_wide_enough_or_it_is_not() {
+    let gap = |degrees: f64, middle: f64| {
+        move |bearing: f64| {
+            let aside = (bearing - middle + 180.0).rem_euclid(360.0) - 180.0;
+            if aside.abs() < degrees / 2.0 { 0.0 } else { 40.0 }
+        }
+    };
+    let (narrow, wide) = (gap(3.5, 180.0), gap(4.5, 180.0));
+    let (narrow, wide) = (patch(&[((0.0, 0.0), &narrow)]), patch(&[((0.0, 0.0), &wide)]));
     let back = t("2027-03-25T00:00:00Z");
     for date in
         ["2026-11-10", "2026-11-25", "2026-12-10", "2026-12-25", "2026-12-26", "2027-01-10", "2027-02-10"]
     {
-        assert_eq!(day_at(date, &gap).season, Season::Returns { earliest: back, latest: back }, "{date}");
+        assert_eq!(day_at(date, &narrow).season, Season::Returns { earliest: back, latest: back }, "{date}");
+        assert_eq!(day_at(date, &wide).season, Season::AllYear, "{date}");
     }
+
+    // As far south, where the noon sun is due north, with one edge of the gap at 0 degrees.
+    let north = gap(4.5, 2.0);
+    let cell = sl_core::Cell::parse("-51.48", "0").unwrap();
+    let scene = sl_engine::Scene { cell, ..at_greenwich("2027-06-21T12:00:00Z") };
+    let day = garden(scene, &patch(&[((0.0, 0.0), &north)]), scene.now, None).unwrap();
+    assert_eq!(day.season, Season::AllYear);
+}
+
+/// The range is about this winter. One spot of these sees the sun only through a gap, which it crosses too fast from 11
+/// March, and that is another matter.
+#[test]
+fn a_season_ends_when_the_patch_changes_back() {
+    let slot = |bearing: f64| if (bearing - 180.0).abs() < 2.25 { 0.0 } else { 63.0 };
+    let mut points: Vec<Point<'_>> = vec![((0.0, 0.0), &|_| 19.0); 7];
+    points.push(((2.0, 2.0), &slot));
+    let day = day_at("2027-06-21", &patch(&points));
+    let leaves = t("2027-11-20T00:00:00Z");
+    assert_eq!(day.season, Season::Leaves { earliest: leaves, latest: leaves });
 }
 
 /// One corner that keeps a gleam of winter sun must not hide the day it comes back to the rest.
@@ -211,15 +239,15 @@ fn sunny_hours_are_joined_to_the_chance_of_a_clear_sky() {
 #[test]
 fn a_scan_with_gaps_makes_no_promises() {
     let mut garden = patch(&[((0.0, 0.0), &open)]);
-    garden.coverage = 0.6;
+    garden.coverage = 0.89;
     let day = day_at("2027-06-21", &garden);
     assert_eq!((day.season, day.best_seat), (Season::Unknown, None));
-    assert_eq!(day.lines, [Say::ScanHasGaps { coverage_pct: 60 }]);
+    assert_eq!(day.lines, [Say::ScanHasGaps { coverage_pct: 89 }]);
     garden.covered_by_m = Some(2.5);
     let overhead = Say::Overhead { height_m: 2.5 };
     assert_eq!(
         day_at("2027-06-21", &garden).lines,
-        [Say::ScanHasGaps { coverage_pct: 60 }, overhead.clone()]
+        [Say::ScanHasGaps { coverage_pct: 89 }, overhead.clone()]
     );
     garden.coverage = 1.0;
     assert_eq!(day_at("2027-06-21", &garden).lines[0], overhead);
