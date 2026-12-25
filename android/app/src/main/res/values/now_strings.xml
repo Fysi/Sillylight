@@ -41,6 +41,10 @@
     <!-- Somebody new -->
     <string name="now_fortnight">The last fortnight here</string>
     <string name="now_fortnight_key">Bars are the chance of rain we gave the evening before. A filled drop means that it rained.</string>
+    <!-- One day of the picture, read aloud -->
+    <string name="now_fortnight_rained">%1$s: we said %2$d%%, and it rained.</string>
+    <string name="now_fortnight_dry">%1$s: we said %2$d%%, and it did not rain.</string>
+    <string name="now_fortnight_unmeasured">%1$s: we said %2$d%%, and it is not known what fell.</string>
     <string name="now_fortnight_none">We have not checked any days here yet.</string>
     <string name="now_find_garden">Find your garden</string>
     <string name="now_not_now">Not now</string>

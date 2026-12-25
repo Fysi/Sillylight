@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -409,6 +410,15 @@ class NowTest {
         compose.onNodeWithText("Find your garden").performScrollTo().performClick()
         compose.onNodeWithText("Not now").performScrollTo().performClick()
         assertEquals(listOf("garden", "welcomed"), knocks.heard)
+    }
+
+    @Test fun `the picture of the fortnight is there in words, day by day`() {
+        val receipts = fixture(Receipts.serializer(), "receipts")
+        show(everything.copy(fortnight = fresh(receipts)))
+        val words = compose.onNode(hasContentDescription("we said", substring = true)).performScrollTo()
+            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals(receipts.here.size, "we said".toRegex().findAll(words).count())
+        assertTrue(words, "Thu 24 Dec: we said" in words && "it rained" in words && "it did not rain" in words && "not known" in words)
     }
 
     @Test fun `the way to the garden is there when the fortnight is not`() {

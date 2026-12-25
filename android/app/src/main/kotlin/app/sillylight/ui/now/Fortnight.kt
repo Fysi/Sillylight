@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -22,7 +23,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -30,6 +33,8 @@ import app.sillylight.R
 import app.sillylight.core.api.Check
 import app.sillylight.core.api.Receipts
 import app.sillylight.core.load.Screen
+import app.sillylight.core.time.DayLabel
+import app.sillylight.ui.common.day
 import app.sillylight.ui.common.words
 
 /** For somebody who has just told us where they live: how we did there, and the way to their garden. */
@@ -59,7 +64,18 @@ internal fun Fortnight(receipts: Screen<Receipts>, doors: NowDoors) {
 @Composable
 private fun Checks(days: List<Check>) {
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
-    Canvas(Modifier.fillMaxWidth().height(84.dp)) {
+    val resources = LocalResources.current
+    val words = remember(days, resources) {
+        days.joinToString(" ") { day ->
+            val what = when (day.happened) {
+                true -> R.string.now_fortnight_rained
+                false -> R.string.now_fortnight_dry
+                null -> R.string.now_fortnight_unmeasured
+            }
+            resources.getString(what, resources.day(DayLabel.OnDate(day.date)), day.saidPct)
+        }
+    }
+    Canvas(Modifier.fillMaxWidth().height(84.dp).semantics { contentDescription = words }) {
         val step = size.width / days.size
         val wide = (step - 4.dp.toPx()).coerceAtMost(20.dp.toPx())
         val dot = 5.dp.toPx()
