@@ -40,8 +40,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Paints the sky edge to edge. [textBottom] is the fraction of the height that bare white text covers, and [visible]
- * the fraction that nothing lies on top of. The weather is [moving] while there is enough of it to see. All are read while drawing, so dragging the day, measuring the text
- * and scrolling never recompose anything.
+ * the fraction that nothing lies on top of. The weather is [moving] while there is enough of it to see. All are read
+ * while drawing, so dragging the day, measuring the text and scrolling never recompose anything.
  *
  * Android 13 and up get the shader. Android 12, and any phone whose driver rejects the shader, get a gradient made from
  * the same colours.

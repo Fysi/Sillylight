@@ -185,7 +185,7 @@ private fun PlaceRows(places: List<Place>, onChoose: (Place) -> Unit, onForget: 
 }
 
 @Composable
-private fun rowColours() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+private fun rowColours() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
 
 private val PlaceKind.words: Int?
     get() = when (this) {
