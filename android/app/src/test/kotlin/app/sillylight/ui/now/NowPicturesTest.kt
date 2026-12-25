@@ -96,9 +96,15 @@ class NowPicturesTest {
     @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
     fun `the first time in double text`() = picture("first-small-text-2x", everything.copy(chosen = false))
 
-    @Test fun `somebody new`() = picture("new", everything.copy(fortnight = fresh(fixture(Receipts.serializer(), "receipts")))) {
-        compose.onNode(hasScrollAction()).performScrollToIndex(2)
-    }
+    private val new get() = everything.copy(fortnight = fresh(fixture(Receipts.serializer(), "receipts")))
+
+    @Test fun `somebody new`() = picture("new", new)
+
+    @Test @Config(qualifiers = SMALL_PHONE) fun `somebody new on the smallest phone`() = picture("small-new", new)
+
+    @Test @Config(qualifiers = SMALL_PHONE) fun `the smallest phone`() = picture("small")
+
+    @Test @Config(qualifiers = TABLET) fun `somebody new on a tablet`() = picture("tablet-new", new)
 
     @Test fun hazard() = picture("hazard", hazard)
 
@@ -113,7 +119,14 @@ class NowPicturesTest {
     ) { compose.onNode(hasScrollAction()).performScrollToIndex(2) }
 
     private val warned = forecast.warnings.copy(status = WarningStatus.Active, active = listOf("Yellow warning of wind"))
-    private val hazard = everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, warnings = warned)))
+    private val hazard = everything.copy(
+        forecast = fresh(
+            forecast.copy(
+                mood = Mood.Hazard, warnings = warned,
+                hours = forecast.hours.mapIndexed { n, hour -> if (n in 6..14) hour.copy(snowPct = 5 * n, lightningPct = 10 * (n / 5)) else hour },
+            ),
+        ),
+    )
 
     @Test fun offline() = picture("offline", everything.copy(forecast = stale(forecast)))
 

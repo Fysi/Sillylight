@@ -56,7 +56,6 @@ import app.sillylight.ui.common.words
 fun Rest(state: NowState, sky: Screen<Sky>, hand: DayHand?, doors: NowDoors) {
     val forecast = state.forecast
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        state.fortnight?.let { Fortnight(it, doors) }
         if (forecast is Screen.Shown) WarningsInForce(forecast)
         Part(state.outlook) { SecondOpinion(it) }
         Part(state.answers) { AnswerList(it) }

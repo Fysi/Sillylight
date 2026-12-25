@@ -1,5 +1,6 @@
 package app.sillylight.ui.now
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,8 +41,9 @@ import app.sillylight.ui.common.words
 /** For somebody who has just told us where they live: how we did there, and the way to their garden. */
 @Composable
 internal fun Fortnight(receipts: Screen<Receipts>, doors: NowDoors) {
-    Surface(Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
-        Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
+    Surface(Modifier.fillMaxWidth().padding(bottom = 16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
+        // It grows when the receipts arrive, and the day under it moves along.
+        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Part(receipts) { shown ->
                 val checks = shown.value.here.filter { it.happened != null }
                 Text(stringResource(R.string.now_fortnight), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLargeEmphasized)

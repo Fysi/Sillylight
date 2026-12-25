@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.Insets
@@ -62,7 +64,9 @@ class FirstRunTest {
         compose.onNodeWithText("Greenwich, London").performClick()
         sees("Dry for the new bike, wet for the washing up.")
         sees("The last fortnight here")
-        compose.onNodeWithText("Find your garden").performScrollTo().performClick()
+        // On the first screen, or somebody who has just arrived does not know that there is more.
+        compose.onNode(hasScrollAction()).performScrollToIndex(0)
+        compose.onNodeWithText("Find your garden").assertIsDisplayed().performClick()
         compose.onNode(hasText("Patch") and isSelectable()).assertIsSelected()
         compose.onNode(hasText("Now") and isSelectable()).performClick()
         sees("A second opinion")

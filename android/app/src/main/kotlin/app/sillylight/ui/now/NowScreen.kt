@@ -151,11 +151,16 @@ private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpa
                             .padding(top = 8.dp),
                         shape = SHEET, color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        LazyColumn(contentPadding = sheetPadding()) { item { Rest(state, sky, hand, doors) } }
+                        LazyColumn(contentPadding = sheetPadding()) {
+                            item { state.fortnight?.let { Fortnight(it, doors) } }
+                            item { Rest(state, sky, hand, doors) }
+                        }
                     }
                 }
             } else {
                 SkyAndSheet(state, hand, ::skyNow, doors) { heroGone ->
+                    // First, or somebody who has just arrived does not see that there is more.
+                    state.fortnight?.let { Fortnight(it, doors) }
                     Hours(state.forecast, hand, doors, readsAloud = heroGone)
                     Rest(state, sky, hand, doors)
                 }
