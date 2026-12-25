@@ -13,7 +13,7 @@ use sl_core::{
     ExactPin, Job, LatLon, Patch, PatchMaker, Ports, Preview, Region, Result, Scan,
     scan::{PatchPoint, StandingOn},
 };
-use sl_patch::{solar::sun_position, sunlight::Day};
+use sl_patch::solar::sun_position;
 use sl_region_gb::Gb;
 use sl_testkit::{NOON, World, reply};
 
@@ -39,7 +39,7 @@ pub struct Spot {
     north: (f64, f64),
 }
 
-/// The Flamsteed House corner of Greenwich Park, inside England's square TQ3575.
+/// The Royal Observatory, inside England's square TQ3575.
 pub const GREENWICH: Spot = Spot {
     e: 538_888.5,
     n: 177_320.5,
@@ -48,12 +48,16 @@ pub const GREENWICH: Spot = Spot {
     north: (0.000_898_62, 0.000_039_31),
 };
 
-/// South Quay in the Isle of Dogs is not here: this is the middle of Greenwich Park's eastern neighbour, 4.5 m
-/// inside TQ3575 with TQ4075 beyond.
-pub const SEAM: Spot =
-    Spot { e: 539_995.5, n: 177_320.5, at: LatLon { lat: 51.477_528_23, lon: 0.014_532_50 }, ..GREENWICH };
+/// The water of West India South Dock at Canary Wharf, 4.5 m inside TQ3575 with TQ3580 to the north.
+pub const SEAM: Spot = Spot {
+    e: 537_600.5,
+    n: 179_995.5,
+    at: LatLon { lat: 51.502_153_56, lon: -0.018_889_49 },
+    east: (-0.000_024_36, 0.001_439_84),
+    north: (0.000_898_64, 0.000_039_00),
+};
 
-/// Holyrood Park in Edinburgh, inside Scotland's phase 5 square NT27SE.
+/// The slope of Holyrood Park in Edinburgh, inside Scotland's phase 5 square NT27SE.
 pub const HOLYROOD: Spot = Spot {
     e: 326_500.25,
     n: 672_700.25,
@@ -68,6 +72,10 @@ impl Spot {
         let shift = |e: f64, n: f64| (east * e + north * n) / 100.0;
         let (lat, lon) = (shift(self.east.0, self.north.0), shift(self.east.1, self.north.1));
         ExactPin::new(self.at.lat + lat, self.at.lon + lon).unwrap()
+    }
+
+    pub fn grid(&self) -> (f64, f64) {
+        (self.e, self.n)
     }
 
     pub fn lat_lon(&self) -> LatLon {
@@ -101,8 +109,9 @@ impl Scans {
     /// Holyrood, in half-metre cells with the publisher's smaller versions.
     pub fn holyrood(above: impl Fn(f64, f64) -> f32) -> Self {
         let scans = Self::none();
-        let square =
-            |at: &dyn Fn(f64, f64) -> f32| geotiff(325_000.0, 670_000.0, 5000.0, &[0.5, 1.0], HOLYROOD, at);
+        let square = |at: &dyn Fn(f64, f64) -> f32| {
+            geotiff::<128>(325_000.0, 670_000.0, 5000.0, &[0.5, 1.0], HOLYROOD.grid(), at)
+        };
         let surface = square(&|e, n| GROUND + above(e - HOLYROOD.e, n - HOLYROOD.n));
         let phase_5 = format!("{SCOTLAND}lidar/phase-5/");
         scans.world.serve(&format!("{phase_5}dsm/27700/gridded/NT27SE_50CM_DSM_PHASE5.tif"), 200, surface);
@@ -168,43 +177,36 @@ pub fn height_at(point: &PatchPoint, bearing: f64) -> f64 {
     f64::from(point.skyline_cdeg[i]) / 100.0
 }
 
-/// 20 March, 21 June and 21 December 2027, from midnight UTC.
-pub const MARCH: i64 = 1_805_500_800;
+/// 21 June and 21 December 2027, from midnight UTC.
 pub const JUNE: i64 = 1_813_536_000;
 pub const DECEMBER: i64 = 1_829_347_200;
 
 /// Minutes in one day when the middle of the sun is above the skyline.
 pub fn sun_minutes(point: &PatchPoint, day: i64, at: LatLon) -> usize {
-    let day = Day { start_unix: day, minutes: 1440 };
-    let suns = sl_patch::sunlight::sun_track(day, at);
-    suns.iter().filter(|sun| sun.altitude > height_at(point, sun.azimuth).max(0.0)).count()
-}
-
-pub fn sun_now(unix: i64, at: LatLon) -> f64 {
-    sun_position(unix, at).azimuth
+    let suns = (0..1440).map(|minute| sun_position(day + minute * 60, at));
+    suns.filter(|sun| sun.altitude > height_at(point, sun.azimuth)).filter(|sun| sun.altitude > 0.0).count()
 }
 
 /// An English 5 km square of 1 m cells, by its south-west corner.
 pub fn english(west: f64, south: f64, near: Spot, at: impl Fn(f64, f64) -> f32) -> Vec<u8> {
-    geotiff(west, south, 5000.0, &[1.0], near, &at)
+    geotiff::<128>(west, south, 5000.0, &[1.0], (near.e, near.n), &at)
 }
 
-/// Writes a tiled GeoTIFF with one level for each cell size, uncompressed. Only the 1.2 km around `near` is worked
-/// out, or 240 m where a coarser level follows. The rest is lawn, and shares one tile.
-pub fn geotiff(
+/// Writes a GeoTIFF in tiles `T` cells wide, with one level for each cell size, uncompressed. Only the 1.2 km around `near` is worked
+/// out, or 240 m where a coarser level follows. Beyond that is whatever stands in the north-west corner.
+pub fn geotiff<const T: usize>(
     west: f64,
     south: f64,
     size_m: f64,
     cells: &[f64],
-    near: Spot,
+    near: (f64, f64),
     at: &dyn Fn(f64, f64) -> f32,
 ) -> Vec<u8> {
-    const T: usize = 128;
     const TAGS: usize = 13;
     let north = south + size_m;
     let mut out = b"II*\0\0\0\0\0".to_vec();
-    let lawn_at = out.len();
-    out.extend((0..T * T).flat_map(|_| GROUND.to_le_bytes()));
+    let far_at = out.len();
+    out.extend((0..T * T).flat_map(|_| at(west + 0.25, north - 0.25).to_le_bytes()));
     // Where the last index said the next one is.
     let mut link = 4;
     for (level, cell) in cells.iter().enumerate() {
@@ -215,12 +217,12 @@ pub fn geotiff(
         for (row, col) in (0..tiles).flat_map(|row| (0..tiles).map(move |col| (row, col))) {
             let width = T as f64 * cell;
             let (left, top) = (west + col as f64 * width, north - row as f64 * width);
-            let far = left > near.e + reach
-                || left + width < near.e - reach
-                || top < near.n - reach
-                || top - width > near.n + reach;
+            let far = left > near.0 + reach
+                || left + width < near.0 - reach
+                || top < near.1 - reach
+                || top - width > near.1 + reach;
             if far {
-                offsets.push(lawn_at);
+                offsets.push(far_at);
                 continue;
             }
             offsets.push(out.len());

@@ -10,8 +10,8 @@
 mod common;
 
 use common::{
-    DECEMBER, GREENWICH, GROUND, HOLYROOD, JUNE, MARCH, NO_SUCH_KEY, SCOTLAND, SEAM, STORE, Scans, english,
-    height_at, ready, sun_minutes,
+    DECEMBER, GREENWICH, GROUND, HOLYROOD, JUNE, SCOTLAND, SEAM, STORE, Scans, english, height_at, ready,
+    sun_minutes,
 };
 use sl_core::{Patch, Preview, Scan, scan::StandingOn};
 
@@ -43,8 +43,7 @@ async fn a_wall_to_the_south_hides_exactly_the_sun_it_should() {
         let (got, want) = (height_at(&patch.points[0], bearing), blocked(bearing));
         assert!((got - want).abs() < 0.15, "{bearing}: {got:.2}, expected {want:.2}");
     }
-    let clear = height_at(&patch.points[0], 0.0);
-    assert_eq!(clear, 0.0);
+    assert_eq!(height_at(&patch.points[0], 0.0), 0.0);
     assert_eq!(sun_minutes(&patch.points[0], DECEMBER, GREENWICH.lat_lon()), 0);
     // At midsummer the noon sun is at 61.96 degrees, well over a wall that reaches 39.
     assert!(sun_minutes(&patch.points[0], JUNE, GREENWICH.lat_lon()) > 900);
@@ -52,11 +51,11 @@ async fn a_wall_to_the_south_hides_exactly_the_sun_it_should() {
 
 #[tokio::test]
 async fn half_metre_scans_give_a_sharper_edge() {
-    // The near face is 3.25 m away. Cells of 1 m can only put it at 3.25 or 3.75 depending on how they fall.
-    let step = |_: f64, north: f64| if north < -3.25 { 6.0 } else { 0.0 };
+    // The near face is 2.75 m away. Cells of 1 m could only put it at 2.25 or 3.25.
+    let step = |_: f64, north: f64| if north < -2.75 { 6.0 } else { 0.0 };
     let patch = Scans::holyrood(step).build(&HOLYROOD.pin(0.0, 0.0)).await;
     assert_eq!(patch.survey.cell_m, 0.5);
-    let want = ((6.0 - EYE_M) / 3.25).atan().to_degrees();
+    let want = ((6.0 - EYE_M) / 2.75).atan().to_degrees();
     let got = height_at(&patch.points[0], 179.0);
     assert!((got - want).abs() < 0.4, "{got:.2}, expected {want:.2}");
 }
@@ -139,30 +138,24 @@ async fn a_hedge_one_metre_wide_keeps_its_shade_and_a_cable_has_none() {
 /// A 20 m block of flats stands 15 m away, in the next 5 km square.
 #[tokio::test]
 async fn a_neighbour_in_the_next_square_is_seen_and_never_guessed() {
-    let flats = |e: f64, _: f64| if (540_010.0..540_030.0).contains(&e) { GROUND + 20.0 } else { GROUND };
+    let flats = |_: f64, n: f64| if (180_010.0..180_030.0).contains(&n) { GROUND + 20.0 } else { GROUND };
     let scans = Scans::none();
     let lawn = |_: f64, _: f64| GROUND;
     scans.copied("TQ3575", "surface", english(535_000.0, 175_000.0, SEAM, flats));
     scans.copied("TQ3575", "ground", english(535_000.0, 175_000.0, SEAM, lawn));
-    scans.copied("TQ4075", "ground", english(540_000.0, 175_000.0, SEAM, lawn));
+    scans.copied("TQ3580", "ground", english(535_000.0, 180_000.0, SEAM, lawn));
     let pin = SEAM.pin(0.0, 0.0);
     // Not copied yet: no patch, by any door.
-    let waiting = Scan::Preparing { retry_after_secs: 30 };
-    assert_eq!(scans.check(&pin).await, Ok(waiting.clone().map(|()| ())));
-    let (maker, ports) = (scans.maker(), scans.ports());
-    let build = maker.build(&ports, &pin, StandingOn::Ground).await;
-    assert_eq!(build, Ok(waiting.map(|()| unreachable())));
+    assert_eq!(scans.check(&pin).await, Ok(Scan::Preparing { retry_after_secs: 30 }));
+    let build = scans.maker().build(&scans.ports(), &pin, StandingOn::Ground).await;
+    assert_eq!(build, Ok(Scan::Preparing { retry_after_secs: 30 }));
 
-    scans.copied("TQ4075", "surface", english(540_000.0, 175_000.0, SEAM, flats));
+    scans.copied("TQ3580", "surface", english(535_000.0, 180_000.0, SEAM, flats));
     let patch = scans.build(&pin).await;
     let want = ((20.0 - EYE_M) / 14.5_f64).atan().to_degrees();
-    let got = height_at(&patch.points[0], 90.0 - TO_GRID);
+    let got = height_at(&patch.points[0], -TO_GRID);
     assert!((got - want).abs() < 0.5, "{got:.1}, expected {want:.1}");
     assert_eq!(patch.coverage, 1.0);
-}
-
-fn unreachable() -> Patch {
-    panic!("there is no patch")
 }
 
 /// What the Agency says it does not have counts as a gap, and the patch says how much is missing.
@@ -173,41 +166,37 @@ async fn a_square_that_does_not_exist_lowers_the_coverage() {
     scans.copied("TQ3575", "surface", english(535_000.0, 175_000.0, SEAM, lawn));
     scans.copied("TQ3575", "ground", english(535_000.0, 175_000.0, SEAM, lawn));
     for model in ["surface", "ground"] {
-        let key = format!("{STORE}TQ4075/{model}");
+        let key = format!("{STORE}TQ3580/{model}");
         scans.world.state().db.states.insert(key, (r#""empty""#.to_owned(), sl_testkit::NOON));
     }
     let patch = scans.build(&SEAM.pin(0.0, 0.0)).await;
     assert!((patch.coverage - 0.5).abs() < 0.02, "{}", patch.coverage);
 }
 
-/// Moving the pin by a metre near a house and a hedge changes one spot by up to an hour. The average hardly moves.
+/// A shrub just under 2 m tall, a metre from the pin. When the pin moves onto it, one spot loses over four hours of
+/// June sun. The average over the area hardly notices.
 #[tokio::test]
 async fn the_answer_holds_when_the_pin_moves_a_metre() {
-    let garden = |e: f64, n: f64| {
-        let house = (-14.0..-5.0).contains(&n) && (-9.0..4.0).contains(&e);
-        let hedge = (6.0..7.0).contains(&e) && n < 12.0;
-        let tree = (e - 9.0).hypot(n + 16.0) < 3.5;
-        if house {
-            7.5
-        } else if tree {
-            9.0
-        } else if hedge {
-            2.0
-        } else {
-            0.0
-        }
-    };
-    let (scans, at) = (Scans::greenwich(garden), GREENWICH.lat_lon());
-    let mut days = Vec::new();
+    let shrub = |e: f64, n: f64| if (1.0..3.0).contains(&e) && n.abs() < 1.0 { 1.95 } else { 0.0 };
+    let (scans, at) = (Scans::greenwich(shrub), GREENWICH.lat_lon());
+    let mut spot = Vec::new();
+    let mut area = Vec::new();
     for (east, north) in [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
         let patch = scans.build(&GREENWICH.pin(east, north)).await;
-        let minutes = |day| {
-            let each = patch.points.iter().map(|p| sun_minutes(p, day, at));
-            (each.clone().next().unwrap() as f64, each.sum::<usize>() as f64 / patch.points.len() as f64)
-        };
-        days.push((minutes(MARCH), minutes(JUNE), patch.points[0].sky_view));
+        let sky: f64 = patch.points.iter().map(|p| f64::from(p.sky_view)).sum();
+        let minutes: usize = patch.points.iter().map(|p| sun_minutes(p, JUNE, at)).sum();
+        let count = patch.points.len() as f64;
+        spot.push((f64::from(patch.points[0].sky_view), sun_minutes(&patch.points[0], JUNE, at) as f64));
+        area.push((sky / count, minutes as f64 / count));
     }
-    eprintln!("{days:#?}");
+    let moved = |all: &[(f64, f64)]| {
+        let most =
+            |of: fn(&(f64, f64)) -> f64| all.iter().map(|x| (of(x) - of(&all[0])).abs()).fold(0.0, f64::max);
+        (most(|x| x.0), most(|x| x.1))
+    };
+    let (spot, area) = (moved(&spot), moved(&area));
+    assert!(spot.0 > 0.05 && spot.1 > 200.0, "sky {} and {} minutes", spot.0, spot.1);
+    assert!(area.0 < 0.02 && area.1 < 20.0, "sky {} and {} minutes", area.0, area.1);
 }
 
 #[tokio::test]
@@ -235,7 +224,7 @@ async fn an_older_scan_fills_a_hole_and_is_credited() {
     let tower = |e: f64, _: f64| {
         if (HOLYROOD.e + 15.0..HOLYROOD.e + 25.0).contains(&e) { GROUND + 12.0 } else { GROUND }
     };
-    let phase_3 = common::geotiff(325_000.0, 670_000.0, 5000.0, &[0.5, 1.0], HOLYROOD, &tower);
+    let phase_3 = common::geotiff::<128>(325_000.0, 670_000.0, 5000.0, &[0.5, 1.0], HOLYROOD.grid(), &tower);
     let url = format!("{SCOTLAND}lidar/phase-3/dsm/27700/gridded/NT27SE_50CM_DSM_PHASE3.tif");
     scans.world.serve(&url, 200, phase_3);
     let patch = scans.build(&HOLYROOD.pin(0.0, 0.0)).await;
@@ -267,7 +256,6 @@ async fn places_nobody_has_scanned() {
         assert_eq!(maker.preview(&ports, &pin).await, Ok(Scan::NotCovered), "{name}");
     }
     assert!(scans.world.state().requests.is_empty() && scans.world.state().jobs.is_empty());
-    let _ = NO_SUCH_KEY;
 }
 
 #[tokio::test]

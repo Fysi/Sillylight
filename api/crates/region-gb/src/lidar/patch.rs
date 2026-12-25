@@ -28,8 +28,9 @@ const DETAIL_M: f64 = 96.0;
 const DETAIL_RASTER_M: f64 = 100.0;
 /// Something this much above the ground is overhead, not underfoot: a roof, a tree, a van.
 const OVERHEAD_M: f64 = 2.0;
-/// Radius in metres and number of points of each ring. With the middle that is 25 points over 5 m. When the pin
-/// moves by a metre, half an hour of sun appears or disappears at a single point; the average of these holds.
+/// Radius in metres and number of points of each ring: with the middle, 25 points over 5 m. In George Square,
+/// Glasgow, moving the pin by a metre changed the June sun at one spot by up to 304 minutes, and the average of these
+/// by 17. At six landmarks 32 points did little better.
 const RINGS: [(f64, u32); 2] = [(1.25, 8), (2.5, 16)];
 
 /// Everything the scans say about the surroundings of one pin.

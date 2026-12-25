@@ -165,8 +165,8 @@ async fn a_download_that_stops_early_leaves_nothing_behind_and_waits_longer_each
 #[tokio::test]
 async fn a_file_for_another_square_is_not_kept() {
     let scans = Scans::none();
-    let next_door = english(540_000.0, 175_000.0, common::SEAM, |_, _| GROUND);
-    scans.world.serve(AGENCY, 200, zip(&[("TQ47nw.tif", &next_door)]));
+    let next_door = english(535_000.0, 180_000.0, common::SEAM, |_, _| GROUND);
+    scans.world.serve(AGENCY, 200, zip(&[("TQ38se.tif", &next_door)]));
     let _ = scans.check(&pin()).await;
     assert_eq!(scans.run_jobs().await, [Ok(()), Ok(())]);
     assert_eq!(scans.stored(), Vec::<String>::new());

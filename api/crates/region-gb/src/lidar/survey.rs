@@ -378,6 +378,7 @@ mod tests {
     fn covered_and_uncovered_places() {
         for (name, covered, e, n) in [
             ("Kelvingrove, Glasgow", true, 256_800.5, 666_300.5),
+            // There is a file, but its flight stopped 3.5 km short. Only reading it tells.
             ("Marischal College, Aberdeen", true, 394_300.5, 806_500.5),
             ("Inverness Castle", true, 266_600.5, 845_100.5),
             ("Keswick Museum", true, 326_900.5, 523_700.5),
@@ -390,6 +391,20 @@ mod tests {
         ] {
             assert_eq!(!at(e, n).is_empty(), covered, "{name}");
         }
+    }
+
+    /// 61 national squares were published without a ground model.
+    #[test]
+    fn ground_comes_from_an_older_survey_or_not_at_all() {
+        let by_the_mull_of_galloway = at(216_500.5, 535_500.5);
+        assert_eq!(by_the_mull_of_galloway[0].survey.id, "gb-sct-national");
+        assert_eq!(by_the_mull_of_galloway[0].place(Model::Ground), None);
+        let ground = urls(216_500.5, 535_500.5, Model::Ground);
+        assert_eq!(ground.len(), 1);
+        assert!(ground[0].contains("/phase-3/dtm/"), "{ground:?}");
+        // By the Mull of Kintyre there is nothing older.
+        assert_eq!(urls(165_500.5, 606_500.5, Model::Surface).len(), 1);
+        assert!(urls(165_500.5, 606_500.5, Model::Ground).is_empty());
     }
 
     #[test]
