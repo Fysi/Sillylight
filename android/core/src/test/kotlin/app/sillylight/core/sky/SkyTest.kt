@@ -101,6 +101,14 @@ class SkyTest {
         assertTrue("washed out", blueness(SkyState(noon)) < 0.5 * blueness(SkyState(noon, cloudCover = 0.0)))
     }
 
+    @Test fun `by day the haze over the horizon swallows a low moon`() {
+        fun strength(sun: Double, moon: Double) =
+            skyGeometry(SkyState(SunPosition(sun, 120.0), cloudCover = 0.0, moon = Moon(moon, 240.0, 0.9, 0.0)), 0.33).moon?.strength ?: 0.0
+        assertTrue("${strength(8.0, 1.0)}", strength(8.0, 1.0) < 0.02)
+        assertTrue("high up it is pale", strength(8.0, 30.0) in 0.2..0.3)
+        assertEquals("at night it rises in full", 1.0, strength(-20.0, 1.0), 0.0)
+    }
+
     @Test fun `the sky is drawn from what the server says about now`() {
         val live = decodeOrNull(Sky.serializer(), fixture("sky"))!!
         val state = skyState(CellPoint(51.48, 0.0), FIXTURE_NOW, live.live)

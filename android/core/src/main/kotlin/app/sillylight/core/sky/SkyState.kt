@@ -92,7 +92,9 @@ fun skyGeometry(state: SkyState, textBottom: Double): SkyGeometry {
         drift = (0.15 + (state.windMs ?: 0.0) / 14.0).coerceIn(0.15, 1.6),
         fog = fog(state.visibilityM),
         moon = state.moon?.takeIf { it.altitude > -2.0 && seen > 0.0 }?.let {
-            DrawnMoon(across(it.azimuth), up(it.altitude), it.lit, it.sunward, strength = 1.0 - 0.75 * ramp(state.sun.altitude, -8.0, 4.0))
+            // By day it is pale, and lost in the bright haze over the horizon.
+            val pale = ramp(state.sun.altitude, -8.0, 1.0) * (1.0 - 0.25 * ramp(it.altitude, 3.0, 15.0))
+            DrawnMoon(across(it.azimuth), up(it.altitude), it.lit, it.sunward, strength = 1.0 - pale)
         },
     )
 }
