@@ -75,6 +75,24 @@ Three states, chosen for the whole screen:
 - Copy lives in a locale crate, with one plain sentence for every fact in `Say`, so that a fact without words does not compile. Language is a separate setting from region.
 - Official warnings are linked to, never graded, reworded or imitated.
 
+## Colour
+
+A colour that tells you something stays as it is. The wallpaper colours what frames it and what you touch.
+
+Wallpaper colours are on unless somebody turns them off in Settings. The app then takes them from the sky. Shapes, type and motion are Material 3 Expressive either way.
+
+| | Its own colours | From the wallpaper |
+|---|---|---|
+| Sky | All of the picture and the white words on it | The page below it, the controls, and the button to choose a place |
+| Skies of a moment | Every sky, and the samples in the key | The frame round the chosen one, the count in the headline, the frame for keyboard focus |
+| Model of the garden | Ground, roofs, trees, sun, shade, holes, and the sun in the chart | The board that the model stands on, the chair, the chips and the slider |
+| Receipt | The paper, and everything on record, in ink | The name at the top and the stripe under it, as a shop has them on its rolls |
+| Severe weather | Everything | Nothing |
+
+Severe weather is slate, white and grey on every phone, because a pink wallpaper must not make a red warning look sweet. It is not red, because how bad it is, is for the Met Office to say. The same goes for the bar below that screen, the official button on the sky, the card about warnings, and the widget while a warning is in force or the official page goes first.
+
+What is coloured from the wallpaper has to be readable with any wallpaper, greys included. `ColoursTest` measures it.
+
 ## How the code is split
 
 | Crate in `api/crates` | Holds |
