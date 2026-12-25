@@ -11,12 +11,15 @@ UK-first weather API (Rust on Cloudflare Workers) and an Android app. This repo 
 
 ## Decisions the code doesn't explain
 
+`docs/design.md` is the spec. The points most often got wrong:
+
+- Cloudflare resources are always `sillylight-weather-*`. Plain `sillylight` is a different project in the same account.
 - API first. A feature works and is tested in the API before the app uses it.
-- A new country must cost one new `region-xx` crate. Anything only the UK has goes in `region-gb`.
+- A new country must cost one new `region-xx` crate. Anything only the UK has goes in `region-gb`. Wording goes in a locale crate, because language is not region.
 - An exact pin is someone's home. It arrives in a POST body, is used once, and never goes into a log, URL, cache, database or fixture. Everything else uses the rounded cell.
 - If a source is missing, say so in the response or serve the last good run with its age. Never fill the gap with a plausible number.
-- WeatherNext 3 is never shown on its own for future hours, and its share of the blend is never published. Google's terms require it.
-- Wording is hand-written in the region phrasebook, and every witty line has a plain version. No language model runs in the product.
+- Met Office data and WeatherNext 3 are never combined into one number, because their licences conflict. WeatherNext 3 is never shown on its own for a future time, and its weight is never published.
+- Wording is hand-written, and every witty line has a plain version. No language model runs in the product.
 - No AI-generated graphics anywhere, including icons, store art and placeholders.
 
 ## Public repo

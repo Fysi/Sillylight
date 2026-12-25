@@ -1,0 +1,129 @@
+# Design
+
+What Sillylight does and the decisions behind it. If the code and this file disagree, one of them is a bug.
+
+## What it is for
+
+A UK weather app that is honest about how sure it is, marks its own homework, and knows where the sun falls in your garden. The claim is the combination: shade worked out from your own skyline, joined to the chance of cloud, with published scores. Rain and temperature still come from a 2 km forecast, and the app says so.
+
+### The first 60 seconds
+
+This is an acceptance test, not a mood board.
+
+| Time | What happens |
+|---|---|
+| 0 to 5 s | Opens on a live sky for a default place, with one line of copy and no permission request |
+| 5 to 20 s | Enter a postcode or tap location. See the forecast and "the last fortnight at your place" |
+| 20 to 45 s | "Find your garden": the laser-scan relief appears, and shade moves as you drag a finger across the day |
+| 45 to 60 s | The best spot for a chair, or the day the sun comes back. Then "Watch a moment" with the next notable date filled in |
+
+Four screens: **Now, Patch, Moments, Receipts**.
+
+## Names on Cloudflare
+
+Every resource is called `sillylight-weather-*`. The plain name `sillylight`, the KV namespace with that title and `sillylight.thefysi.uk` belong to a different project, on branch `ccr-9cc675c8-dpqwjf`. The deploy script refuses any other prefix. Nothing else in the account is read from, bound or changed.
+
+## Sources, and what may be mixed
+
+| Need | Source | Licence class |
+|---|---|---|
+| Days 0 to 5: temperature, feels-like, rain chance, wind, gusts, cloud, humidity, pressure, visibility | Met Office blended spot files (BPF) | `ShareAlike` (CC BY-SA 4.0) |
+| Days 0 to 5: UV, sunshine, radiation | Open-Meteo ensemble host | `Open`, or `ShareAlike` for UK Met Office models |
+| Outlook: day parts to 14 days | WeatherNext 3 blended with ECMWF IFS and AIFS | `WeatherNext` |
+| Versions of a moment | Individual ensemble members | as the model |
+| What happened: rain | 1 km radar at the place, or a station within 5 km | `ShareAlike` |
+| What happened: temperature, wind, frost | Met Office land stations | `ShareAlike` |
+| Skyline | National LiDAR | per survey |
+
+Rules the engine enforces:
+
+1. A `ShareAlike` value and a `WeatherNext` value are never combined into one number. They may sit side by side, each with its own credit.
+2. BPF is already calibrated. It is never blended or smoothed, only capped and rounded for display.
+3. WeatherNext 3 appears only in the outlook, only when both other models cover the period, and with at most a third of the weight. The outlook is day parts, whole-degree ranges and chances in 5% steps. The weight is not published and there is no per-model value for a future time.
+4. Raw WeatherNext 3 values are kept apart, tagged by run, and can be purged. `WN3_ENABLED=false` removes it from everything.
+5. WeatherNext 3 is left out for requests from the countries Google's terms exclude.
+6. Every data response carries `sources[]`: provider, licence, licence URL, credit line and whether we changed the data.
+
+The outlook starts at day 0, so WeatherNext 3 is visible from day 0. Up to day 5 it is a **second opinion** beside the Met Office forecast, and disagreement between them is useful information. After day 5 it is the forecast.
+
+## Definitions
+
+- **Rain** is 0.2 mm or more in a clock hour. Every probability and observation carries its `RainEvent { min_mm, period_h }`, and the scorer rejects a mismatched pair. BPF has no 0.2 mm threshold, so it is interpolated between 0.1 and 0.25 mm.
+- **Chances** are never shown as 0% or 100%, and go in 5% steps from 5 to 95.
+- **Timing** is a range from the forecast's own spread, never tighter than an hour.
+- **Settled** is 90% or more, or 10% or less, on three looks at least 3 hours apart. **Flipped** is three runs in a row on the other side of 50%. Both came from nine December days, so they are config values and marked provisional.
+- **Cell**: a place rounded to 0.01 degrees. Requests with more decimals are refused, so an exact position cannot end up in a URL.
+- **Times** are UTC in the API, with the region's time zone given beside them.
+
+## Voice
+
+Three states, chosen for the whole screen:
+
+| State | When | Effect |
+|---|---|---|
+| `Witty` | Warnings are fresh and clear. If no warnings source is connected yet, only when every hazard number is well below its limit | Fact first, one joke |
+| `Plain` | The user asked for it, or a warnings check is stale | Same facts, no jokes |
+| `Hazard` | Any warning, any hazard limit met, or an input needed to rule one out is missing | Plain, and every reassuring line is dropped |
+
+- The joke is on the weather or on us. Never on the user, their area or their accent.
+- Never funny: ice, flood, storm damage, heat, lightning, snow on roads.
+- Never written at all: "safe", "fine to drive", "roads are OK", "no need to worry".
+- No repeat of a line within 14 days.
+- Copy lives in a locale crate keyed by phrase id. Language is a separate setting from region.
+- Official warnings are linked to, never graded, reworded or imitated.
+
+## Features
+
+**Forecast.** One sentence on what will happen, how sure we are and how wide the timing is, with the record for similar calls one tap away. The hourly table is lower down. If the home screen could be mistaken for the Met Office app, it has failed.
+
+**Receipts.** Forecasts issued the evening before, against what fell. The first fortnight is replayed from archived forecasts, labelled as such and kept separate from live scores. Worst recent miss first. Counts only below 30 independent days. Always name the source and its distance.
+
+**Patch.** The exact pin goes to the server in a request body, is used once and is not kept. The server returns the finished patch and forgets it. The phone stores it and sends it back when it wants patch-aware answers. A patch is an area about 5 m across, not a point, because moving 2 m can change the answer completely. It gives:
+- a relief picture and a height grid, so the phone can draw moving shade
+- how much of the area is in sun through the day, in 5 minute steps
+- where to put the chair
+- the first day the sun comes back, when nearby points agree on it
+- how much open sky there is, for frost
+
+Wind shelter and parking advice are out: the evidence is too weak and the cost of being wrong is too high.
+
+**Moments.** Pick a time and place, or take a suggestion such as the next bank holiday. Each version of that day from the ensemble is drawn as its own small sky, sorted from grim to glorious. As runs arrive the skies start to match. The headline is the count, "13 of 18 stay dry". At most three notifications.
+
+**Answers.** Washing line, windscreen, driest hour to go out. Windscreen is a comparison, never a clearance.
+
+**Sky.** Live sky, rainbow, sunset, first frost. Rainbow only while the app is open, with the radar time shown.
+
+Each answer carries a label: `measured`, `good_estimate`, `rule_of_thumb`, `experimental`, `just_for_fun`.
+
+Left out of the first version: frizz, petrichor, garden evening, settling snow, wind shelter, distant hills in the skyline, Wales and Orkney scans, dialect copy, BigQuery access to WeatherNext, Play Integrity.
+
+## When something upstream fails
+
+| Failure | Behaviour |
+|---|---|
+| BPF late | Serve the last run with its age for up to 12 hours, then Open-Meteo's UK models marked uncalibrated |
+| Open-Meteo down or over quota | Days 0 to 5 carry on. The outlook serves its last run with its age. Answers name the input they lack |
+| WeatherNext 3 down or off | Dropped. The outlook carries on with the other models and loses the label |
+| Station late | The receipt stays pending and is retried for 24 hours |
+| Radar missing | Use a station within 5 km, otherwise leave it unscored |
+| LiDAR busy | The patch stays pending, with a retry time |
+| Postcode service down | Cached results only |
+| Warnings check stale | Plain voice, and say the check failed |
+
+Nothing is ever filled in with a plausible number.
+
+## Privacy
+
+- No accounts. An install gets a random secret; only its hash is stored. Moments and reports need it, and someone else's id returns 404.
+- Exact pins and postcodes travel in request bodies. Upstream LiDAR requests are snapped to a fixed 500 m grid and cropped in memory, so the centre of the box says nothing.
+- Workers invocation logs and traces are off. One structured line per request: id, route template, status, duration.
+- A stored moment is a cell, a time window and a type. The user's own label stays on the phone. Deleted 7 days after it passes.
+- One-tap reports tune things privately and never feed public scores.
+- `DELETE /v1/installs/me` removes everything. Backups keep it for up to 30 days, and the privacy notice says so.
+- On Android, pins and patches are excluded from cloud backup and device transfer.
+
+A test records every outbound request and log line for a known pin and postcode, and fails if either appears.
+
+## Limits
+
+An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches a day in total and per install, moments per install. Over the limit, serve the Met Office part marked `partial`, or 429. Points outside the region are refused before any upstream call.
