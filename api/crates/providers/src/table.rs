@@ -280,8 +280,8 @@ mod tests {
         assert_eq!(late.err(), Some(Unreadable("not today's forecast")));
     }
 
-    /// One of the seven places on record had -0.6 mm. A little more must not cost everybody the rain, and a number
-    /// that stands for "missing" must not pass as dry.
+    /// A recording from near Edinburgh has -0.6 mm. A little more must not cost everybody the rain, and a number that
+    /// stands for "missing" must not pass as dry.
     #[test]
     fn rain_a_little_below_zero_is_dry_and_far_below_is_an_error() {
         let with = |mm: f64| {
