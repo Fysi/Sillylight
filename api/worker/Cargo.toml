@@ -1,0 +1,40 @@
+[package]
+name = "sl-worker"
+description = "Cloudflare behind the ports: one wasm for the API Worker and the jobs Worker."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+# Everything here needs workerd, so the tests are in tests/*.test.ts.
+test = false
+doctest = false
+
+[features]
+# A made-up country, and a way to call each port from a test. Never deployed: scripts/deploy.mjs looks for it.
+made-up = []
+
+# Nothing here builds for this machine, so a native build has no need of Cloudflare's crates.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+async-trait.workspace = true
+axum.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+http.workspace = true
+js-sys = "0.3"
+serde.workspace = true
+serde-wasm-bindgen = "0.6.5"
+serde_json.workspace = true
+sl-api.workspace = true
+sl-core.workspace = true
+sl-region-gb.workspace = true
+sl-testkit.workspace = true
+tower-service.workspace = true
+wasm-bindgen = "0.2"
+wasm-streams = "0.7"
+worker.workspace = true
+
+[lints]
+workspace = true

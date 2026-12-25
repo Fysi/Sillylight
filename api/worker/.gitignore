@@ -1,0 +1,2 @@
+# The worker-build that matches the worker crate, and what it downloads.
+.tools/

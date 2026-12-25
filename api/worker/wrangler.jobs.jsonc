@@ -1,0 +1,58 @@
+// The Worker that does the background work, from the same wasm. It has no address. Deploy with `npm run deploy`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sillylight-weather-jobs",
+  "main": "build/ship/index.js",
+  "compatibility_date": "2026-12-17",
+  "build": { "command": "node scripts/build.mjs ship", "watch_dir": ["src", "../crates"] },
+  "observability": {
+    // The reasons are in wrangler.api.jsonc.
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
+  "env": {
+    "staging": {
+      "name": "sillylight-weather-jobs-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "queues": {
+        "producers": [{ "binding": "JOBS", "queue": "sillylight-weather-jobs-staging" }],
+        "consumers": [
+          {
+            "queue": "sillylight-weather-jobs-staging",
+            // A panic takes everything in its batch down, so there is one message in it.
+            "max_batch_size": 1,
+            // Jobs that share an isolate share its 128 MB.
+            "max_concurrency": 2,
+            "max_retries": 5,
+            // After a panic, when nobody chose a delay.
+            "retry_delay": 60,
+            "dead_letter_queue": "sillylight-weather-dead-staging"
+          },
+          {
+            // src/jobs.rs knows this queue by the start of its name.
+            "queue": "sillylight-weather-dead-staging",
+            "max_batch_size": 1,
+            "max_concurrency": 1,
+            "max_retries": 10,
+            "retry_delay": 60
+          }
+        ]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sillylight-weather-staging",
+          "database_id": "not-created-yet",
+          "migrations_dir": "migrations"
+        }
+      ],
+      // Its title must be sillylight-weather-cache-staging.
+      "kv_namespaces": [{ "binding": "CACHE", "id": "not-created-yet" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "sillylight-weather-staging" }],
+      "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "sillylight-weather-staging" }]
+    }
+  }
+}
