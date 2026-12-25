@@ -111,7 +111,7 @@
     <string name="patch_on_top">On top, on the roof or terrace</string>
     <string name="patch_exactness">All of this is about a circle five metres across. The scan cannot tell one paving stone from the next.</string>
     <string name="patch_survey">Scan: %1$s, flown %2$s. What was built, planted or cut down since is not in it.</string>
-    <string name="patch_on_now">Ask Now about your patch</string>
+    <string name="patch_on_now">See today\'s answers for this patch</string>
     <string name="patch_move">Move the pin</string>
     <string name="patch_make_again">Make it again</string>
     <string name="patch_forget">Delete this patch</string>

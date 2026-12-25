@@ -177,6 +177,8 @@ private fun LaserScan(step: PatchState.Step?) {
             val view = Cloud.View(size.width, size.height)
             val part = (progress.value * (1 + PAUSE)).coerceAtMost(1f)
             val row = if (step == PatchState.Step.Scan) (part * shown.rows).toInt() else shown.rows
+            // What is still to come is there already, but faint, or half of the picture would be missing for most of a pass.
+            if (row < shown.rows) low.copy(alpha = 0.3f).let { points(shown, view, shown.rows, it, it) }
             points(shown, view, row, low, high)
             if (still) return@Canvas
             if (step == PatchState.Step.Patch) return@Canvas looks(shown, view, part, light)

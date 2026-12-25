@@ -373,7 +373,7 @@ class PatchTest {
 
     @Test fun `Now answers about the patch, and is one tap away`() {
         show(Greenwich.made())
-        tap("Ask Now about your patch")
+        tap("See today's answers for this patch")
         assertEquals(listOf("now"), heard)
     }
 

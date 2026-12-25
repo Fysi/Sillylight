@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import app.sillylight.R
 import app.sillylight.core.api.GardenDay
 import app.sillylight.core.load.Screen
@@ -55,7 +57,9 @@ fun MadeScreen(state: PatchState.Made, doors: PatchDoors) = PatchPage(doors.sett
     val said = said(state)
     if (room.isWide) {
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.weight(1.1f).fillMaxHeight().padding(start = 16.dp, bottom = 12.dp), Arrangement.Center) {
+            // As large as it can stand there. What is left goes to the words.
+            val picture = min(room.width * 0.56f, (room.height - 24.dp) * MODEL_ASPECT)
+            Column(Modifier.fillMaxHeight().padding(start = 16.dp, bottom = 12.dp).width(picture), Arrangement.Center) {
                 if (sunlit != null) GardenPicture(state, sunlit, garden, said, room.height - 24.dp, doors)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(end = 24.dp, bottom = 24.dp), Arrangement.spacedBy(16.dp)) {
@@ -72,7 +76,7 @@ fun MadeScreen(state: PatchState.Made, doors: PatchDoors) = PatchPage(doors.sett
             if (sunlit != null) {
                 Readout(sunlit, said, garden, inside)
                 GardenPicture(state, sunlit, garden, said, room.height * 0.56f, doors)
-                Dial(sunlit, Modifier.padding(horizontal = 12.dp))
+                Dial(sunlit, inside)
             }
             Column(inside, Arrangement.spacedBy(16.dp)) { MadeWords(state, said, doors) }
         }

@@ -137,5 +137,5 @@ fun DrawScope.chair(placed: Placed, spot: Spot, above: Boolean, icon: Painter, d
     }
 }
 
-private const val MODEL_ASPECT = 0.94f
+internal const val MODEL_ASPECT = 0.94f
 internal val INK = Color(0xB3202428)

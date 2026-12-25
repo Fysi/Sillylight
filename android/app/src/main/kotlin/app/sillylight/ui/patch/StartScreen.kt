@@ -70,7 +70,7 @@ fun StartScreen(place: Place?, doors: PatchDoors) =
     PatchPage(doors.settings) { room ->
         val beginnings = @Composable { Beginnings(place, doors.lookAround, doors.search) }
         if (room.isWide) {
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp, bottom = 16.dp), Arrangement.Center) {
                     ExampleModel(room.height - 64.dp)
                 }
