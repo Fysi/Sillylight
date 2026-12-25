@@ -38,6 +38,7 @@ import app.sillylight.core.api.Receipts
 import app.sillylight.core.load.Screen
 import app.sillylight.core.receipts.Outcome
 import app.sillylight.core.receipts.SmallPrint
+import app.sillylight.core.receipts.isMoreThanForecast
 import app.sillylight.core.receipts.missed
 import app.sillylight.core.receipts.outcome
 import app.sillylight.core.receipts.worst
@@ -209,6 +210,7 @@ private fun Footnotes(checks: List<Check>, print: SmallPrint, times: LocalTimes)
     val usual = checks.firstOrNull { print.hoursIfOdd(it) == null }?.window
     val notes = listOfNotNull(
         print.rain?.let { stringResource(R.string.receipts_rain, it.millimetres) },
+        stringResource(R.string.receipts_rain_more).takeIf { print.rain?.isMoreThanForecast == true },
         usual?.let {
             if (times.hour(it.from) == 0 && times.hour(it.to) == 0) stringResource(R.string.receipts_all_day)
             else stringResource(R.string.receipts_hours, times.clock(it.from), times.clock(it.to))
