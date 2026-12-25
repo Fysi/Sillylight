@@ -5,7 +5,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only asked for when somebody taps a button that needs it: rough for the forecast, exact for a pin in a garden. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- From Android 17 only Android's own button can give the exact one, for that visit. Older versions ignore the flag and ask. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:usesPermissionFlags="onlyForLocationButton" />
+    <uses-permission android:name="android.permission.USE_LOCATION_BUTTON" />
     <!-- Only asked for once somebody has saved a moment, and only if they say that they want to be told. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.location" android:required="false" />

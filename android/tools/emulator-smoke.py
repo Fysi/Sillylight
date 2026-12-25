@@ -113,6 +113,8 @@ def drag_the_day():
 
 def make_a_patch():
     tap("Patch")
+    find("Try it on the Royal Observatory")
+    picture("05-start")  # With Android's own button for the exact position, which no test on a computer can draw.
     tap("Try it on the Royal Observatory")
     find("Under the cross", seconds=60)
     picture("05-pin")

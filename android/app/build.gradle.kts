@@ -99,6 +99,7 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+    implementation(libs.androidx.locationbutton.compose)
     implementation(libs.androidx.work.runtime)
     implementation(libs.coroutines.android)
     implementation(libs.color.utilities)

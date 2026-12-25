@@ -31,10 +31,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** "Use my exact position", and a good answer for each way in which that can fail. */
+/** "Use my exact position", and a good answer for each way in which that can fail. Before Android 17 the app asks by itself. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = PHONE)
+@Config(sdk = [36], qualifiers = PHONE)
 class ExactPositionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val manager = app.getSystemService(LocationManager::class.java)
