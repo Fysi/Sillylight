@@ -1,5 +1,6 @@
 package app.sillylight.core.patch
 
+import app.sillylight.core.sky.Rgb
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -50,23 +51,28 @@ class Block(private val terrain: Terrain, around: Spot, sideM: Double, private v
 
     /**
      * @param flat the whole scan from above
+     * @param base what the model stands on, seen where it is cut off at the front
      * @param tilt from 0, straight above, to 1
      */
-    fun draw(flat: Picture, paint: ReliefPaint, tilt: Float, picture: Picture) {
+    fun draw(flat: Picture, base: Rgb, tilt: Float, picture: Picture) {
         picture.argb.fill(0)
-        val cutTop = paint.cut.toArgb()
-        val cutBottom = paint.cut.scale(0.55).toArgb()
+        val board = Board(base)
         for (x in 0 until width) {
             // Where this column runs between two columns of the scan.
             val place = ((x + 0.5f) / finer - 0.5f).coerceIn(0f, cells - 1f)
             val left = place.toInt().coerceAtMost(cells - 2)
-            column(flat, picture, x, left, place - left, tilt, cutTop, cutBottom)
+            column(flat, picture, x, left, place - left, tilt, board)
         }
     }
 
-    private fun column(
-        flat: Picture, picture: Picture, x: Int, left: Int, toRight: Float, tilt: Float, cutTop: Int, cutBottom: Int,
-    ) {
+    /** The upper edge catches the light, so that a dark green board does not run into a hedge in the shade. */
+    private class Board(base: Rgb) {
+        val edge = base.mix(Rgb(1.0, 1.0, 1.0), 0.5).toArgb()
+        val top = base.toArgb()
+        val bottom = base.scale(0.55).toArgb()
+    }
+
+    private fun column(flat: Picture, picture: Picture, x: Int, left: Int, toRight: Float, tilt: Float, board: Board) {
         val out = picture.argb
         // Bottom edge of what has been drawn, its colour, the first pixel that is still to come, and the topmost one.
         var edge = 0f
@@ -110,7 +116,8 @@ class Block(private val terrain: Terrain, around: Spot, sideM: Double, private v
         if (next < 0) next = floor(edge).toInt()
         while (next + 0.5f <= floor && next < height) out[next++ * width + x] = blend(colour, SHADE, 0.35f)
         while (next + 0.5f <= bottom && next < height) {
-            out[next * width + x] = blend(cutTop, cutBottom, (next + 0.5f - floor) / (bottom - floor))
+            val down = (next + 0.5f - floor) / (bottom - floor)
+            out[next * width + x] = if (down < 0.12f) board.edge else blend(board.top, board.bottom, down)
             next++
         }
     }
