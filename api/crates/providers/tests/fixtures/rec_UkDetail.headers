@@ -1,0 +1,5 @@
+X-RateLimit-Cost: 2.0
+X-RateLimit-Limit: 600.0
+X-RateLimit-Remaining: 598.0
+X-RateLimit-Reset: 1798193577
+X-RateLimit-Window: 60

@@ -48,7 +48,9 @@ api() {
   run test cargo test --locked --quiet
   if [[ -n $bless ]]; then run openapi openapi_bless; else run openapi openapi_check; fi
   run migrations migrations_unchanged
-  if [[ -n $quick ]]; then
+  if [[ ! -d worker ]]; then
+    skip worker "no Worker yet"
+  elif [[ -n $quick ]]; then
     skip wasm "--quick"
     skip worker "--quick"
   elif rustup target list --installed | grep -qx wasm32-unknown-unknown; then

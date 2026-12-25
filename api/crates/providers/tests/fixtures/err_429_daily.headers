@@ -1,0 +1,5 @@
+X-RateLimit-Limit: 10000.0
+X-RateLimit-Remaining: 0.0
+X-RateLimit-Reset: 1798243236
+X-RateLimit-Window: 86400
+Retry-After: 49628

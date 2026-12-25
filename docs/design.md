@@ -72,6 +72,22 @@ Three states, chosen for the whole screen:
 - Copy lives in a locale crate keyed by phrase id. Language is a separate setting from region.
 - Official warnings are linked to, never graded, reworded or imitated.
 
+## How the code is split
+
+| Crate in `api/crates` | Holds |
+|---|---|
+| `core` | Shared types and traits: `Ports`, `Region`, `OutlookSource`, `Phrasebook`, `PatchMaker`. No I/O, no clock |
+| `engine` | Decisions. Pure functions from numbers to `Say` facts |
+| `locale-en-gb` | The words for each `Say` |
+| `region-gb` | Everything only the UK has: which files to load, laser scans, postcodes, bank holidays |
+| `metoffice` | Readers for the Met Office file formats |
+| `patch` | Terrain, skylines and shade, for any country |
+| `providers` | Open-Meteo and WeatherNext 3 |
+| `api` | Routes, response types, background jobs |
+| `testkit` | In-memory ports and a made-up country |
+
+`api/worker` connects the traits to Cloudflare and holds no logic. A handler fetches, the engine decides, the locale finds the words. Requests read stored files only; queue jobs do the downloading. The one exception is a cell nobody has asked about before, whose outlook is fetched while the caller waits.
+
 ## Features
 
 **Forecast.** One sentence on what will happen, how sure we are and how wide the timing is, with the record for similar calls one tap away. The hourly table is lower down. If the home screen could be mistaken for the Met Office app, it has failed.
@@ -126,4 +142,4 @@ A test records every outbound request and log line for a known pin and postcode,
 
 ## Limits
 
-An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches a day in total and per install, moments per install. Over the limit, serve the Met Office part marked `partial`, or 429. Points outside the region are refused before any upstream call.
+An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches a day in total, moments and reports per install. Patches need no token, so nothing links one to a phone; the per-address rate limit covers them. Over the limit, serve the Met Office part marked `partial`, or 429. Points outside the region are refused before any upstream call.

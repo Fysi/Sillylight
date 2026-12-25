@@ -1,0 +1,18 @@
+# Recorded data in this repo
+
+Every file here came from a public source and is republished under its licence. All places are public landmarks.
+
+| Files | Source | Licence and credit |
+|---|---|---|
+| `api/crates/metoffice/fixtures/` | Met Office open data on AWS: blended spot forecasts, MOGREPS-UK, land observations, radar composite | British Crown copyright, the Met Office, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Some files are cut to 28 sites |
+| `api/crates/providers/tests/fixtures/rec_*`, `aifs_wind.json`, `meta_*`, `err_*` | [Open-Meteo](https://open-meteo.com/) ensemble API | Weather data by Open-Meteo.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Models: Met Office (CC BY-SA 4.0), ECMWF (CC BY 4.0), NCEP, CMC |
+| `api/crates/patch/tests/fixtures/phase5_*` | Scottish Remote Sensing Portal, LiDAR phase 5 | Crown copyright Scottish Government, SEPA and Fugro, [OGL v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) |
+| `api/crates/patch/tests/fixtures/england_greenwich.bin` | Environment Agency LIDAR Composite 2022 | © Environment Agency copyright and/or database right 2022. All rights reserved. OGL v3 |
+| `api/crates/patch/tests/fixtures/glo30_lands_end.bin` | Copernicus DEM GLO-30 | Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved |
+| `api/crates/patch/tests/fixtures/nrel_spa_2000_2100.csv` | Output of NREL's `spa.c`, by way of the MIT-licensed `solar-positioning` crate | NREL |
+| `api/crates/region-gb/assets/ostn15_5km.bin`, `api/crates/region-gb/tests/fixtures/os_ostn15_points.csv` | Ordnance Survey OSTN15, thinned to 5 km | © Ordnance Survey and the Ministry of Defence 2016, BSD licence in `OSTN15_LICENSE.txt` |
+| `api/crates/region-gb/assets/srsp_index.bin` | Our own list of which Scottish scans exist | None needed |
+
+`synthetic_wn3.json` is invented. No real WeatherNext 3 value is in this repo, and none may be added.
+
+Scottish scans from phases 1 to 4, the national programme and Orkney are not republished here, because no licence for them was confirmed.

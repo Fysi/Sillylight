@@ -1,0 +1,25 @@
+[package]
+name = "sl-core"
+description = "Shared types and the traits the platform and the regions implement. No I/O and no clock."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Adds OpenAPI schemas to the types that the API returns as they are.
+openapi = ["dep:utoipa"]
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+utoipa = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

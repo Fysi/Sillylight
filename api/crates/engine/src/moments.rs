@@ -1,0 +1,98 @@
+//! Watching a time and place until the forecast makes its mind up.
+
+use crate::Scene;
+use serde::{Deserialize, Serialize};
+use sl_core::{Between, Chance, NearForecast, Say, Source, UnixTime, Versions, time::HOUR};
+
+/// Everything remembered about one watched moment. Stored as JSON, so new fields need `#[serde(default)]`.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Progress {
+    /// Oldest first, at least 3 hours apart, and no more than the rules need.
+    #[serde(default)]
+    pub looks: Vec<Look>,
+    /// Oldest first, at most three in a lifetime.
+    #[serde(default)]
+    pub notices: Vec<Notice>,
+}
+
+/// One look at the forecast for the moment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Look {
+    pub at: UnixTime,
+    pub state: MomentState,
+    /// Chance that it stays dry, as the best source for that distance puts it.
+    pub dry: Option<Chance>,
+    /// The day as each ensemble member sees it, grim to glorious. Empty when it is too far ahead.
+    pub skies: Vec<Vec<SkyStep>>,
+    pub step_h: u8,
+    /// How many of `skies` stay dry throughout.
+    pub dry_versions: u32,
+    /// First day the moment comes into range, when it is not there yet.
+    pub answer_from: Option<UnixTime>,
+    pub sources: Vec<Source>,
+}
+
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MomentState {
+    TooFar,
+    Watching,
+    Settled,
+    Over,
+}
+
+/// One step of one version. Rain is all the ensembles give us, so it is all that is drawn.
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkyStep {
+    Dry,
+    Damp,
+    Wet,
+    Washout,
+    Unknown,
+}
+
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoticeKind {
+    Settled,
+    Flipped,
+    Final,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Notice {
+    pub kind: NoticeKind,
+    pub at: UnixTime,
+}
+
+/// What is known about the window right now.
+#[derive(Clone, Copy, Default)]
+pub struct Evidence<'a> {
+    /// Its published windows are the only calibrated odds. Hourly chances may not be multiplied together.
+    pub near: Option<&'a NearForecast>,
+    pub versions: Option<&'a Versions>,
+}
+
+/// Adds a look, decides whether it is worth a notice, and says when to look again.
+pub fn look(
+    scene: Scene<'_>,
+    _window: Between,
+    before: Progress,
+    _evidence: Evidence<'_>,
+) -> (Progress, UnixTime) {
+    (before, scene.now.plus(6 * HOUR))
+}
+
+/// What to say about a moment, headline first.
+pub fn describe(_scene: Scene<'_>, _window: Between, _progress: &Progress) -> Vec<Say> {
+    Vec::new()
+}
+
+/// The words of one notice, from what was known when it was sent.
+pub fn describe_notice(_progress: &Progress, _notice: &Notice) -> Option<Say> {
+    None
+}

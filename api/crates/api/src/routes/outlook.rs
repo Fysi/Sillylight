@@ -1,0 +1,94 @@
+use crate::{
+    App,
+    client::{Country, RateLimited},
+    dto::{Here, Sentence, Utc, pct},
+    extract::{Json, Query},
+    problem::{Problem, ProblemBody},
+    routes::forecast::optional,
+};
+use axum::extract::State;
+use serde::Serialize;
+use sl_core::{Input, Mood, OutlookPart, Source};
+use sl_engine::{forecast::second_opinion, voice};
+use utoipa::ToSchema;
+
+/// Two weeks in six-hour parts, from several global models together. In the first days it is a second opinion
+/// beside the forecast; after that it is the forecast.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct OutlookDto {
+    time_zone: String,
+    issued_at: Utc,
+    mood: Mood,
+    /// Where it disagrees with the forecast for the same hours.
+    second_opinion: Option<Sentence>,
+    parts: Vec<PartDto>,
+    /// Whether any part includes Google WeatherNext 3. If so, show its credit line from `sources`.
+    includes_weathernext: bool,
+    missing: Vec<Input>,
+    sources: Vec<Source>,
+}
+
+/// Six hours, rounded. Null means not known.
+#[derive(Serialize, ToSchema)]
+#[schema(as = OutlookPart)]
+pub(crate) struct PartDto {
+    from: Utc,
+    to: Utc,
+    low_c: Option<i16>,
+    high_c: Option<i16>,
+    /// Chance of 0.5 mm or more in the six hours, 5 to 95 in steps of 5.
+    #[schema(minimum = 5, maximum = 95)]
+    rain_pct: Option<u8>,
+    wind_ms: Option<u16>,
+    /// In tens.
+    cloud_pct: Option<u8>,
+    /// How many independent forecasting systems are behind it.
+    systems: u8,
+}
+
+impl From<OutlookPart> for PartDto {
+    fn from(p: OutlookPart) -> Self {
+        Self {
+            from: p.window.from.into(),
+            to: p.window.to.into(),
+            low_c: p.low_c,
+            high_c: p.high_c,
+            rain_pct: p.rain.map(pct),
+            wind_ms: p.wind_ms,
+            cloud_pct: p.cloud_pct,
+            systems: p.systems,
+        }
+    }
+}
+
+/// Two weeks ahead, in day parts.
+#[utoipa::path(get, path = "/v1/outlook", tag = "forecast", params(Here), responses(
+    (status = 200, description = "The outlook", body = OutlookDto),
+    (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = "5XX", description = "No outlook is available, or today's allowance is used up", body = ProblemBody, content_type = "application/problem+json"),
+))]
+pub(crate) async fn outlook(
+    State(app): State<App>,
+    _limit: RateLimited,
+    Country(country): Country,
+    Query(here): Query<Here>,
+) -> Result<Json<OutlookDto>, Problem> {
+    let asked = here.resolve(&app)?;
+    let (region, cell, now) = (asked.region, asked.cell, asked.now);
+    let outlook = app.outlook.outlook(&app.ports, cell, country.as_deref(), now).await?;
+    let near = optional(&app, "forecast", region.forecast(&app.ports, cell, now).await);
+    let warnings = region.warnings(&app.ports, cell, now).await?;
+
+    let speaker = asked.speaker(voice::mood(asked.scene(), near.as_ref(), &warnings, asked.plain));
+    let differs = near.as_ref().and_then(|near| second_opinion(asked.scene(), near, &outlook));
+    Ok(Json(OutlookDto {
+        time_zone: region.info().time_zone.to_owned(),
+        issued_at: outlook.issued_at.into(),
+        mood: speaker.mood(),
+        second_opinion: differs.and_then(|say| speaker.line(&say)),
+        parts: outlook.parts.into_iter().map(PartDto::from).collect(),
+        includes_weathernext: outlook.includes_weathernext,
+        missing: outlook.missing,
+        sources: outlook.sources,
+    }))
+}

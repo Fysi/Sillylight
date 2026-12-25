@@ -1,0 +1,21 @@
+[package]
+name = "sl-patch"
+description = "What the sky and sun look like from one spot: terrain rasters, skylines, shade."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+crc32fast = { version = "1", default-features = false }
+miniz_oxide.workspace = true
+png = { version = "0.18", default-features = false }
+sl-core.workspace = true
+thiserror.workspace = true
+weezl = { version = "0.2", default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+futures-executor = "0.3"
+
+[lints]
+workspace = true

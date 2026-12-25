@@ -1,0 +1,9 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+# These compile for wasm and then panic. Time comes from the Clock port.
+disallowed-methods = [
+  { path = "std::time::SystemTime::now", reason = "panics in a Worker; use the Clock port" },
+  { path = "std::time::Instant::now", reason = "panics in a Worker; use the Clock port" },
+]

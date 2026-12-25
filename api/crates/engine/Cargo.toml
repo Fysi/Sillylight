@@ -1,0 +1,25 @@
+[package]
+name = "sl-engine"
+description = "Decisions: what to say about the numbers and how sure to sound. Pure functions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+openapi = ["dep:utoipa", "sl-core/openapi"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sl-core.workspace = true
+sl-patch.workspace = true
+utoipa = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+sl-testkit.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

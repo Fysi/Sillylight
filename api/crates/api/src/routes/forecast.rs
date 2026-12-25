@@ -1,0 +1,205 @@
+use crate::{
+    App,
+    client::RateLimited,
+    dto::{CellPoint, Here, Range, Sentence, Utc, pct, round},
+    extract::{Json, Query},
+    problem::{Problem, ProblemBody},
+};
+use axum::extract::State;
+use serde::Serialize;
+use sl_core::{
+    Error, Hour, Input, Mood, NearForecast, Result, Source, WarningStatus, Warnings, source::credit,
+};
+use sl_engine::{forecast::Day, voice};
+use utoipa::ToSchema;
+
+/// The first days at one place.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct Forecast {
+    region: String,
+    /// For showing local times.
+    time_zone: String,
+    cell: CellPoint,
+    /// The place the numbers are really for.
+    site: SiteDto,
+    /// When the newest input was made.
+    issued_at: Utc,
+    /// When the oldest input still in use was made. Show this one's age.
+    oldest_at: Utc,
+    /// False when the usual source is late and a raw model stands in.
+    calibrated: bool,
+    /// How the whole screen should speak. On `hazard`, show the warnings link first.
+    mood: Mood,
+    headline: Sentence,
+    /// The chance behind the headline, in 5% steps from 5 to 95.
+    #[schema(minimum = 5, maximum = 95, example = 70)]
+    chance_pct: Option<u8>,
+    /// Shown under the headline, most useful first.
+    beside: Vec<Sentence>,
+    warnings: WarningsDto,
+    days: Vec<DayDto>,
+    /// Clock hours in order.
+    hours: Vec<HourDto>,
+    /// Inputs we should have and do not. Say so rather than showing a gap or a zero.
+    missing: Vec<Input>,
+    sources: Vec<Source>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = Site)]
+pub(crate) struct SiteDto {
+    name: Option<String>,
+    distance_km: f64,
+    altitude_m: f64,
+}
+
+/// Official warnings are linked to, never graded or reworded.
+#[derive(Serialize, ToSchema)]
+#[schema(as = Warnings)]
+pub(crate) struct WarningsDto {
+    status: WarningStatus,
+    checked_at: Option<Utc>,
+    /// The official page.
+    url: String,
+    /// Official titles, word for word.
+    active: Vec<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = Day)]
+pub(crate) struct DayDto {
+    /// Local date.
+    #[schema(format = Date, example = "2026-12-25")]
+    date: String,
+    from: Utc,
+    to: Utc,
+    low_c: Option<i16>,
+    high_c: Option<i16>,
+    /// Chance of any rain that day, when the source publishes one.
+    rain_pct: Option<u8>,
+    /// Absent when the sun does not rise that day.
+    sunrise: Option<Utc>,
+    sunset: Option<Utc>,
+}
+
+/// Amounts and chances cover the hour from `at`. The rest is for `at` itself. Null means not known.
+#[derive(Serialize, ToSchema)]
+#[schema(as = Hour)]
+pub(crate) struct HourDto {
+    at: Utc,
+    temp_c: Option<Range>,
+    feels_c: Option<Range>,
+    /// Chance of 0.2 mm or more, 5 to 95 in steps of 5.
+    #[schema(minimum = 5, maximum = 95)]
+    rain_pct: Option<u8>,
+    snow_pct: Option<u8>,
+    /// Chance of lightning nearby.
+    lightning_pct: Option<u8>,
+    wind_ms: Option<Range>,
+    gust_ms: Option<Range>,
+    /// Where the wind comes from, degrees clockwise from north.
+    wind_from_deg: Option<f64>,
+    humidity_pct: Option<Range>,
+    cloud_pct: Option<Range>,
+    visibility_m: Option<Range>,
+    pressure_hpa: Option<f64>,
+    uv: Option<f64>,
+}
+
+impl From<&Hour> for HourDto {
+    fn from(h: &Hour) -> Self {
+        let range = |s: &Option<sl_core::Spread>, scale, step| s.as_ref().map(|s| Range::of(s, scale, step));
+        let number = |v: Option<f32>, step| v.map(|v| round(v.into(), step));
+        Self {
+            at: h.at.into(),
+            temp_c: range(&h.temp_c, 1.0, 0.1),
+            feels_c: range(&h.feels_c, 1.0, 0.1),
+            rain_pct: h.rain_chance().map(pct),
+            snow_pct: h.snow.map(pct),
+            lightning_pct: h.lightning.map(pct),
+            wind_ms: range(&h.wind_ms, 1.0, 0.1),
+            gust_ms: range(&h.gust_ms, 1.0, 0.1),
+            wind_from_deg: number(h.wind_from_deg, 1.0),
+            humidity_pct: range(&h.humidity, 100.0, 1.0),
+            cloud_pct: range(&h.cloud, 100.0, 1.0),
+            visibility_m: range(&h.visibility_m, 1.0, 100.0),
+            pressure_hpa: number(h.pressure_hpa, 1.0),
+            uv: number(h.uv, 0.1),
+        }
+    }
+}
+
+impl From<Day> for DayDto {
+    fn from(d: Day) -> Self {
+        Self {
+            date: d.date,
+            from: d.from.into(),
+            to: d.to.into(),
+            low_c: d.low_c,
+            high_c: d.high_c,
+            rain_pct: d.rain.map(pct),
+            sunrise: d.sunrise.map(Utc),
+            sunset: d.sunset.map(Utc),
+        }
+    }
+}
+
+impl From<Warnings> for WarningsDto {
+    fn from(w: Warnings) -> Self {
+        Self { status: w.status, checked_at: w.checked_at.map(Utc), url: w.url, active: w.active }
+    }
+}
+
+/// The forecast for the first days, one sentence first.
+#[utoipa::path(get, path = "/v1/forecast", tag = "forecast", params(Here), responses(
+    (status = 200, description = "The forecast", body = Forecast),
+    (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = "5XX", description = "No forecast is available", body = ProblemBody, content_type = "application/problem+json"),
+))]
+pub(crate) async fn forecast(
+    State(app): State<App>,
+    _limit: RateLimited,
+    Query(here): Query<Here>,
+) -> Result<Json<Forecast>, Problem> {
+    let asked = here.resolve(&app)?;
+    let (region, cell, now) = (asked.region, asked.cell, asked.now);
+    let near = region.forecast(&app.ports, cell, now).await?;
+    let warnings = region.warnings(&app.ports, cell, now).await?;
+    let receipts = optional(&app, "receipts", region.receipts(&app.ports, cell, now).await).flatten();
+
+    let mood = voice::mood(asked.scene(), Some(&near), &warnings, asked.plain);
+    let speaker = asked.speaker(mood);
+    let brief = sl_engine::forecast::brief(asked.scene(), &near, receipts.as_ref());
+    let headline = speaker.line(&brief.headline).ok_or(Error::Internal("the headline may not be said"))?;
+
+    let NearForecast { site, issued_at, oldest_at, calibrated, hours, missing, mut sources, .. } = near;
+    credit(&mut sources, receipts.into_iter().flat_map(|r| r.sources));
+    let info = region.info();
+    Ok(Json(Forecast {
+        region: info.id.to_owned(),
+        time_zone: info.time_zone.to_owned(),
+        cell: cell.into(),
+        site: SiteDto {
+            name: site.name,
+            distance_km: round(site.distance_km.into(), 0.1),
+            altitude_m: round(site.altitude_m.into(), 1.0),
+        },
+        issued_at: issued_at.into(),
+        oldest_at: oldest_at.into(),
+        calibrated,
+        mood: speaker.mood(),
+        headline,
+        chance_pct: brief.chance.map(pct),
+        beside: speaker.lines(&brief.beside),
+        warnings: warnings.into(),
+        days: brief.days.into_iter().map(DayDto::from).collect(),
+        hours: hours.iter().map(HourDto::from).collect(),
+        missing,
+        sources,
+    }))
+}
+
+/// Something the response can do without. The failure is counted and the response says what is missing.
+pub(crate) fn optional<T>(app: &App, what: &'static str, outcome: Result<T>) -> Option<T> {
+    outcome.map_err(|error| app.ports.telemetry.fault(what, &error)).ok()
+}

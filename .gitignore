@@ -29,3 +29,6 @@ build/
 *.snap.new
 __pycache__/
 /data/
+
+# Real WeatherNext 3 values, for local tests only. They must never be published.
+api/crates/providers/tests/private/

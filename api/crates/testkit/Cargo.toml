@@ -1,0 +1,21 @@
+[package]
+name = "sl-testkit"
+description = "In-memory ports and a made-up country, for tests."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+serde_json.workspace = true
+sl-core.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+# Test helpers may unwrap, so the workspace's clippy rules are left out on purpose.

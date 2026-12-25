@@ -1,0 +1,3694 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sillylight API",
+    "description": "Weather that says how sure it is. Times are UTC. Places are rounded to 0.01 degrees; an exact position goes only in the body of a patch request, is used once and is not kept. Every data response credits its sources, and clients must show those credits.",
+    "license": {
+      "name": ""
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Whether everything that feeds the forecasts is arriving. For uptime monitors.",
+        "operationId": "healthz",
+        "responses": {
+          "200": {
+            "description": "Everything is arriving on time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Something is late or the database is down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/answers": {
+      "get": {
+        "tags": [
+          "answers"
+        ],
+        "summary": "Washing, windscreen and the driest hour.",
+        "operationId": "answers",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "description": "Degrees north, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 90,
+              "minimum": -90
+            },
+            "example": 51.48
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "description": "Degrees east, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 180,
+              "minimum": -180
+            },
+            "example": 0.0
+          },
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Language for sentences, such as `en-GB`. Defaults to the region's own.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answers"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "No forecast is available",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "answers"
+        ],
+        "summary": "The same answers for your own patch.",
+        "operationId": "answers_with_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answers"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "No forecast is available",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/forecast": {
+      "get": {
+        "tags": [
+          "forecast"
+        ],
+        "summary": "The forecast for the first days, one sentence first.",
+        "operationId": "forecast",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "description": "Degrees north, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 90,
+              "minimum": -90
+            },
+            "example": 51.48
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "description": "Degrees east, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 180,
+              "minimum": -180
+            },
+            "example": 0.0
+          },
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Language for sentences, such as `en-GB`. Defaults to the region's own.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The forecast",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "No forecast is available",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/installs": {
+      "post": {
+        "tags": [
+          "installs"
+        ],
+        "summary": "Get a token for moments and reports. No name, email or device details.",
+        "operationId": "create",
+        "responses": {
+          "201": {
+            "description": "A new token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewInstall"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Over the limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/installs/me": {
+      "delete": {
+        "tags": [
+          "installs"
+        ],
+        "summary": "Delete the install and everything that belongs to it. Backups keep it for up to 30 days.",
+        "operationId": "forget_me",
+        "responses": {
+          "204": {
+            "description": "Gone"
+          },
+          "4XX": {
+            "description": "The token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke. Try again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "install": []
+          }
+        ]
+      }
+    },
+    "/v1/moments": {
+      "get": {
+        "tags": [
+          "moments"
+        ],
+        "summary": "Everything this install is watching.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The moments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moments"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Over the limit, or the token is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "install": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "moments"
+        ],
+        "summary": "Watch a time and place.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMoment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Watching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moment"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or the token is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "install": []
+          }
+        ]
+      }
+    },
+    "/v1/moments/suggestions": {
+      "get": {
+        "tags": [
+          "moments"
+        ],
+        "summary": "Dates worth watching near here, such as the next bank holiday.",
+        "operationId": "suggestions",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "description": "Degrees north, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 90,
+              "minimum": -90
+            },
+            "example": 51.48
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "description": "Degrees east, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 180,
+              "minimum": -180
+            },
+            "example": 0.0
+          },
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Language for sentences, such as `en-GB`. Defaults to the region's own.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suggestions, possibly none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestions"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moments/{id}": {
+      "get": {
+        "tags": [
+          "moments"
+        ],
+        "summary": "One moment.",
+        "operationId": "read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The moment's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moment"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "No such moment, or the token is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "install": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "moments"
+        ],
+        "summary": "Stop watching.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The moment's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gone"
+          },
+          "4XX": {
+            "description": "No such moment, or the token is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "install": []
+          }
+        ]
+      }
+    },
+    "/v1/outlook": {
+      "get": {
+        "tags": [
+          "forecast"
+        ],
+        "summary": "Two weeks ahead, in day parts.",
+        "operationId": "outlook",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "description": "Degrees north, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 90,
+              "minimum": -90
+            },
+            "example": 51.48
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "description": "Degrees east, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 180,
+              "minimum": -180
+            },
+            "example": 0.0
+          },
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Language for sentences, such as `en-GB`. Defaults to the region's own.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The outlook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutlookDto"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "No outlook is available, or today's allowance is used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/patches": {
+      "post": {
+        "tags": [
+          "patches"
+        ],
+        "summary": "Work out the sky from a pin. The server keeps neither the pin nor the answer.",
+        "operationId": "build",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The patch, or why there is none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchReply"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Being fetched; ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchReply"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Today's allowance is used up, or something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/patches/preview": {
+      "post": {
+        "tags": [
+          "patches"
+        ],
+        "summary": "The relief around a pin, for placing it exactly.",
+        "operationId": "preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The relief, or why there is none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewReply"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Being fetched; ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewReply"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Today's allowance is used up, or something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/patches/sun": {
+      "post": {
+        "tags": [
+          "patches"
+        ],
+        "summary": "Where the sun falls in a patch on one day, joined to the chance of cloud.",
+        "operationId": "sun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One day of sun and shade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GardenDayDto"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/places/search": {
+      "post": {
+        "tags": [
+          "places"
+        ],
+        "summary": "Find a place by postcode or name.",
+        "operationId": "search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceSearch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Matches, possibly none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesFound"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, or is over the limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "The place finder is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/receipts": {
+      "get": {
+        "tags": [
+          "receipts"
+        ],
+        "summary": "How our forecasts turned out, here and across the region.",
+        "operationId": "receipts",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "description": "Degrees north, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 90,
+              "minimum": -90
+            },
+            "example": 51.48
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "description": "Degrees east, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 180,
+              "minimum": -180
+            },
+            "example": 0.0
+          },
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Language for sentences, such as `en-GB`. Defaults to the region's own.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The receipts. Empty lists mean nothing has been scored yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptsDto"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "The scores are unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/regions": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "The regions this service covers.",
+        "operationId": "regions",
+        "responses": {
+          "200": {
+            "description": "Every region",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Regions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reports": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Tell us what happened. Used to tune things in private, never for public scores.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Thank you"
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or the token is wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something broke",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "install": []
+          }
+        ]
+      }
+    },
+    "/v1/sky": {
+      "get": {
+        "tags": [
+          "sky"
+        ],
+        "summary": "Live sky, rainbow, sunset and first frost.",
+        "operationId": "sky",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "description": "Degrees north, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 90,
+              "minimum": -90
+            },
+            "example": 51.48
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "description": "Degrees east, at most 2 decimals.",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "maximum": 180,
+              "minimum": -180
+            },
+            "example": 0.0
+          },
+          {
+            "name": "voice",
+            "in": "query",
+            "description": "`plain` turns the jokes off.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "witty",
+                "plain"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "Language for sentences, such as `en-GB`. Defaults to the region's own.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "en-GB"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sky",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkyDto"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request needs fixing, is over the limit, or no region covers the place",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Nothing is known about the sky",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Answer": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "missing",
+          "used_patch"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AnswerKind"
+          },
+          "label": {
+            "$ref": "#/components/schemas/Label"
+          },
+          "line": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Sentence",
+                "description": "Null when an input it needs is missing, or when saying it would reassure someone during a hazard."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input"
+            }
+          },
+          "used_patch": {
+            "type": "boolean",
+            "description": "Whether the patch you sent changed it."
+          },
+          "window": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Window",
+                "description": "The time it is about."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AnswerKind": {
+        "type": "string",
+        "enum": [
+          "washing",
+          "windscreen",
+          "driest_hour"
+        ]
+      },
+      "Answers": {
+        "type": "object",
+        "required": [
+          "mood",
+          "answers",
+          "sources"
+        ],
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "description": "One of each kind, in the order to show them."
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          }
+        }
+      },
+      "AnswersRequest": {
+        "type": "object",
+        "required": [
+          "cell",
+          "patch"
+        ],
+        "properties": {
+          "cell": {
+            "$ref": "#/components/schemas/CellPoint",
+            "description": "The rounded place, never the pin."
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "en-GB"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/Patch"
+          },
+          "voice": {
+            "$ref": "#/components/schemas/Voice"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Bin": {
+        "type": "object",
+        "required": [
+          "said_pct",
+          "happened",
+          "of"
+        ],
+        "properties": {
+          "happened": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "of": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "said_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "The average chance we gave in this bin."
+          }
+        }
+      },
+      "Bounds": {
+        "type": "object",
+        "required": [
+          "south",
+          "west",
+          "north",
+          "east"
+        ],
+        "properties": {
+          "east": {
+            "type": "number",
+            "format": "double"
+          },
+          "north": {
+            "type": "number",
+            "format": "double"
+          },
+          "south": {
+            "type": "number",
+            "format": "double"
+          },
+          "west": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CellPoint": {
+        "type": "object",
+        "description": "A place rounded to 0.01 degrees. More decimals are refused, so exact positions cannot arrive by accident.",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "example": 51.48,
+            "maximum": 90,
+            "minimum": -90
+          },
+          "lon": {
+            "type": "number",
+            "format": "double",
+            "example": 0.0,
+            "maximum": 180,
+            "minimum": -180
+          }
+        },
+        "additionalProperties": false
+      },
+      "Check": {
+        "type": "object",
+        "required": [
+          "date",
+          "window",
+          "issued_at",
+          "event",
+          "said_pct",
+          "measured_by",
+          "replayed"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-24"
+          },
+          "event": {
+            "$ref": "#/components/schemas/RainEvent"
+          },
+          "happened": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Null when the measurements were not good enough to tell. Never count those either way."
+          },
+          "issued_at": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "measured_by": {
+            "$ref": "#/components/schemas/MeasuredBy"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "Worked out afterwards from archived forecasts. Label it."
+          },
+          "said_pct": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 95,
+            "minimum": 5
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        }
+      },
+      "Day": {
+        "type": "object",
+        "required": [
+          "date",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Local date.",
+            "example": "2026-12-25"
+          },
+          "from": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "high_c": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "low_c": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "rain_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chance of any rain that day, when the source publishes one.",
+            "minimum": 0
+          },
+          "sunrise": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "Absent when the sun does not rise that day."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sunset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "$ref": "#/components/schemas/Utc"
+          }
+        }
+      },
+      "Forecast": {
+        "type": "object",
+        "description": "The first days at one place.",
+        "required": [
+          "region",
+          "time_zone",
+          "cell",
+          "site",
+          "issued_at",
+          "oldest_at",
+          "calibrated",
+          "mood",
+          "headline",
+          "beside",
+          "warnings",
+          "days",
+          "hours",
+          "missing",
+          "sources"
+        ],
+        "properties": {
+          "beside": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "description": "Shown under the headline, most useful first."
+          },
+          "calibrated": {
+            "type": "boolean",
+            "description": "False when the usual source is late and a raw model stands in."
+          },
+          "cell": {
+            "$ref": "#/components/schemas/CellPoint"
+          },
+          "chance_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The chance behind the headline, in 5% steps from 5 to 95.",
+            "example": 70,
+            "maximum": 95,
+            "minimum": 5
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            }
+          },
+          "headline": {
+            "$ref": "#/components/schemas/Sentence"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Hour"
+            },
+            "description": "Clock hours in order."
+          },
+          "issued_at": {
+            "$ref": "#/components/schemas/Utc",
+            "description": "When the newest input was made."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input"
+            },
+            "description": "Inputs we should have and do not. Say so rather than showing a gap or a zero."
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood",
+            "description": "How the whole screen should speak. On `hazard`, show the warnings link first."
+          },
+          "oldest_at": {
+            "$ref": "#/components/schemas/Utc",
+            "description": "When the oldest input still in use was made. Show this one's age."
+          },
+          "region": {
+            "type": "string"
+          },
+          "site": {
+            "$ref": "#/components/schemas/Site",
+            "description": "The place the numbers are really for."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "For showing local times."
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/Warnings"
+          }
+        }
+      },
+      "GardenDayDto": {
+        "type": "object",
+        "description": "One day in one patch.",
+        "required": [
+          "mood",
+          "from",
+          "lit_pct",
+          "step_min",
+          "windows",
+          "hours",
+          "season",
+          "lines",
+          "missing",
+          "sources"
+        ],
+        "properties": {
+          "best_seat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Seat",
+                "description": "Where to put the chair."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/Utc",
+            "description": "Local midnight."
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GardenHour"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            }
+          },
+          "lit_pct": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Share of the patch in sun under a clear sky, 0 to 100, one for each `step_min` minutes from `from`."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input"
+            }
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "season": {
+            "$ref": "#/components/schemas/Season"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "step_min": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "description": "Stretches when most of the patch is lit."
+          }
+        }
+      },
+      "GardenHour": {
+        "type": "object",
+        "required": [
+          "at",
+          "lit_min"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "clear_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chance that the sky is clear enough to notice. Null when there is no cloud forecast that far ahead.",
+            "minimum": 0
+          },
+          "lit_min": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Minutes lit under a clear sky.",
+            "minimum": 0
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "inputs"
+        ],
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputAge"
+            },
+            "description": "Inputs that must keep arriving, and how old each one is."
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        }
+      },
+      "HealthStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "degraded",
+          "down"
+        ]
+      },
+      "Hour": {
+        "type": "object",
+        "description": "Amounts and chances cover the hour from `at`. The rest is for `at` itself. Null means not known.",
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "cloud_pct": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feels_c": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gust_ms": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "humidity_pct": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lightning_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chance of lightning nearby.",
+            "minimum": 0
+          },
+          "pressure_hpa": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "rain_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chance of 0.2 mm or more, 5 to 95 in steps of 5.",
+            "maximum": 95,
+            "minimum": 5
+          },
+          "snow_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "temp_c": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uv": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "visibility_m": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_from_deg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Where the wind comes from, degrees clockwise from north."
+          },
+          "wind_ms": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Input": {
+        "type": "string",
+        "description": "Something a feature may need. Responses list the ones that are missing.",
+        "enum": [
+          "temperature",
+          "feels_like",
+          "rain",
+          "snow",
+          "lightning",
+          "wind",
+          "gusts",
+          "wind_direction",
+          "humidity",
+          "cloud",
+          "visibility",
+          "pressure",
+          "uv",
+          "radiation",
+          "radar",
+          "warnings",
+          "outlook",
+          "patch"
+        ]
+      },
+      "InputAge": {
+        "type": "object",
+        "required": [
+          "name",
+          "max_age_secs",
+          "late"
+        ],
+        "properties": {
+          "late": {
+            "type": "boolean"
+          },
+          "max_age_secs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "example": "gb.spot"
+          },
+          "updated_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "Absent if it has never arrived."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Label": {
+        "type": "string",
+        "description": "How much weight an answer can bear. Shown beside it.",
+        "enum": [
+          "measured",
+          "good_estimate",
+          "rule_of_thumb",
+          "experimental",
+          "just_for_fun"
+        ]
+      },
+      "LicenceClass": {
+        "type": "string",
+        "description": "Licences sorted by what they stop us mixing.",
+        "enum": [
+          "share_alike",
+          "weather_next",
+          "open"
+        ]
+      },
+      "LiveSky": {
+        "type": "object",
+        "description": "What to draw this hour. Null means not known, so do not draw it.",
+        "properties": {
+          "cloud_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "rain_mm_h": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "snow_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "visibility_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "wind_from_deg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "wind_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "MeasuredBy": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "distance_km",
+              "kind"
+            ],
+            "properties": {
+              "distance_km": {
+                "type": "number",
+                "format": "double"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "gauge"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "radar"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Moment": {
+        "type": "object",
+        "description": "Something being watched. What the user calls it stays on their phone.",
+        "required": [
+          "id",
+          "cell",
+          "window",
+          "kind",
+          "state",
+          "next_look_at",
+          "lines",
+          "notices",
+          "sources"
+        ],
+        "properties": {
+          "answer_from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "When it comes into range, if it is not there yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cell": {
+            "$ref": "#/components/schemas/CellPoint"
+          },
+          "dry_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chance that it stays dry.",
+            "maximum": 95,
+            "minimum": 5
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MomentKind"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            }
+          },
+          "looked_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "Null before the first look."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_look_at": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "description": "At most three in a moment's life. Show each once; `kind` and `at` together identify it."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/MomentState"
+          },
+          "versions": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Versions",
+                "description": "The day as each forecast version sees it. Null until it comes into range."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        }
+      },
+      "MomentKind": {
+        "type": "string",
+        "enum": [
+          "stays_dry"
+        ]
+      },
+      "MomentState": {
+        "type": "string",
+        "enum": [
+          "too_far",
+          "watching",
+          "settled",
+          "over"
+        ]
+      },
+      "Moments": {
+        "type": "object",
+        "required": [
+          "moments"
+        ],
+        "properties": {
+          "moments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Moment"
+            },
+            "description": "Newest first."
+          }
+        }
+      },
+      "Mood": {
+        "type": "string",
+        "description": "How the whole screen speaks.",
+        "enum": [
+          "witty",
+          "plain",
+          "hazard"
+        ]
+      },
+      "NewInstall": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Shown once. Keep it on the phone and send it as `Authorization: Bearer`."
+          }
+        }
+      },
+      "NewMoment": {
+        "type": "object",
+        "required": [
+          "cell",
+          "window",
+          "kind"
+        ],
+        "properties": {
+          "cell": {
+            "$ref": "#/components/schemas/CellPoint"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MomentKind"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window",
+            "description": "Whole clock hours, 1 to 24 of them, starting within a year."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewReport": {
+        "type": "object",
+        "description": "One tap: what really happened.",
+        "required": [
+          "cell",
+          "kind",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Utc",
+            "description": "When it happened. Within the last week."
+          },
+          "cell": {
+            "$ref": "#/components/schemas/CellPoint"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReportKind"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Notice": {
+        "type": "object",
+        "required": [
+          "kind",
+          "at",
+          "line"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoticeKind"
+          },
+          "line": {
+            "$ref": "#/components/schemas/Sentence"
+          }
+        }
+      },
+      "NoticeKind": {
+        "type": "string",
+        "enum": [
+          "settled",
+          "flipped",
+          "final"
+        ]
+      },
+      "OutlookDto": {
+        "type": "object",
+        "description": "Two weeks in six-hour parts, from several global models together. In the first days it is a second opinion\nbeside the forecast; after that it is the forecast.",
+        "required": [
+          "time_zone",
+          "issued_at",
+          "mood",
+          "parts",
+          "includes_weathernext",
+          "missing",
+          "sources"
+        ],
+        "properties": {
+          "includes_weathernext": {
+            "type": "boolean",
+            "description": "Whether any part includes Google WeatherNext 3. If so, show its credit line from `sources`."
+          },
+          "issued_at": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input"
+            }
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutlookPart"
+            }
+          },
+          "second_opinion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Sentence",
+                "description": "Where it disagrees with the forecast for the same hours."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        }
+      },
+      "OutlookPart": {
+        "type": "object",
+        "description": "Six hours, rounded. Null means not known.",
+        "required": [
+          "from",
+          "to",
+          "systems"
+        ],
+        "properties": {
+          "cloud_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "In tens.",
+            "minimum": 0
+          },
+          "from": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "high_c": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "low_c": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "rain_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Chance of 0.5 mm or more in the six hours, 5 to 95 in steps of 5.",
+            "maximum": 95,
+            "minimum": 5
+          },
+          "systems": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many independent forecasting systems are behind it.",
+            "minimum": 0
+          },
+          "to": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "wind_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Patch": {
+        "type": "object",
+        "description": "The sky from an area about 5 m across. Keep it on the phone and send it back with questions about it. It can\nreveal where it was made, so treat it like an address.",
+        "required": [
+          "version",
+          "made_at",
+          "survey",
+          "standing_on",
+          "coverage_pct",
+          "points"
+        ],
+        "properties": {
+          "coverage_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "Share of the surroundings that the scan covers. Gaps count as open sky, so say so when it is low."
+          },
+          "covered_by_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Height of what is overhead at ground level: a roof, a tree or a parked van."
+          },
+          "made_at": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PatchPoint"
+            },
+            "description": "The middle first."
+          },
+          "standing_on": {
+            "$ref": "#/components/schemas/StandingOn"
+          },
+          "survey": {
+            "$ref": "#/components/schemas/Survey"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "PatchPoint": {
+        "type": "object",
+        "required": [
+          "east_m",
+          "north_m",
+          "sky_pct",
+          "skyline"
+        ],
+        "properties": {
+          "east_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "north_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "sky_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "Share of the sky that is open."
+          },
+          "skyline": {
+            "type": "string",
+            "description": "Base64 of 720 little-endian 16-bit numbers: skyline height in hundredths of a degree, every half degree\nclockwise from true north."
+          }
+        }
+      },
+      "PatchReply": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "patch",
+              "status"
+            ],
+            "properties": {
+              "patch": {
+                "$ref": "#/components/schemas/Patch"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "retry_after_secs",
+              "status"
+            ],
+            "properties": {
+              "retry_after_secs": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_covered"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "retry_after_secs",
+              "status"
+            ],
+            "properties": {
+              "retry_after_secs": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "source_busy"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Switch on `status`. The meanings are the same as for a preview."
+      },
+      "PatchRequest": {
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "$ref": "#/components/schemas/Pin"
+          },
+          "standing_on": {
+            "$ref": "#/components/schemas/StandingOn"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Pin": {
+        "type": "object",
+        "description": "An exact position in degrees, as many decimals as you have.",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "example": 51.4779,
+            "maximum": 90,
+            "minimum": -90
+          },
+          "lon": {
+            "type": "number",
+            "format": "double",
+            "example": -0.0015,
+            "maximum": 180,
+            "minimum": -180
+          }
+        }
+      },
+      "Place": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "cell"
+        ],
+        "properties": {
+          "cell": {
+            "$ref": "#/components/schemas/CellPoint",
+            "description": "Already rounded, ready to use in the other requests."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlaceKind"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PlaceKind": {
+        "type": "string",
+        "enum": [
+          "postcode",
+          "settlement",
+          "landmark"
+        ]
+      },
+      "PlaceSearch": {
+        "type": "object",
+        "description": "Sent in a body because it is often a home postcode.",
+        "required": [
+          "text",
+          "region"
+        ],
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "Which region to look in.",
+            "example": "gb"
+          },
+          "text": {
+            "type": "string",
+            "description": "A postcode, part of one, or a place name.",
+            "example": "SE10 8XJ",
+            "maxLength": 60,
+            "minLength": 2
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlacesFound": {
+        "type": "object",
+        "required": [
+          "places"
+        ],
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "description": "Best match first. Empty when nothing matches."
+          }
+        }
+      },
+      "Preview": {
+        "type": "object",
+        "description": "Heights around the pin, for drawing the relief and its moving shade.",
+        "required": [
+          "survey",
+          "width",
+          "height",
+          "cell_m",
+          "heights_cm",
+          "ground_cm",
+          "base_m",
+          "pin_col",
+          "pin_row",
+          "to_lat_lon",
+          "grid_north_deg",
+          "relief_png"
+        ],
+        "properties": {
+          "base_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "cell_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "grid_north_deg": {
+            "type": "number",
+            "format": "double",
+            "description": "Degrees clockwise from true north to the top of the grid."
+          },
+          "ground_cm": {
+            "type": "string",
+            "description": "The same grid without buildings and trees."
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "heights_cm": {
+            "type": "string",
+            "description": "Base64 of little-endian 16-bit numbers, row by row from the north-west corner: centimetres above\n`base_m`, buildings and trees included. 65535 is a gap."
+          },
+          "pin_col": {
+            "type": "number",
+            "format": "double",
+            "description": "Where the pin landed, in cells from the north-west corner."
+          },
+          "pin_row": {
+            "type": "number",
+            "format": "double"
+          },
+          "relief_png": {
+            "type": "string",
+            "description": "Base64 PNG of the same view, shaded, for clients that do not draw their own."
+          },
+          "survey": {
+            "$ref": "#/components/schemas/Survey"
+          },
+          "to_lat_lon": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "`lat = a + b*col + c*row`, then the same three for `lon`."
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "PreviewReply": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "preview",
+              "status"
+            ],
+            "properties": {
+              "preview": {
+                "$ref": "#/components/schemas/Preview"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "This area's scan is being fetched. Send the same request again after the wait; nothing was kept.",
+            "required": [
+              "retry_after_secs",
+              "status"
+            ],
+            "properties": {
+              "retry_after_secs": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nobody has flown a scan here, or we may not use it.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_covered"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "retry_after_secs",
+              "status"
+            ],
+            "properties": {
+              "retry_after_secs": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "source_busy"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Switch on `status`."
+      },
+      "PreviewRequest": {
+        "type": "object",
+        "description": "Sending this is the only time an exact position leaves the phone.",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "$ref": "#/components/schemas/Pin"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "description": "Error body, as `application/problem+json`.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ProblemCode"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What to fix, when the caller can fix it."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          }
+        }
+      },
+      "ProblemCode": {
+        "type": "string",
+        "description": "Stable machine-readable reason, for clients to switch on.",
+        "enum": [
+          "invalid_request",
+          "unauthorized",
+          "not_found",
+          "not_covered",
+          "method_not_allowed",
+          "rate_limited",
+          "over_budget",
+          "upstream_unavailable",
+          "internal"
+        ]
+      },
+      "RainEvent": {
+        "type": "object",
+        "description": "What counts as rain in this check.",
+        "required": [
+          "min_mm",
+          "period_h"
+        ],
+        "properties": {
+          "min_mm": {
+            "type": "number",
+            "format": "double"
+          },
+          "period_h": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Range": {
+        "type": "object",
+        "description": "How sure the source is of a number: half the time it lands between `p25` and `p75`, and four times in five\nbetween `p10` and `p90`.",
+        "required": [
+          "p10",
+          "p25",
+          "p50",
+          "p75",
+          "p90"
+        ],
+        "properties": {
+          "p10": {
+            "type": "number",
+            "format": "double"
+          },
+          "p25": {
+            "type": "number",
+            "format": "double"
+          },
+          "p50": {
+            "type": "number",
+            "format": "double"
+          },
+          "p75": {
+            "type": "number",
+            "format": "double"
+          },
+          "p90": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ReceiptsDto": {
+        "type": "object",
+        "description": "What we said the evening before, against what fell.",
+        "required": [
+          "mood",
+          "lines",
+          "here",
+          "region",
+          "sources"
+        ],
+        "properties": {
+          "here": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "description": "The last fortnight here, newest first."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "description": "The score, then the worst recent miss."
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reliability"
+            },
+            "description": "The whole region, which has enough days to mean something. Live and replayed are kept apart."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          }
+        }
+      },
+      "Region": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "bounds",
+          "time_zone",
+          "default_locale",
+          "patches"
+        ],
+        "properties": {
+          "bounds": {
+            "$ref": "#/components/schemas/Bounds"
+          },
+          "default_locale": {
+            "type": "string",
+            "example": "en-GB"
+          },
+          "id": {
+            "type": "string",
+            "example": "gb"
+          },
+          "name": {
+            "type": "string"
+          },
+          "patches": {
+            "type": "boolean",
+            "description": "Whether patches can be made anywhere in this region."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "IANA time zone, for showing local times.",
+            "example": "Europe/London"
+          }
+        }
+      },
+      "Regions": {
+        "type": "object",
+        "required": [
+          "regions"
+        ],
+        "properties": {
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            }
+          }
+        }
+      },
+      "Reliability": {
+        "type": "object",
+        "required": [
+          "replayed",
+          "days",
+          "bins"
+        ],
+        "properties": {
+          "bins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bin"
+            }
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Below 30, show counts and no percentages.",
+            "minimum": 0
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "skill_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Share of the error removed compared with always saying the average, in percent. Null below 30 days."
+          }
+        }
+      },
+      "ReportKind": {
+        "type": "string",
+        "enum": [
+          "frost_here",
+          "no_frost_here",
+          "washing_dried",
+          "washing_still_damp"
+        ]
+      },
+      "Season": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Some sun every day of the year.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "all_year"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "earliest",
+              "latest",
+              "kind"
+            ],
+            "properties": {
+              "earliest": {
+                "$ref": "#/components/schemas/Utc"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "returns"
+                ]
+              },
+              "latest": {
+                "$ref": "#/components/schemas/Utc"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "earliest",
+              "latest",
+              "kind"
+            ],
+            "properties": {
+              "earliest": {
+                "$ref": "#/components/schemas/Utc"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "leaves"
+                ]
+              },
+              "latest": {
+                "$ref": "#/components/schemas/Utc"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No direct sun all year.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "never"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The scan has too many gaps to say.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unknown"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "When the sun leaves the patch and comes back. Dates are a range when nearby points disagree."
+      },
+      "Seat": {
+        "type": "object",
+        "required": [
+          "east_m",
+          "north_m",
+          "lit_min",
+          "window"
+        ],
+        "properties": {
+          "east_m": {
+            "type": "number",
+            "format": "double",
+            "description": "Metres from the middle of the patch."
+          },
+          "lit_min": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "north_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        }
+      },
+      "Sentence": {
+        "type": "object",
+        "description": "A sentence ready to show.",
+        "required": [
+          "text",
+          "plain"
+        ],
+        "properties": {
+          "plain": {
+            "type": "string",
+            "description": "The same fact without the joke. Equal to `text` when there is none."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "Site": {
+        "type": "object",
+        "required": [
+          "distance_km",
+          "altitude_m"
+        ],
+        "properties": {
+          "altitude_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "distance_km": {
+            "type": "number",
+            "format": "double"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SkyDto": {
+        "type": "object",
+        "description": "The sky now, and anything worth looking up for.",
+        "required": [
+          "mood",
+          "sun",
+          "live",
+          "moments",
+          "missing",
+          "sources"
+        ],
+        "properties": {
+          "live": {
+            "$ref": "#/components/schemas/LiveSky"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input"
+            }
+          },
+          "moments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkyMoment"
+            }
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "radar_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "When the radar frame used here was measured. Null when there was none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "sun": {
+            "$ref": "#/components/schemas/Sun"
+          }
+        }
+      },
+      "SkyMoment": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "line"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SkyMomentKind"
+          },
+          "label": {
+            "$ref": "#/components/schemas/Label"
+          },
+          "line": {
+            "$ref": "#/components/schemas/Sentence"
+          },
+          "window": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Window"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SkyMomentKind": {
+        "type": "string",
+        "enum": [
+          "rainbow",
+          "sunset",
+          "first_frost"
+        ]
+      },
+      "SkyStep": {
+        "type": "string",
+        "description": "One step of one version. Rain is all the ensembles give us, so it is all that is drawn.",
+        "enum": [
+          "dry",
+          "damp",
+          "wet",
+          "washout",
+          "unknown"
+        ]
+      },
+      "Source": {
+        "type": "object",
+        "description": "One data source as every response must credit it.",
+        "required": [
+          "id",
+          "name",
+          "credit",
+          "licence",
+          "licence_url",
+          "url",
+          "class",
+          "modified"
+        ],
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/LicenceClass"
+          },
+          "credit": {
+            "type": "string",
+            "description": "The exact credit line its licence asks for."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable id, such as `met-office-spot`."
+          },
+          "licence": {
+            "type": "string"
+          },
+          "licence_url": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "boolean",
+            "description": "Whether what we show was changed from what they published."
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "StandingOn": {
+        "type": "string",
+        "enum": [
+          "ground",
+          "roof"
+        ]
+      },
+      "Suggestion": {
+        "type": "object",
+        "required": [
+          "name",
+          "window"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Easter Monday"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        }
+      },
+      "Suggestions": {
+        "type": "object",
+        "required": [
+          "suggestions"
+        ],
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "description": "Soonest first."
+          }
+        }
+      },
+      "Sun": {
+        "type": "object",
+        "required": [
+          "bearing_deg",
+          "altitude_deg"
+        ],
+        "properties": {
+          "altitude_deg": {
+            "type": "number",
+            "format": "double",
+            "description": "Degrees above the horizon. Negative when it is down."
+          },
+          "bearing_deg": {
+            "type": "number",
+            "format": "double",
+            "description": "Degrees clockwise from true north."
+          },
+          "rises": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sets": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SunRequest": {
+        "type": "object",
+        "required": [
+          "cell",
+          "patch"
+        ],
+        "properties": {
+          "cell": {
+            "$ref": "#/components/schemas/CellPoint",
+            "description": "The rounded place, never the pin. Close enough for the sun's position and the cloud forecast."
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Local date. Defaults to today.",
+            "example": "2027-06-21"
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "en-GB"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/Patch"
+          },
+          "voice": {
+            "$ref": "#/components/schemas/Voice"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Survey": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "flown",
+          "cell_m",
+          "source"
+        ],
+        "properties": {
+          "cell_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "flown": {
+            "type": "string",
+            "description": "As its publisher puts it. Show it: a new extension will not be in an old scan.",
+            "example": "2016 to 2022"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        }
+      },
+      "Utc": {
+        "type": "string",
+        "format": "date-time",
+        "description": "A UTC time: `2026-12-25T09:30:00Z`.",
+        "example": "2026-12-25T09:30:00Z"
+      },
+      "Versions": {
+        "type": "object",
+        "required": [
+          "step_h",
+          "dry",
+          "of",
+          "skies"
+        ],
+        "properties": {
+          "dry": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many stay dry throughout.",
+            "minimum": 0
+          },
+          "of": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skies": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SkyStep"
+              }
+            },
+            "description": "One row for each version, grim to glorious."
+          },
+          "step_h": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Hours in one step.",
+            "minimum": 0
+          }
+        }
+      },
+      "Voice": {
+        "type": "string",
+        "enum": [
+          "witty",
+          "plain"
+        ]
+      },
+      "WarningStatus": {
+        "type": "string",
+        "enum": [
+          "not_configured",
+          "clear",
+          "active",
+          "stale"
+        ]
+      },
+      "Warnings": {
+        "type": "object",
+        "description": "Official warnings are linked to, never graded or reworded.",
+        "required": [
+          "status",
+          "url",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Official titles, word for word."
+          },
+          "checked_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/WarningStatus"
+          },
+          "url": {
+            "type": "string",
+            "description": "The official page."
+          }
+        }
+      },
+      "Window": {
+        "type": "object",
+        "description": "From `from` up to `to`.",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/Utc"
+          },
+          "to": {
+            "$ref": "#/components/schemas/Utc"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "install": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token from `POST /v1/installs`. There are no accounts."
+      }
+    }
+  }
+}
