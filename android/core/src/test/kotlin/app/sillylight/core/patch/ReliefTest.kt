@@ -78,6 +78,16 @@ class ReliefTest {
         assertEquals(1f, relief.light(far)!!, 0f)
     }
 
+    /** Or the picture would flash while the sun goes behind the last chimney that is on the scan. */
+    @Test fun `the last corner of the patch in sun does not decide about the whole picture`() {
+        val walled = Skylines(skylines.points.map { Lookout(it.eastM, it.northM, FloatArray(Lookout.BEARINGS) { 45f }) })
+        val relief = relief().apply { agreeWith(walled, scan.pin, StandingOn.Ground) }
+        val alone = scan.skylines(scan.pin, skylines.points.map { it.eastM to it.northM }, StandingOn.Ground)
+        val lastCorner = (100..400).map { SunPosition(it / 10.0, 180.0) }.filter { sun -> alone.points.count { it.sees(sun) } in 1..3 }
+        assertTrue(lastCorner.isNotEmpty())
+        for (sun in lastCorner) assertTrue("${relief.fromOutside(sun)}", relief.fromOutside(sun) in 0.05..0.25)
+    }
+
     @Test fun `a patch can be anywhere on the scan, because people move the pin`() {
         val open = Skylines(skylines.points.map { Lookout(it.eastM, it.northM, FloatArray(Lookout.BEARINGS)) })
         val shady = Spot(50.0, 49.0)

@@ -43,7 +43,7 @@ class Relief(private val scan: Scan, private val terrain: Terrain, private val p
         truth = Truth(skylines, scan.skylines(middle, skylines.points.map { it.eastM to it.northM }, standingOn), middle, standingOn)
     }
 
-    /** The share of the patch that something shades which is not in the picture. 0 while there is no patch. */
+    /** How much of the sun something takes away that is not in the picture, 0 to 1. 0 while there is no patch. */
     fun fromOutside(sun: SunPosition): Double = truth?.fromOutside(sun) ?: 0.0
 
     /** The share of the sun that reached [spot] in the last picture, 0 to 1. Null outside the scan. */
@@ -149,10 +149,13 @@ class Relief(private val scan: Scan, private val terrain: Terrain, private val p
         private fun distance(one: Int, other: Int) = terrain.surface.cellM *
             hypot((one % terrain.width - other % terrain.width).toDouble(), (one / terrain.width - other / terrain.width).toDouble())
 
-        /** Of the points that would be in sun if the world ended with the scan, the share that is not. */
+        /**
+         * Of the points that would be in sun if the world ended with the scan, the share that is not. When that is
+         * less than half of the patch, the few that are left count for less, or the picture would flash as they go.
+         */
         fun fromOutside(sun: SunPosition): Double {
             val lit = scanOnly.points.indices.filter { scanOnly.points[it].sees(sun) }
-            return if (lit.isEmpty()) 0.0 else lit.count { !patch.points[it].sees(sun) } / lit.size.toDouble()
+            return lit.count { !patch.points[it].sees(sun) } / max(lit.size.toDouble(), patch.points.size / 2.0)
         }
     }
 
