@@ -51,6 +51,11 @@ fn is_awake(clock: &dyn LocalClock, t: UnixTime) -> bool {
     AWAKE.contains(&clock.local(t).hour)
 }
 
+/// Whether people call `t` the afternoon: from midday to 6pm.
+pub fn is_afternoon(clock: &dyn LocalClock, t: UnixTime) -> bool {
+    (12..18).contains(&clock.local(t).hour)
+}
+
 /// The local day that holds `t`. It has 23 or 25 hours when the clocks change.
 pub fn local_day(clock: &dyn LocalClock, t: UnixTime) -> Between {
     let from = clock.midnight(t);
