@@ -94,6 +94,13 @@ test("CI finds a secret in commits that are already on GitHub", () => {
   expect(scan({ CI: "true" })).toMatchObject({ status: 1, stderr: expect.stringContaining("app.txt: Google API key") });
 });
 
+test("CI runs other people's actions at a fixed commit, because a tag can be moved", () => {
+  const ci = readFileSync(join(here, "../../.github/workflows/ci.yml"), "utf8");
+  const used = [...ci.matchAll(/uses: (.+)/g)].map(([, action]) => action);
+  expect(used.length).toBeGreaterThan(5);
+  expect(used.filter((action) => !/^[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(action!))).toEqual([]);
+});
+
 // ---- Deploying ----
 
 const DATABASE = "0f0f0f0f-1111-4222-8333-444444444444";
