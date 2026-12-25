@@ -114,6 +114,11 @@ impl Fake {
         Ports { cache: Box::new(ReadOnly(self.world.clone())), ..self.world.ports() }
     }
 
+    /// Ports whose cache shows what was written a minute later, as Workers KV may elsewhere in the world.
+    pub fn lagging_ports(&self) -> Ports {
+        Ports { cache: Box::new(Lagging(self.world.clone(), Mutex::default())), ..self.world.ports() }
+    }
+
     pub fn twist(&self, kind: Kind, f: impl Fn(HttpReply) -> Result<HttpReply, Fault> + Send + 'static) {
         self.service().twists.insert(kind, Box::new(f));
     }
@@ -173,6 +178,36 @@ impl Cache for ReadOnly {
 
     async fn put(&self, _: &str, _: bytes::Bytes, _: u32) -> sl_core::Result<()> {
         Err(sl_core::Error::Storage("cache"))
+    }
+
+    async fn delete(&self, key: &str) -> sl_core::Result<()> {
+        Cache::delete(&self.0, key).await
+    }
+
+    async fn list(&self, prefix: &str) -> sl_core::Result<Vec<String>> {
+        Cache::list(&self.0, prefix).await
+    }
+}
+
+/// The world, and for each key that was written: when it shows, and what was there before.
+struct Lagging(World, Mutex<BTreeMap<String, (i64, Option<bytes::Bytes>)>>);
+
+#[async_trait::async_trait]
+impl Cache for Lagging {
+    async fn get(&self, key: &str) -> sl_core::Result<Option<bytes::Bytes>> {
+        let now_ms = self.0.state().now_ms;
+        let before = self.1.lock().unwrap().get(key).filter(|(shows, _)| now_ms < *shows).cloned();
+        match before {
+            Some((_, before)) => Ok(before),
+            None => Cache::get(&self.0, key).await,
+        }
+    }
+
+    async fn put(&self, key: &str, value: bytes::Bytes, ttl_secs: u32) -> sl_core::Result<()> {
+        let before = self.get(key).await?;
+        let shows = self.0.state().now_ms + 60_000;
+        self.1.lock().unwrap().insert(key.to_owned(), (shows, before));
+        Cache::put(&self.0, key, value, ttl_secs).await
     }
 
     async fn delete(&self, key: &str) -> sl_core::Result<()> {

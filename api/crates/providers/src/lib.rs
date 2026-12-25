@@ -32,8 +32,8 @@ use sl_core::{
 use store::Held;
 use upstream::{Endpoint, PROVIDER, Upstream};
 
-/// One request does the fetching for a place, and this is how long it may take. It is kept after a success, because
-/// other places in the world see the stored answer up to a minute later.
+/// One request does the fetching for a place, and this is how long it may take. It is kept once anything was bought,
+/// because other places in the world see the stored answer up to a minute later.
 const FETCH_LEASE_SECS: u32 = 90;
 /// When to try again if somebody else is fetching. They normally take a second or two.
 const BUSY_SECS: u32 = 3;
@@ -84,15 +84,14 @@ impl OpenMeteo {
             }
             return Ok(held);
         }
-        let (held, failure) = self.update(ports, product, place, held, now).await?;
+        let Update { held, failure, .. } = self.update(ports, product, place, held, now).await?;
         match failure {
             Some(failure) if !can_answer(product, &held) => Err(failure),
             _ => Ok(held),
         }
     }
 
-    /// Fetches what is due for a place, unless somebody else is at it. Returns what is held afterwards and the first
-    /// thing that went wrong.
+    /// Fetches what is due for a place, unless somebody else is at it.
     async fn update(
         &self,
         ports: &Ports,
@@ -100,14 +99,14 @@ impl OpenMeteo {
         place: Cell,
         held: Held,
         now: UnixTime,
-    ) -> Result<(Held, Option<Error>)> {
+    ) -> Result<Update> {
         self.upstream(ports, now).has_room_for(0.0).await?;
         let lease = format!("outlook.fetch.{}.{}", product.name(), place.key());
         if !ports.db.lease(&lease, FETCH_LEASE_SECS, now).await? {
             return Err(Error::Busy { retry_after_secs: BUSY_SECS });
         }
         let outcome = self.fetch_due(ports, product, place, held, now).await;
-        if !matches!(outcome, Ok((_, None))) {
+        if !matches!(outcome, Ok(Update { bought: true, .. })) {
             // Somebody else may try, as far as the pauses allow.
             ports.db.release(&lease).await?;
         }
@@ -121,7 +120,7 @@ impl OpenMeteo {
         place: Cell,
         mut held: Held,
         now: UnixTime,
-    ) -> Result<(Held, Option<Error>)> {
+    ) -> Result<Update> {
         let upstream = self.upstream(ports, now);
         let due = product.wanted(self.weathernext).filter(|d| d.is_due(held.get(d), now));
         let mut failures = Vec::new();
@@ -147,11 +146,13 @@ impl OpenMeteo {
             }
         }
 
+        let mut bought = false;
         let answers = join_all(worth.iter().map(|(d, runs)| upstream.fetch(*d, place, runs))).await;
         for ((dataset, _), answer) in worth.iter().zip(answers) {
             match answer {
                 Ok(table) => {
                     held.insert(*dataset, table);
+                    bought = true;
                 }
                 Err(failure) => failures.push(failure),
             }
@@ -159,8 +160,17 @@ impl OpenMeteo {
         for failure in &failures {
             ports.telemetry.fault("outlook.fetch", failure);
         }
-        Ok((held, failures.into_iter().next()))
+        Ok(Update { held, failure: failures.into_iter().next(), bought })
     }
+}
+
+/// What an attempt to fetch leaves behind.
+struct Update {
+    held: Held,
+    /// The first thing that went wrong.
+    failure: Option<Error>,
+    /// Whether anything new is in `held`.
+    bought: bool,
 }
 
 /// Counts a new place, unless there is no room for what it needs: somebody who cannot be served anyway must not use
@@ -253,12 +263,9 @@ impl OutlookSource for OpenMeteo {
 /// What is stored has run out, which takes a provider that has been stuck for days.
 const NOTHING_AHEAD: Error = Error::upstream(PROVIDER, Fault::Incomplete("nothing for the time ahead"));
 
-/// Someone else already refreshing is as good as done.
-fn refreshed(outcome: Result<(Held, Option<Error>)>) -> Result<()> {
-    match outcome {
-        Ok((_, None)) | Err(Error::Busy { .. }) => Ok(()),
-        Ok((_, Some(failure))) | Err(failure) => Err(failure),
-    }
+/// `Busy` stays an error, so that the queue brings the job back: whoever is fetching may not get everything.
+fn refreshed(outcome: Result<Update>) -> Result<()> {
+    outcome?.failure.map_or(Ok(()), Err)
 }
 
 fn queued_key(product: Product, place: Cell) -> String {

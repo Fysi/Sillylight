@@ -2,6 +2,7 @@ use crate::fake::{Fake, Kind, RECORDED, greenwich, open_meteo};
 use futures_util::future::join_all;
 use sl_core::{
     Cell, Error, Fault, OutlookSource, Result,
+    jobs::{Disposition, disposition},
     ports::HttpReply,
     time::{DAY, HOUR, MINUTE},
 };
@@ -171,6 +172,50 @@ async fn when_nothing_can_be_stored_not_everybody_pays() {
     assert_eq!((served, fake.service().count(Kind::Rain)), (7, 7));
 }
 
+/// Workers KV may show a new row a minute late. Whoever comes in that minute must not buy it again, even when one of
+/// the three requests is in trouble.
+#[tokio::test]
+async fn a_row_that_shows_late_is_not_paid_for_again() {
+    for healthy in [true, false] {
+        let fake = Fake::at(RECORDED);
+        if !healthy {
+            fake.twist(Kind::WeatherNext, |_| Ok(reply(400, "")));
+        }
+        let (source, ports) = (open_meteo(true), fake.lagging_ports());
+        let mut served = 0;
+        for _ in 0..40 {
+            served += i32::from(source.outlook(&ports, greenwich(), Some("GB"), fake.now()).await.is_ok());
+            fake.advance(3);
+        }
+        assert_eq!([Kind::Means, Kind::Rain].map(|kind| fake.service().count(kind)), [1, 1], "{healthy}");
+        assert_eq!(served, 1 + 20, "the first one and everybody in the second minute");
+        let new = ports.db.spent_today("open-meteo.new.outlook", fake.now()).await.unwrap();
+        assert!((new - 1.0).abs() < 1e-9, "{new}");
+    }
+}
+
+/// The queue delivers the message at once, while the rows of the first fetch are still on their way.
+#[tokio::test]
+async fn what_failed_at_first_is_there_minutes_later_and_the_rest_is_not_paid_for_again() {
+    let fake = Fake::at(RECORDED);
+    let (source, ports) = (open_meteo(false), fake.lagging_ports());
+    fake.fail(Kind::Rain, Fault::Timeout);
+    source.outlook(&ports, greenwich(), None, fake.now()).await.unwrap();
+    fake.heal();
+    let started = fake.now();
+    for attempt in 1.. {
+        match disposition(&source.refresh(&ports, greenwich(), fake.now()).await, attempt) {
+            Disposition::Ack => break,
+            Disposition::Retry { delay_secs } => fake.advance(i64::from(delay_secs)),
+        }
+    }
+    assert!(fake.now().since(started) <= 5 * MINUTE);
+    fake.advance(MINUTE);
+    let outlook = source.outlook(&ports, greenwich(), None, fake.now()).await.unwrap();
+    assert_eq!(outlook.missing, []);
+    assert_eq!([Kind::Means, Kind::Rain].map(|kind| fake.service().count(kind)), [1, 2]);
+}
+
 #[tokio::test]
 async fn an_outage_is_tried_again_sooner() {
     for fault in [Fault::Timeout, Fault::Network] {
@@ -236,6 +281,35 @@ async fn trouble_with_run_times_costs_nothing_and_never_loops() {
     assert_eq!(fake.service().data_requests(), 0);
     // Seven models, tried at 0, 10 and 30 minutes.
     assert_eq!(fake.service().count(Kind::Run), 21);
+}
+
+/// A connection that drops now and then is not a row of failures, however many weeks it goes on for.
+#[tokio::test]
+async fn trouble_with_run_times_is_forgotten_once_it_is_over() {
+    let fake = Fake::at(RECORDED);
+    for cell in places(8) {
+        fake.fail(Kind::Run, Fault::Network);
+        assert!(ask(&fake, cell).await.is_err());
+        fake.heal();
+        fake.advance(MINUTE);
+        ask(&fake, cell).await.unwrap();
+        fake.advance(6 * HOUR);
+    }
+}
+
+/// `ecmwf_ifs025_ensemble` and `ecmwf_ifs025_ensemble_mean` are two models. News of one says nothing of the other.
+#[tokio::test]
+async fn one_models_run_time_does_not_excuse_another() {
+    let fake = Fake::at(RECORDED);
+    let broken = "https://ensemble-api.open-meteo.com/data/ecmwf_ifs025_ensemble_mean/";
+    fake.world.serve(broken, 200, "{}");
+    for cell in places(DAY as i32 / (15 * MINUTE) as i32) {
+        ask(&fake, cell).await.unwrap();
+        fake.advance(15 * MINUTE);
+    }
+    let tries = fake.world.state().requests.iter().filter(|r| r.url.starts_with(broken)).count();
+    // Every quarter of an hour at first, then after 20, 40, 80, 160 and 320 minutes and every six hours.
+    assert!((6..=9).contains(&tries), "{tries}");
 }
 
 /// Nothing may hang, and nothing may fill the memory.

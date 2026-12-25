@@ -157,10 +157,11 @@ async fn nothing_is_paid_for_twice() {
     outlook(&fake).await;
     let (source, ports) = (open_meteo(false), fake.ports());
     for _ in 0..12 * 24 {
+        fake.advance(5 * MINUTE);
         // Every five minutes, whether or not anything is due. Queues also deliver a message more than once.
         source.refresh(&ports, greenwich(), fake.now()).await.unwrap();
-        source.refresh(&ports, greenwich(), fake.now()).await.unwrap();
-        fake.advance(5 * MINUTE);
+        let again = source.refresh(&ports, greenwich(), fake.now()).await;
+        assert!(matches!(again, Ok(()) | Err(Error::Busy { .. })), "{again:?}");
     }
     // The first one and the runs from noon and midnight.
     assert_eq!([Kind::Means, Kind::Rain].map(|kind| fake.service().count(kind)), [3, 3]);

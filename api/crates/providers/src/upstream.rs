@@ -174,6 +174,7 @@ impl Upstream<'_> {
             Ok(meta) => meta,
             Err(fault) => return Err(self.rest_after(id, fault).await),
         };
+        self.forget_strikes(id).await;
         let body = serde_json::to_vec(&meta).map_err(|_| Error::Internal("run metadata"))?;
         self.note(self.ports.cache.put(&key, body.into(), RUN_KEEP_SECS).await);
         Ok(meta)
@@ -193,11 +194,7 @@ impl Upstream<'_> {
             Err(fault) => return Err(self.rest_after(dataset.name(), fault).await),
         };
         match store::write(self.ports, dataset, place, &table).await {
-            Ok(()) => {
-                let forgotten =
-                    self.ports.db.forget_states(&strikes_key(dataset.name()), self.now.plus(1)).await;
-                self.note(forgotten);
-            }
+            Ok(()) => self.forget_strikes(dataset.name()).await,
             // This caller has the table. The next would pay for it again.
             failed => {
                 self.note(failed);
@@ -252,12 +249,18 @@ impl Upstream<'_> {
         let wait = first.saturating_mul(1 << before.min(16)).min(longest);
         db.hold(&account(what), self.now.plus(wait)).await
     }
+
+    /// Only failures in a row count.
+    async fn forget_strikes(&self, what: &str) {
+        self.note(self.ports.db.forget_states(&strikes_key(what), self.now.plus(1)).await);
+    }
 }
 
 fn account(what: &str) -> String {
     format!("{UNITS}.{what}")
 }
 
+/// The full stop at the end matters: rows are cleared by prefix, and some models' ids start with another's.
 fn strikes_key(what: &str) -> String {
-    format!("outlook.strikes.{what}")
+    format!("outlook.strikes.{what}.")
 }
