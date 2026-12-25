@@ -11,10 +11,9 @@ mod load;
 mod nearest;
 mod store;
 
-#[allow(unused_imports, reason = "for `truth`, which scores the archived forecasts")]
-pub use archive::{Archived, archived};
-pub use forecast::forecast;
-#[allow(unused_imports, reason = "for `truth`, which matches stations to forecast sites")]
+pub use archive::archived;
+pub use forecast::{forecast, source};
+pub use nearest::choose as site_for;
 pub use store::newest_sites as sites;
 pub use store::{RAIN_ROW, TEMPERATURE_ROW};
 

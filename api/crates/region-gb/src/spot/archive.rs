@@ -37,7 +37,6 @@ pub struct Archived {
     series: Series,
 }
 
-#[allow(dead_code, reason = "for `truth`, which scores the archived forecasts")]
 impl Archived {
     /// When this object was made. After its windows began, it is a replay.
     pub fn made_at(&self) -> UnixTime {
@@ -57,7 +56,6 @@ fn key(date: &str) -> String {
 }
 
 /// What was forecast on the evening before `date` (local, `2026-12-26`). `None` when it was not kept.
-#[allow(dead_code, reason = "for `truth`, which scores the archived forecasts")]
 pub async fn archived(ports: &Ports, date: &str) -> Result<Option<Archived>> {
     let Some(bytes) = ports.blobs.get(&key(date)).await? else { return Ok(None) };
     Series::open(bytes.into()).map(|series| Some(Archived { series })).map_err(upstream)

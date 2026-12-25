@@ -76,7 +76,6 @@ pub async fn keep_sites(ports: &Ports, sites: &SiteTable) -> Result<()> {
 }
 
 /// Every place there is a forecast for. `None` before anything is loaded.
-#[allow(dead_code, reason = "for `truth`, which matches stations to forecast sites")]
 pub async fn newest_sites(ports: &Ports) -> Result<Option<SiteTable>> {
     match all(ports).await?.values().next() {
         Some(stored) => sites(ports, &stored.header.site_table).await.map(Some),
