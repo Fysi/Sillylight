@@ -27,7 +27,7 @@ const SPAN: i64 = 12;
 const PUBLISHED_AFTER: i64 = 3 * HOUR;
 /// A watched hour can be 24 hours into its window, and the runs for it stop where the window starts.
 const KEEP_RUNS: i64 = 36 * HOUR;
-/// Long enough for six downloads that all time out.
+/// Longer than it takes: the first download that fails ends the job, and none takes more than 20 seconds.
 const LEASE_SECS: u32 = 5 * 60;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,7 +59,7 @@ pub async fn gather(ports: &Ports, cell: Cell, window: Between, now: UnixTime) -
     ports.db.set_state(&row, &watch, now).await?;
 
     let stored = try_join_all(ends(window).map(|valid| read(ports, valid))).await?;
-    let lacks = |hour: &HourRain| runs(newest).any(|run| hour.of(run, cell).is_none());
+    let lacks = |hour: &HourRain| runs(newest, RUNS).any(|run| hour.of(run, cell).is_none());
     let due = ends(window).zip(stored).filter(|(_, hour)| lacks(hour));
     let job = |valid| {
         let job = jobs::to_value(&jobs::Job::Versions(Job::Hour { valid, newest }))?;
@@ -106,36 +106,48 @@ pub async fn run(ports: &Ports, job: Job, now: UnixTime) -> Result<()> {
     result
 }
 
-/// Adds what is missing for one hour. Keeps what it got even if some files fail, and then fails so that it runs again.
+/// Adds what is missing for one hour. Keeps what it got even if a file fails, and then fails so that it runs again.
 async fn fetch(ports: &Ports, valid: UnixTime, newest: UnixTime) -> Result<()> {
     let cells = watched(ports, valid).await?;
+    if cells.is_empty() {
+        return Ok(());
+    }
     let mut hour = read(ports, valid).await?;
-    let mut result = Ok(());
-    let mut added = 0;
-    for run in runs(newest) {
+    let (mut have, mut added) = (0, 0);
+    let mut failure = None;
+    for run in runs(newest, SPAN) {
         let lacking: Vec<_> = cells.iter().filter(|(cell, _)| hour.of(run, *cell).is_none()).collect();
-        if lacking.is_empty() {
-            continue;
+        if !lacking.is_empty() {
+            let places: Vec<_> = lacking.iter().map(|(_, place)| *place).collect();
+            let rain = match ensemble::rain(&*ports.http, run, valid, &places).await {
+                Ok(Some(rain)) => rain,
+                // It was never published, so an older run takes its place.
+                Ok(None) => continue,
+                Err(error) => {
+                    failure = Some(error.into());
+                    break;
+                }
+            };
+            let steps = rain.metres.iter().map(|members| members.iter().copied().map(to_steps).collect());
+            hour.0.entry(run).or_default().extend(lacking.iter().map(|(cell, _)| *cell).zip(steps));
+            added += 1;
         }
-        let places: Vec<_> = lacking.iter().map(|(_, place)| *place).collect();
-        match ensemble::rain(&*ports.http, run, valid, &places).await {
-            Ok(Some(rain)) => {
-                let steps = rain.metres.iter().map(|members| members.iter().map(|m| to_steps(*m)).collect());
-                let found = lacking.iter().map(|(cell, _)| *cell).zip(steps);
-                hour.0.entry(run).or_default().extend(found);
-                added += 1;
-            }
-            Ok(None) => result = Err(upstream(Fault::Incomplete("ensemble runs"))),
-            Err(error) => result = Err(upstream(error)),
+        have += 1;
+        if have == RUNS {
+            break;
         }
     }
-    ports.telemetry.event("gb.versions.hour", &[("files", added), ("failed", i64::from(result.is_err()))]);
     if added > 0 {
         hour.0.retain(|run, _| newest.since(*run) <= KEEP_RUNS);
         let bytes = serde_json::to_vec(&hour).map_err(|_| Error::Internal("versions"))?;
         ports.blobs.put(&key(valid), bytes.into()).await?;
     }
-    result
+    ports.telemetry.event("gb.versions.hour", &[("files", added), ("runs", have)]);
+    match failure {
+        Some(fault) => Err(Error::upstream(PROVIDER, fault)),
+        None if have < RUNS => Err(Error::upstream(PROVIDER, Fault::Incomplete("ensemble runs"))),
+        None => Ok(()),
+    }
 }
 
 #[allow(
@@ -167,8 +179,8 @@ fn newest_run(window: Between, now: UnixTime) -> Option<UnixTime> {
     (covers.to.since(oldest) <= LAST_LEAD_H * HOUR).then_some(newest)
 }
 
-fn runs(newest: UnixTime) -> impl Iterator<Item = UnixTime> {
-    (0..RUNS).map(move |back| newest.plus(-back * HOUR))
+fn runs(newest: UnixTime, count: i64) -> impl Iterator<Item = UnixTime> {
+    (0..count).map(move |back| newest.plus(-back * HOUR))
 }
 
 fn whole_hours(window: Between) -> Between {
@@ -205,10 +217,6 @@ pub async fn tidy(ports: &Ports, now: UnixTime) -> Result<()> {
     let mut old = ports.blobs.list(HOURS).await?;
     old.retain(|key| *key < oldest);
     ports.blobs.delete(&old).await
-}
-
-fn upstream(fault: impl Into<Fault>) -> Error {
-    Error::upstream(PROVIDER, fault.into())
 }
 
 /// The licence line in the Registry of Open Data on AWS, read in December 2026: "British Crown copyright 2025, the Met
