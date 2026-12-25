@@ -213,7 +213,7 @@ private fun AnswersText(shown: Screen.Shown<Answers>) {
     val current = times.stillToday(shown.at, shown.now)
     if (!current) Text(stringResource(R.string.yesterdays_words))
     for (answer in shown.value.answers) {
-        answer.line?.takeIf { current }?.let { Text("${it.words} (${resources.label(answer.label)})") }
+        answer.line?.takeIf { current && answer.window?.isOver(shown.now) != true }?.let { Text("${it.words} (${resources.label(answer.label)})") }
         Missing(answer.missing)
     }
     Credits(shown.value.sources)
@@ -224,7 +224,7 @@ private fun SkyText(shown: Screen.Shown<Sky>) {
     val times = remember(shown.value.timeZone) { LocalTimes(shown.value.timeZone) }
     val sky = shown.value
     if (times.stillToday(shown.at, shown.now)) {
-        for (moment in sky.moments) Text("${moment.line.words} (${LocalResources.current.label(moment.label)})")
+        for (moment in sky.moments) if (moment.window?.isOver(shown.now) != true) Text("${moment.line.words} (${LocalResources.current.label(moment.label)})")
         sky.sun.sets?.let { Text(stringResource(R.string.now_sunset, times.clock(it))) }
     } else {
         Text(stringResource(R.string.yesterdays_words))

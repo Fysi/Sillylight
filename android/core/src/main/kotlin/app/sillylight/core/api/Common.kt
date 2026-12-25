@@ -27,6 +27,9 @@ data class Window(val from: Instant, val to: Instant) {
     init {
         require(from <= to) { "a window ends before it starts" }
     }
+
+    /** Then what we said about it is no longer advice. */
+    fun isOver(now: Instant) = to <= now
 }
 
 /**

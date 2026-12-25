@@ -42,6 +42,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -136,6 +137,18 @@ class NowTest {
         compose.onNodeWithText(app.getString(R.string.now_too_old)).assertIsDisplayed()
         reads("Updated 9 hours ago.")
         reads("Now: ")
+    }
+
+    @Test fun `advice about a time that has passed is gone, and the rest of today's stays`() {
+        val answers = fixture(Answers.serializer(), "answers")
+        val sky = fixture(Sky.serializer(), "sky")
+        val evening = 10.hours
+        compose.setContent {
+            Dressed { NowScreen(good.copy(answers = stale(answers, evening)), stale(sky, evening), FIXTURE_SKY, onRefresh = {}, onSettings = {}) }
+        }
+        val texts = texts().joinToString("\n")
+        for (answer in answers.answers) assertEquals("${answer.kind}", answer.window!!.to > Fixtures.NOW + evening, answer.line!!.text in texts)
+        assertFalse(texts, sky.moments.single().line.text in texts)
     }
 
     @Test fun `a copy that has run out of hours says so and calls nothing now`() {
