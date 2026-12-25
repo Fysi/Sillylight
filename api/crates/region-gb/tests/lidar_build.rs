@@ -48,6 +48,31 @@ async fn a_wall_to_the_south_hides_exactly_the_sun_it_should() {
     assert!(sun_minutes(&patch.points[0], JUNE, GREENWICH.lat_lon()) > 900);
 }
 
+/// Four blocks 40 m high and 10 m deep, by the distance to their near faces. The fine scan hands over to the 1 m one
+/// between the first two.
+#[tokio::test]
+async fn tall_buildings_count_at_every_distance_the_scan_covers() {
+    let blocks = [(0.0, 94.5), (90.0, 96.5), (180.0, 300.5), (270.0, 480.5)];
+    let above = |east: f64, north: f64| {
+        let inside =
+            |away: f64, across: f64, near: f64| (near..near + 10.0).contains(&away) && across.abs() < 60.0;
+        let [n, e, s, w] = blocks.map(|(_, near)| near);
+        let any = inside(north, east, n)
+            || inside(east, north, e)
+            || inside(-north, east, s)
+            || inside(-east, north, w);
+        if any { 40.0 } else { 0.0 }
+    };
+    for (scans, spot) in [(Scans::greenwich(above), GREENWICH), (Scans::holyrood(above), HOLYROOD)] {
+        let patch = scans.build(&spot.pin(0.0, 0.0)).await;
+        for (bearing, near) in blocks {
+            let (got, want) =
+                (height_at(&patch.points[0], bearing), ((40.0 - EYE_M) / near).atan().to_degrees());
+            assert!((got - want).abs() < 0.15, "{near} m away: {got:.2}, expected {want:.2}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn half_metre_scans_give_a_sharper_edge() {
     // The near face is 2.75 m away. Cells of 1 m could only put it at 2.25 or 3.25.
@@ -75,6 +100,8 @@ async fn a_pin_on_a_roof_says_so_and_can_use_the_roof() {
     let ground = scans.build(&pin).await;
     assert_eq!((ground.covered_by_m, ground.standing_on), (Some(8.0), StandingOn::Ground));
     assert!(ground.points[0].sky_view < 0.2);
+    let garage = Scans::greenwich(|e, n| if house(e, n) > 0.0 { 2.5 } else { 0.0 });
+    assert_eq!(garage.build(&pin).await.covered_by_m, Some(2.5));
     let roof = ready(scans.maker().build(&scans.ports(), &pin, StandingOn::Roof).await);
     assert_eq!((roof.covered_by_m, roof.standing_on), (Some(8.0), StandingOn::Roof));
     assert!(roof.points.len() == 25 && roof.points.iter().all(|p| p.sky_view > 0.99));
@@ -123,15 +150,40 @@ async fn no_ground_model_is_no_answer() {
 }
 
 #[tokio::test]
-async fn a_hedge_one_metre_wide_keeps_its_shade_and_a_cable_has_none() {
-    let at = GREENWICH.lat_lon();
-    let pin = GREENWICH.pin(0.0, 0.0);
+async fn a_hedge_one_metre_wide_keeps_its_shade() {
     let hedge = |_: f64, n: f64| if (-4.5..-3.5).contains(&n) { 5.0 } else { 0.0 };
-    let patch = Scans::greenwich(hedge).build(&pin).await;
-    assert_eq!(sun_minutes(&patch.points[0], DECEMBER, at), 0);
-    let cable = |_: f64, n: f64| if (-8.5..-7.5).contains(&n) { 14.0 } else { 0.0 };
-    let patch = Scans::greenwich(cable).build(&pin).await;
-    assert!(height_at(&patch.points[0], 180.0) < 0.1);
+    let patch = Scans::greenwich(hedge).build(&GREENWICH.pin(0.0, 0.0)).await;
+    assert_eq!(sun_minutes(&patch.points[0], DECEMBER, GREENWICH.lat_lon()), 0);
+}
+
+/// One cell wide in either survey, and gone from the preview too.
+#[tokio::test]
+async fn a_cable_is_in_neither_the_patch_nor_the_preview() {
+    let cable = |cell_m: f64| move |_: f64, n: f64| if (n + 8.0).abs() < cell_m / 2.0 { 14.0 } else { 0.0 };
+    for (scans, spot) in [(Scans::greenwich(cable(1.0)), GREENWICH), (Scans::holyrood(cable(0.5)), HOLYROOD)]
+    {
+        let pin = spot.pin(0.0, 0.0);
+        assert!(height_at(&scans.build(&pin).await.points[0], 180.0) < 0.1);
+        let preview = scans.preview(&pin).await;
+        assert!(preview.heights_cm.iter().all(|cm| f32::from(*cm) / 100.0 + preview.base_m == GROUND));
+    }
+}
+
+/// The pin is on a lawn, and 1.5 m north of it a terrace is 1.8 m higher. From up there the wall is lower.
+#[tokio::test]
+async fn each_point_looks_from_its_own_ground() {
+    let terrace = |n: f64| if n > 1.5 { 1.8 } else { 0.0 };
+    let scans = Scans::greenwich(|_, n| if (-30.5..-20.5).contains(&n) { 6.0 } else { terrace(n) });
+    let ground = |_: f64, n: f64| GROUND + terrace(n - GREENWICH.n);
+    scans.copied("TQ3575", "ground", english(535_000.0, 175_000.0, GREENWICH, ground));
+    let patch = scans.build(&GREENWICH.pin(0.0, 0.0)).await;
+    assert_eq!(patch.points.len(), 25);
+    for point in &patch.points {
+        let north = f64::from(point.north_m);
+        let want = ((6.0 - EYE_M - f64::from(terrace(north))) / (20.5 + north)).atan().to_degrees();
+        let got = height_at(point, 180.0);
+        assert!((got - want).abs() < 0.15, "{north:.2} m north: {got:.2}, expected {want:.2}");
+    }
 }
 
 /// A 20 m block of flats stands 15 m away, in the next 5 km square.

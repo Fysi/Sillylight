@@ -236,6 +236,8 @@ async fn new_squares_stop_for_the_day_at_the_cap() {
     ports.db.spend("gb.lidar.new-files", 99.0, caps, now).await.unwrap();
     // One file is left of a hundred, and Greenwich needs two. Noon to midnight is 12 hours.
     let refused = Error::OverBudget { what: "new squares of the laser scan", retry_after_secs: 12 * 3600 };
+    assert_eq!(scans.check(&pin()).await, Err(refused.clone()));
+    // Nobody is told to wait for a file that is not on its way.
     assert_eq!(scans.check(&pin()).await, Err(refused));
     assert_eq!(scans.world.state().jobs.len(), 1);
     scans.world.state().jobs.clear();
