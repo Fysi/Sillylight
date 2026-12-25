@@ -194,6 +194,7 @@ enum Op {
         to: i64,
         created_at: i64,
         next_check_at: i64,
+        limit: u32,
     },
     MomentsOf {
         install_id: String,
@@ -332,7 +333,7 @@ async fn run(ports: &Ports, op: Op) -> Result<Value> {
         Op::DeleteInstall { id } => json!(db.delete_install(&id).await?),
         Op::ForgetIdleInstalls { made_before } => json!(db.forget_idle_installs(time(made_before)).await?),
 
-        Op::AddMoment { id, install_id, from, to, created_at, next_check_at } => {
+        Op::AddMoment { id, install_id, from, to, created_at, next_check_at, limit } => {
             let moment = Moment {
                 id,
                 install_id,
@@ -344,7 +345,7 @@ async fn run(ports: &Ports, op: Op) -> Result<Value> {
                 progress: "{}".into(),
                 next_check_at: time(next_check_at),
             };
-            json!(db.add_moment(&moment).await?)
+            json!(db.add_moment(&moment, limit).await?)
         }
         Op::MomentsOf { install_id } => {
             json!(db.moments_of(&install_id).await?.iter().map(moment).collect::<Vec<_>>())

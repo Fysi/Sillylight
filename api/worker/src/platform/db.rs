@@ -289,10 +289,14 @@ const MOMENT_COLUMNS: &str =
 
 #[async_trait]
 impl Moments for D1 {
-    async fn add_moment(&self, moment: &Moment) -> Result<()> {
-        let sql = format!(
+    async fn add_moment(&self, moment: &Moment, limit: u32) -> Result<bool> {
+        let known = "SELECT count(*) AS n FROM installs WHERE id = ?1";
+        let add = format!(
             "INSERT INTO moments ({MOMENT_COLUMNS})
-            SELECT ?1, id, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM installs WHERE id = ?2"
+            SELECT ?1, id, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM installs WHERE id = ?2
+            AND (SELECT count(*) FROM moments WHERE install_id = ?2) < ?11
+            AND NOT EXISTS (SELECT 1 FROM moments WHERE install_id = ?2
+                AND cell = ?4 AND starts_at = ?5 AND ends_at = ?6 AND kind = ?7)"
         );
         let (cell, kind) = (moment.cell.key(), word(moment.kind)?);
         let values = [
@@ -306,8 +310,14 @@ impl Moments for D1 {
             time(moment.created_at),
             text(&moment.progress),
             time(moment.next_check_at),
+            D1Type::Real(f64::from(limit)),
         ];
-        if self.write(&sql, &values).await? == 0 { Err(Error::NotFound) } else { Ok(()) }
+        let [known, added] =
+            self.batch([(known, &[text(&moment.install_id)]), (add.as_str(), &values)]).await?;
+        if rows::<Number>(&known)?.iter().all(|row| row.n == 0.0) {
+            return Err(Error::NotFound);
+        }
+        Ok(changes(&added)? > 0)
     }
 
     async fn moments_of(&self, install_id: &str) -> Result<Vec<Moment>> {

@@ -92,14 +92,16 @@ test("a hold refuses everything and is never shortened", async () => {
   expect(await rows("SELECT 1 FROM holds UNION ALL SELECT 1 FROM spent")).toEqual([]);
 });
 
+/** An install watches the same thing only once, so every id has a start of its own. */
 const moment = (id: string, install_id: string, next_check_at: number, created_at = NOON) => ({
   id,
   install_id,
-  from: NOON + DAY,
+  from: NOON + DAY - [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0),
   to: NOON + DAY + 3 * HOUR,
   created_at,
   next_check_at,
 });
+const watch = (...of: Parameters<typeof moment>) => run("add_moment", { ...moment(...of), limit: 20 });
 
 test("an install owns its moments and nobody else sees them", async () => {
   await run("add_install", { id: "i1", token_hash: "hash1", now: NOON });
@@ -107,9 +109,9 @@ test("an install owns its moments and nobody else sees them", async () => {
   expect(await run("install_by_token", { token_hash: "hash1" })).toBe("i1");
   expect(await run("install_by_token", { token_hash: "hash" })).toBeNull();
 
-  await run("add_moment", moment("m1", "i1", NOON + HOUR, NOON));
-  await run("add_moment", moment("m2", "i1", NOON + HOUR, NOON + 5));
-  await run("add_moment", moment("m3", "i1", NOON + HOUR, NOON));
+  await watch("m1", "i1", NOON + HOUR, NOON);
+  await watch("m2", "i1", NOON + HOUR, NOON + 5);
+  await watch("m3", "i1", NOON + HOUR, NOON);
   const ids = async (install_id: string) => (await run("moments_of", { install_id })).map((m: any) => m.id);
   expect(await ids("i1")).toEqual(["m2", "m3", "m1"]);
   expect(await ids("i2")).toEqual([]);
@@ -135,7 +137,7 @@ test("a crowd claims each due moment once, longest overdue first", async () => {
   await rows("DELETE FROM moments");
   await run("add_install", { id: "c", token_hash: "hash-c", now: NOON });
   for (const [id, due] of [["late", 30], ["latest", 90], ["due", 0], ["early", -1]] as const) {
-    await run("add_moment", moment(id, "c", NOON - due));
+    await watch(id, "c", NOON - due);
   }
   expect(await run("any_moment_due", { now: NOON - 91 })).toBe(false);
   expect(await run("any_moment_due", { now: NOON - 90 })).toBe(true);
@@ -150,6 +152,14 @@ test("a crowd claims each due moment once, longest overdue first", async () => {
   expect(await run("forget_moments", { before: NOON + DAY + 3 * HOUR + 1 })).toBe(4);
 });
 
+test("a crowd cannot watch more than the limit, or the same thing twice", async () => {
+  await run("add_install", { id: "w", token_hash: "hash-w", now: NOON });
+  const same = await race((n) => ({ op: "add_moment", ...moment("one", "w", NOON), id: `same${n}`, limit: 20 }));
+  expect(same.filter((r) => r.ok)).toHaveLength(1);
+  const others = await race((n) => ({ op: "add_moment", ...moment(`other${n}`, "w", NOON), limit: 3 }));
+  expect(others.filter((r) => r.ok)).toHaveLength(2);
+});
+
 test("a crowd cannot report more than the limit", async () => {
   await run("add_install", { id: "r", token_hash: "hash-r", now: NOON });
   const report = (n: number, since: number) => ({ id: `r${n}`, install_id: "r", made_at: NOON, limit: 3, since });
@@ -162,7 +172,7 @@ test("a crowd cannot report more than the limit", async () => {
 });
 
 test("nothing can be added to an install that is gone", async () => {
-  await expect(run("add_moment", moment("orphan", "gone", NOON))).rejects.toThrow("NotFound");
+  await expect(watch("orphan", "gone", NOON)).rejects.toThrow("NotFound");
   const report = { id: "orphan", install_id: "gone", made_at: NOON, limit: 3, since: 0 };
   await expect(run("add_report", report)).rejects.toThrow("NotFound");
 });
@@ -170,7 +180,7 @@ test("nothing can be added to an install that is gone", async () => {
 test("deleting an install leaves nothing of it in any table", async () => {
   for (const id of ["gone1", "stays"]) {
     await run("add_install", { id, token_hash: `hash-${id}`, now: NOON });
-    await run("add_moment", moment(`${id}-moment`, id, NOON));
+    await watch(`${id}-moment`, id, NOON);
     await run("add_report", { id: `${id}-report`, install_id: id, made_at: NOON, limit: 3, since: 0 });
   }
   await run("delete_install", { id: "gone1" });
@@ -189,7 +199,7 @@ test("only idle installs are forgotten", async () => {
   for (const id of ["idle", "watching", "reporting", "new"]) {
     await run("add_install", { id, token_hash: `hash-${id}`, now: id === "new" ? NOON : NOON - 1 });
   }
-  await run("add_moment", moment("w", "watching", NOON));
+  await watch("w", "watching", NOON);
   await run("add_report", { id: "w", install_id: "reporting", made_at: NOON, limit: 3, since: 0 });
   expect(await run("forget_idle_installs", { made_before: NOON })).toBe(1);
   expect((await rows("SELECT id FROM installs ORDER BY id")).map((row) => row.id)).toEqual(["new", "reporting", "watching"]);

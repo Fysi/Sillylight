@@ -274,8 +274,10 @@ pub struct Moment {
 
 #[async_trait]
 pub trait Moments: Send + Sync {
-    /// [`Error::NotFound`] when the install was deleted in the meantime.
-    async fn add_moment(&self, moment: &Moment) -> Result<()>;
+    /// Adds it unless the install already watches the same thing or has `limit` moments; then the answer is false. In
+    /// one step, so that requests that come at once cannot pass each other. [`Error::NotFound`] when the install was
+    /// deleted in the meantime.
+    async fn add_moment(&self, moment: &Moment, limit: u32) -> Result<bool>;
     /// Newest first.
     async fn moments_of(&self, install_id: &str) -> Result<Vec<Moment>>;
     /// `None` for somebody else's, exactly as for one that never existed.

@@ -136,7 +136,7 @@ test("the cron plans, the queue runs, and a due moment gets its look", async () 
   const now = Math.floor(Date.now() / 1000);
   await run("add_install", { id: "i", token_hash: "h", now });
   const window = { from: now + 86_400, to: now + 90_000 };
-  await run("add_moment", { id: "due", install_id: "i", ...window, created_at: now, next_check_at: now });
+  await run("add_moment", { id: "due", install_id: "i", ...window, created_at: now, next_check_at: now, limit: 20 });
 
   expect((await jobs().scheduled({ cron: "*/5 * * * *" })).outcome).toBe("ok");
   const lines: Record<string, any>[] = [];

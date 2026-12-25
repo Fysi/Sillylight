@@ -5,7 +5,7 @@
 //! downloads the files that are missing and reads all of those cells from each.
 
 use crate::jobs;
-use futures_util::future::try_join_all;
+use futures_util::{StreamExt, TryStreamExt, future::try_join_all, stream};
 use serde::{Deserialize, Serialize};
 use sl_core::{
     Between, Cell, Error, Fault, LicenceClass, Ports, Result, Source, UnixTime, Versions,
@@ -29,6 +29,8 @@ const PUBLISHED_AFTER: i64 = 3 * HOUR;
 const KEEP_RUNS: i64 = 36 * HOUR;
 /// Longer than it takes: the first download that fails ends the job, and none takes more than 20 seconds.
 const LEASE_SECS: u32 = 5 * 60;
+/// An hour that was queued this long ago and has not begun is taken for lost. The newest run is another one by then.
+const QUEUED_SECS: u32 = 60 * 60;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -51,39 +53,65 @@ struct HourRain(BTreeMap<UnixTime, BTreeMap<Cell, Vec<Option<u16>>>>);
 
 const STEPS_PER_METRE: f32 = 131_072.0;
 
-/// Remembers who is waiting, and queues the hours for which a wanted run is not stored yet.
+/// The rain in one hour at one cell, by run.
+type CellRain = BTreeMap<UnixTime, Vec<Option<u16>>>;
+
+/// Hours read at a time. A Worker has six connections.
+const AT_ONCE: usize = 6;
+
+/// Remembers who is waiting, and queues the hours for which a wanted run is not stored yet. Each hour is in the queue
+/// once: its job reads the list of places when it begins, and the forecast itself waits in the same queue.
 pub async fn gather(ports: &Ports, cell: Cell, window: Between, now: UnixTime) -> Result<()> {
     let Some(newest) = newest_run(window, now) else { return Ok(()) };
     let watch = serde_json::to_string(&Watch { cell, window }).map_err(|_| Error::Internal("watch"))?;
     let row = format!("{WATCHED}{}.{}.{}", cell.key(), window.from.stamp(), window.to.stamp());
     ports.db.set_state(&row, &watch, now).await?;
 
-    let stored = try_join_all(ends(window).map(|valid| read(ports, valid))).await?;
-    let lacks = |hour: &HourRain| runs(newest, RUNS).any(|run| hour.of(run, cell).is_none());
+    let stored = at_cell(ports, window, cell).await?;
+    let lacks = |hour: &CellRain| runs(newest, RUNS).any(|run| !hour.contains_key(&run));
     let due = ends(window).zip(stored).filter(|(_, hour)| lacks(hour));
+    let claims = due.map(|(valid, _)| async move {
+        let claimed = ports.db.lease(&queued(valid, newest), QUEUED_SECS, now).await?;
+        Ok::<_, Error>(claimed.then_some(valid))
+    });
+    let due: Vec<_> = try_join_all(claims).await?.into_iter().flatten().collect();
+    if due.is_empty() {
+        return Ok(());
+    }
     let job = |valid| {
         let job = jobs::to_value(&jobs::Job::Versions(Job::Hour { valid, newest }))?;
         Ok(sl_core::Job::Region { region: "gb".to_owned(), job })
     };
-    let jobs = due.map(|(valid, _)| job(valid)).collect::<Result<Vec<_>>>()?;
-    if jobs.is_empty() { Ok(()) } else { ports.queue.send(&jobs).await }
+    let jobs = due.iter().map(|valid| job(*valid)).collect::<Result<Vec<_>>>()?;
+    let sent = ports.queue.send(&jobs).await;
+    if sent.is_err() {
+        // Or nobody could ask for them for an hour.
+        try_join_all(due.iter().map(|valid| async { ports.db.release(&queued(*valid, newest)).await }))
+            .await?;
+    }
+    sent
+}
+
+/// Held from when an hour is queued until its job begins.
+fn queued(valid: UnixTime, newest: UnixTime) -> String {
+    format!("gb.versions.queued.{}.{}", valid.stamp(), newest.stamp())
 }
 
 /// The newest six runs that are stored for the whole window and have different members.
 pub async fn stored(ports: &Ports, cell: Cell, window: Between, _now: UnixTime) -> Result<Option<Versions>> {
-    let hours = try_join_all(ends(window).map(|valid| read(ports, valid))).await?;
+    let hours = at_cell(ports, window, cell).await?;
     let Some(last) = hours.last() else { return Ok(None) };
-    let is_complete = |run: &UnixTime| hours.iter().all(|hour| hour.of(*run, cell).is_some());
-    let complete: Vec<UnixTime> = last.0.keys().rev().copied().filter(is_complete).collect();
+    let is_complete = |run: &UnixTime| hours.iter().all(|hour| hour.contains_key(run));
+    let complete: Vec<UnixTime> = last.keys().rev().copied().filter(is_complete).collect();
     let mut sets = complete.windows(RUNS as usize).filter_map(|set| Some((set, set.first()?, set.last()?)));
     let differ = |(_, newest, oldest): &(_, &UnixTime, &UnixTime)| newest.since(**oldest) < SPAN * HOUR;
     let Some((chosen, newest, _)) = sets.find(differ) else { return Ok(None) };
     let mm = |steps: u16| f32::from(steps) * 1000.0 / STEPS_PER_METRE;
     let member = |run: UnixTime, number: usize| -> Vec<Option<f32>> {
-        let at = |hour: &HourRain| hour.of(run, cell)?.get(number).copied().flatten().map(mm);
+        let at = |hour: &CellRain| hour.get(&run)?.get(number).copied().flatten().map(mm);
         hours.iter().map(at).collect()
     };
-    let width = |run: &UnixTime| last.of(*run, cell).map_or(0, Vec::len);
+    let width = |run: &UnixTime| last.get(run).map_or(0, Vec::len);
     let members = chosen.iter().flat_map(|run| (0..width(run)).map(|n| member(*run, n)));
     Ok(Some(Versions {
         covers: whole_hours(window),
@@ -107,6 +135,8 @@ pub async fn run(ports: &Ports, job: Job, now: UnixTime) -> Result<()> {
 
 /// Adds what is missing for one hour. Keeps what it got even if a file fails, and then fails so that it runs again.
 async fn fetch(ports: &Ports, valid: UnixTime, newest: UnixTime) -> Result<()> {
+    // Before the list is read, so that whoever is not on it can queue the hour again.
+    ports.db.release(&queued(valid, newest)).await?;
     let cells = watched(ports, valid).await?;
     if cells.is_empty() {
         return Ok(());
@@ -207,6 +237,17 @@ fn key(valid: UnixTime) -> String {
 async fn read(ports: &Ports, valid: UnixTime) -> Result<HourRain> {
     let bytes = ports.blobs.get(&key(valid)).await?;
     Ok(bytes.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default())
+}
+
+/// What is stored for one cell, hour by hour. The rest of each file is dropped before the next ones are read: it has
+/// every watched cell, which is megabytes on a bank holiday, and all requests in an isolate share 128 MB.
+async fn at_cell(ports: &Ports, window: Between, cell: Cell) -> Result<Vec<CellRain>> {
+    let hour = |valid| async move {
+        let HourRain(runs) = read(ports, valid).await?;
+        let mine = |(run, mut cells): (_, BTreeMap<_, _>)| Some((run, cells.remove(&cell)?));
+        Ok(runs.into_iter().filter_map(mine).collect())
+    };
+    stream::iter(ends(window).map(hour)).buffered(AT_ONCE).try_collect().await
 }
 
 /// Deletes hours that are over, and watches that nobody renewed: every look renews its own, at least once a day.
