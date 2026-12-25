@@ -137,7 +137,10 @@ class NowPicturesTest {
 
     @Test fun `no forecast, though the rest is there`() = picture(
         "hazard-failed",
-        everything.copy(forecast = Screen.Failed(SERVER_ERROR), answers = Screen.Failed(SERVER_ERROR), outlook = fresh(outlook.copy(mood = Mood.Hazard))),
+        everything.copy(
+            forecast = Screen.Failed(SERVER_ERROR), answers = Screen.Failed(SERVER_ERROR), outlook = fresh(outlook.copy(mood = Mood.Hazard)),
+            warningsUrl = forecast.warnings.url,
+        ),
     )
 
     @Test fun loading() = picture("loading", NowState(AppContainer.GREENWICH, chosen = true))

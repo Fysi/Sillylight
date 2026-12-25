@@ -14,7 +14,7 @@ import org.junit.Test
 class ReliableTest {
     private val region = decodeOrNull(Receipts.serializer(), fixture("receipts"))!!.region
     private fun reliability(days: Int, vararg bins: Bin, replayed: Boolean = false) =
-        Reliability(RainEvent(0.2, 12), replayed, days, bins = bins.toList())
+        Reliability(RainEvent(0.2, 12), replayed, days, bins = bins.toList(), undecided = 0)
 
     private fun width(days: Int, bin: Bin, vararg others: Bin) =
         reliability(days, bin, *others).probably(bin)!!.let { it.endInclusive - it.start }

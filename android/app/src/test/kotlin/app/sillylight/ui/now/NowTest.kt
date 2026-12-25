@@ -43,6 +43,8 @@ import app.sillylight.container
 import app.sillylight.core.api.AnswerKind
 import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.CellPoint
+import app.sillylight.core.api.ChanceOf
+import app.sillylight.core.api.HeadlineChance
 import app.sillylight.core.api.Input
 import app.sillylight.core.api.Mood
 import app.sillylight.core.api.PatchReply
@@ -54,6 +56,7 @@ import app.sillylight.core.api.Receipts
 import app.sillylight.core.api.Sentence
 import app.sillylight.core.api.Sky
 import app.sillylight.core.api.WarningStatus
+import app.sillylight.core.api.Window
 import app.sillylight.core.load.Screen
 import app.sillylight.core.store.Garden
 import app.sillylight.core.store.Whereabouts
@@ -253,7 +256,7 @@ class NowTest {
     @Test fun `one tap shows how such forecasts did, and one more leads to the receipts`() {
         show(everything)
         compose.onNodeWithText(forecast.trackRecord!!.text).assertDoesNotExist()
-        compose.onNodeWithText("85% chance of rain").performClick()
+        compose.onNodeWithText("85% chance of rain from 5pm to 2am tomorrow").performClick()
         compose.onNodeWithText(forecast.trackRecord!!.text).assertIsDisplayed()
         compose.onNodeWithText("See the receipts").performClick()
         assertEquals(listOf("receipts"), knocks.heard)
@@ -262,15 +265,36 @@ class NowTest {
     @Test fun `without a record it says that, and a sentence that names its chance needs no second one`() {
         val headline = forecast.headline.copy(text = "85% it buckets down.")
         show(everything.copy(forecast = fresh(forecast.copy(headline = headline, trackRecord = null))))
-        compose.onNodeWithText("85% chance of rain").assertDoesNotExist()
+        compose.onNodeWithText("85% chance of rain", substring = true).assertDoesNotExist()
         compose.onNodeWithText("How often are we right?").performClick()
         compose.onNodeWithText("We have not checked enough forecasts like this one to say.").assertIsDisplayed()
     }
 
     @Test fun `a chance is not hidden by another number that ends like it`() {
         val headline = forecast.headline.copy(text = "Dry, whatever the 35% says.")
-        show(everything.copy(forecast = fresh(forecast.copy(headline = headline, chancePct = 5))))
-        compose.onNodeWithText("5% chance of rain").assertIsDisplayed()
+        show(everything.copy(forecast = fresh(forecast.copy(headline = headline, chance = forecast.chance!!.copy(pct = 5)))))
+        compose.onNodeWithText("5% chance of rain from 5pm to 2am tomorrow").assertIsDisplayed()
+    }
+
+    @Test fun `a chance says what it is of and for which hours`() {
+        val midnight = forecast.days[1].from
+        fun hours(from: Int, to: Int) = Window(midnight + from.hours, midnight + to.hours)
+        val said = listOf(
+            HeadlineChance(10, ChanceOf.Rain, hours(-15, -9)) to "10% chance of rain before 3pm",
+            HeadlineChance(10, ChanceOf.Rain, hours(-15, 0)) to "10% chance of rain before midnight",
+            HeadlineChance(20, ChanceOf.Rain, hours(-15, 24)) to "20% chance of rain before the end of tomorrow",
+            HeadlineChance(90, ChanceOf.Snow, hours(1, 22)) to "90% chance of snow from 1am to 10pm tomorrow",
+            HeadlineChance(70, ChanceOf.HeavyRain, hours(-3, 5)) to "70% chance of heavy rain from 9pm to 5am tomorrow",
+            HeadlineChance(40, ChanceOf.Thunder, hours(38, 41)) to "40% chance of lightning from 2pm to 5pm on Sunday",
+            HeadlineChance(60, ChanceOf.Fog, hours(20, 48)) to "60% chance of fog from 8pm tomorrow to the end of Sunday",
+            HeadlineChance(60, ChanceOf.Unknown, hours(20, 48)) to "How often are we right?",
+        )
+        var chance by mutableStateOf(said[0].first)
+        compose.setContent { Now(everything.copy(forecast = fresh(forecast.copy(chance = chance)))) }
+        for ((next, words) in said) {
+            chance = next
+            compose.onNodeWithText(words).assertIsDisplayed()
+        }
     }
 
     @Test fun `hours that nobody knows do not look dry`() {
@@ -400,7 +424,16 @@ class NowTest {
         show(everything.copy(forecast = failed, outlook = fresh(outlook.copy(mood = Mood.Hazard)), answers = failed), fresh(sky.copy(mood = Mood.Hazard)))
         compose.onNodeWithText("There is no forecast to show.").assertIsDisplayed()
         compose.onNodeWithText("We have no recent check of the official warnings", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Read the official warnings").assertDoesNotExist()
         assertEquals(1, texts().count { it == "Try again" })
+    }
+
+    @Test fun `even without a forecast there is a way to the official page`() {
+        app.fixtures.instead["GET /v1/forecast"] = "broken"
+        val state = NowViewModel(app.container).state.await("the page") { it.warningsUrl != null }
+        show(state.copy(outlook = fresh(outlook.copy(mood = Mood.Hazard))))
+        compose.onNodeWithText("Read the official warnings").performClick()
+        assertEquals(listOf(forecast.warnings.url), opened)
     }
 
     @Test fun `a warning is quoted, never reworded, and gone after its end`() {
@@ -494,6 +527,7 @@ class NowTest {
         assertFalse(state.chosen)
         assertNull(state.fortnight)
         assertFalse("GET /v1/receipts" in app.fixtures.asked)
+        assertFalse("the forecast has the way to the warnings", "GET /v1/regions" in app.fixtures.asked)
     }
 
     @Test fun `it asks about the place on the phone, and once about its last fortnight`() {

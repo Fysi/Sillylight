@@ -9,10 +9,10 @@
  "calibrated": true,
  "mood": "witty",
  "headline": {"text": "Dry for the new bike, wet for the washing up.", "plain": "Dry until about 5pm, then rain."},
- "chance_pct": 85,
+ "chance": {"pct": 85, "of": "rain", "window": {"from": "2026-12-25T17:00:00Z", "to": "2026-12-26T02:00:00Z"}},
  "beside": [
   {"text": "Rain wants to join in at about 5pm and stay until tomorrow.", "plain": "Rain is likely from about 5pm until the early morning."},
-  {"text": "7 degrees at best. The jumper stays on.", "plain": "The highest temperature is 7 degrees."}
+  {"text": "9 degrees at best. The jumper stays on.", "plain": "The highest temperature is 9 degrees."}
  ],
  "track_record": {"text": "We called this sort of thing right 6 times out of the last 8. We remember the other 2.", "plain": "Forecasts like this one were right 6 times out of 8."},
  "warnings": {"status": "clear", "active": [], "checked_at": "2026-12-25T09:05:00Z", "url": "https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings"},

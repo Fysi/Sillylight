@@ -29,7 +29,7 @@
     <string name="receipts_all_day">Each line is a whole day.</string>
     <string name="receipts_hours">Each line is %1$s to %2$s.</string>
     <string name="receipts_reversed">We got the reversed lines wrong.</string>
-    <string name="receipts_cannot_tell_about">“Cannot tell” is a day that nothing measured well enough.</string>
+    <string name="receipts_cannot_tell_about">“Cannot tell” is a day when nothing measured well enough, or it was too close to call.</string>
     <string name="receipts_gauge">Measured by %1$s, %2$.1f km away.</string>
     <string name="receipts_radar">Measured by rain radar.</string>
     <!-- On a line of its own, when a day was not like the others -->
@@ -58,6 +58,10 @@
     <plurals name="receipts_days">
         <item quantity="one">Over %d day.</item>
         <item quantity="other">Over %d days.</item>
+    </plurals>
+    <plurals name="receipts_undecided">
+        <item quantity="one">We left out %d reading, because the gauge missed too many minutes.</item>
+        <item quantity="other">We left out %d readings, because the gauges missed too many minutes.</item>
     </plurals>
     <plurals name="receipts_too_few">
         <item quantity="one">%1$d day so far. We wait for %2$d before we show percentages, because until then they are mostly luck.</item>

@@ -40,6 +40,8 @@ data class Region(
     val timeZone: String,
     val defaultLocale: String,
     val bounds: Bounds,
+    /** The official page, for when there is no forecast to lead to it. */
+    val warningsUrl: String,
     /** Whether patches can be made anywhere in this region. */
     val patches: Boolean,
 )

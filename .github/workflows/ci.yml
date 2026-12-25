@@ -64,6 +64,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic # The default is a commercial library.
+          # Branches save theirs too, or each run fetches everything again and Maven Central refuses us (429).
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       # Robolectric fetches whole Android images while the tests run, outside Gradle's cache.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -76,6 +78,15 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sillylight-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # For a look at the app without a server: invented weather, always 09:12 on Christmas Day in Greenwich.
+      - run: android/gradlew -p android --console=plain --quiet assembleDebug -PsillylightApi=fixtures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sillylight-demo-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

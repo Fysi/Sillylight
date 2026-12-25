@@ -67,7 +67,7 @@ internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
                         PlaceAndSettings(state.place.name, doors)
                         when (val forecast = state.forecast) {
                             is Screen.Shown -> OfficialFirst(forecast)
-                            is Screen.Failed -> NothingKnown()
+                            is Screen.Failed -> NothingKnown(state.warningsUrl)
                             Screen.Loading -> {}
                         }
                         if (!state.chosen) Welcome(doors)
@@ -102,7 +102,7 @@ private fun OfficialFirst(shown: Screen.Shown<Forecast>) {
     val titles = warnings.inForce(shown.now)
     val status = warnings.statusIn(shown)
     Column(Modifier.padding(end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
-        Button(opensWebsite(warnings.url), ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), colors = onSkyColours()) { WarningsLink() }
+        WarningsButton(warnings.url)
         if (titles.isNotEmpty() || !shown.saysToLook) Text(
             stringResource(
                 when {
@@ -121,9 +121,13 @@ private fun OfficialFirst(shown: Screen.Shown<Forecast>) {
     }
 }
 
-/** The way to the official page comes with the forecast, so there is none. */
 @Composable
-private fun NothingKnown() = Column(Modifier.padding(end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+private fun WarningsButton(url: String) =
+    Button(opensWebsite(url), ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), colors = onSkyColours()) { WarningsLink() }
+
+@Composable
+private fun NothingKnown(url: String?) = Column(Modifier.padding(end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+    url?.let { WarningsButton(it) }
     Text(stringResource(R.string.now_none), style = MaterialTheme.typography.headlineMediumEmphasized)
     Text(stringResource(R.string.now_warnings_unknown), style = MaterialTheme.typography.bodyLarge)
 }

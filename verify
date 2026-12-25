@@ -65,10 +65,12 @@ api() {
   fi
   cd "$root" || return
 }
+# Without a complaint that Robolectric prints for each picture, which hides the name of the test that failed.
+gradle() { android/gradlew -p android --console=plain --quiet "$@" 2>&1 | sed '/ W ImageReader_JNI: /d'; }
 android() {
   [[ -x $root/android/gradlew ]] || { skip android "no Android project yet"; return; }
   if [[ -n ${ANDROID_HOME:-} ]]; then
-    run android android/gradlew -p android --console=plain --quiet check assembleDebug assembleRelease
+    run android gradle check assembleDebug assembleRelease
   else
     skip android "set ANDROID_HOME to an installed Android SDK"
   fi

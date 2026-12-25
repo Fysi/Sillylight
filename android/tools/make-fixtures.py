@@ -159,11 +159,11 @@ def forecast():
         "calibrated": True,
         "mood": "witty",
         "headline": say("Dry for the new bike, wet for the washing up.", "Dry until about 5pm, then rain."),
-        "chance_pct": 85,
+        "chance": {"pct": 85, "of": "rain", "window": window(MIDNIGHT + 17 * HOUR, MIDNIGHT + 26 * HOUR)},
         "beside": [
             say("Rain wants to join in at about 5pm and stay until tomorrow.",
                 "Rain is likely from about 5pm until the early morning."),
-            say("7 degrees at best. The jumper stays on.", "The highest temperature is 7 degrees."),
+            say("9 degrees at best. The jumper stays on.", "The highest temperature is 9 degrees."),
         ],
         "track_record": say("We called this sort of thing right 6 times out of the last 8. We remember the other 2.",
                             "Forecasts like this one were right 6 times out of 8."),
@@ -273,7 +273,7 @@ def sky():
 
 
 def receipts():
-    rain = {"min_mm": 0.2, "period_h": 24}
+    rain = {"min_mm": 0.2, "period_h": 12}
     # What we said, and what happened. None is a gauge that did not answer.
     said = [(30, None), (20, False), (65, True), (80, True), (10, False), (15, True), (55, False), (90, True), (85, True),
             (35, None), (25, False), (5, False), (40, True), (70, True)]
@@ -283,8 +283,9 @@ def receipts():
         pending = n == 0
         here.append({
             "date": day.date().isoformat(),
-            "window": window(day, day + DAY),
-            "event": rain,
+            "window": window(day + 8 * HOUR, day + 20 * HOUR),
+            # Without a gauge the radar is the judge, and it cannot see a drizzle.
+            "event": {**rain, "min_mm": 0.5} if n == 4 else rain,
             "issued_at": utc(day - 6 * HOUR),
             "replayed": n >= 9,
             "said_pct": percent,
@@ -303,9 +304,9 @@ def receipts():
                           "On Saturday 19 December we gave rain a 15% chance, and it rained."),
         "here": here,
         "region": [
-            {"event": rain, "replayed": False, "days": 8, "skill_pct": None,
+            {"event": rain, "replayed": False, "days": 8, "skill_pct": None, "undecided": 0,
              "bins": bins([(12.5, 1, 2), (20.0, 0, 1), (60.0, 1, 2), (85.0, 3, 3)])},
-            {"event": rain, "replayed": True, "days": 120, "skill_pct": 31.0,
+            {"event": rain, "replayed": True, "days": 120, "skill_pct": 31.0, "undecided": 12,
              "bins": bins([(7.0, 2, 31), (24.0, 6, 27), (46.0, 9, 20), (68.0, 13, 19), (88.0, 21, 23)])},
         ],
         "sources": [FORECAST, GAUGE, RADAR],
@@ -534,6 +535,7 @@ def regions():
         "time_zone": ZONE,
         "default_locale": "en-GB",
         "bounds": {"south": 49.8, "west": -8.7, "north": 60.9, "east": 1.8},
+        "warnings_url": "https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings",
         "patches": False,
     }]}
 

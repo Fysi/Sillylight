@@ -26,7 +26,8 @@ data class Forecast(
     /** On [Mood.Hazard], show the warnings link first. */
     val mood: Mood,
     val headline: Sentence,
-    val chancePct: Int? = null,
+    /** The chance behind the headline. A dry headline has the chance of rain in the hours that it calls dry. */
+    val chance: HeadlineChance? = null,
     val beside: List<Sentence>,
     val trackRecord: Sentence? = null,
     val warnings: Warnings,
@@ -49,6 +50,20 @@ data class Forecast(
 
 /** Several times what the server promises. */
 private const val MOST_HOURS = 30 * 24
+
+@Serializable
+data class HeadlineChance(val pct: Int, val of: ChanceOf, val window: Window) {
+    init {
+        require(pct in 0..100) { "not a chance" }
+    }
+}
+
+@Serializable(with = ChanceOf.Wire::class)
+enum class ChanceOf {
+    Rain, HeavyRain, Snow, Thunder, Ice, Fog, Unknown;
+
+    internal object Wire : OpenEnum<ChanceOf>("ChanceOf", entries, Unknown)
+}
 
 @Serializable
 data class Site(val name: String? = null, val distanceKm: Double, val altitudeM: Double)

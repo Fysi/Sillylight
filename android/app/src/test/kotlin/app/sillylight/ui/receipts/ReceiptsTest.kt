@@ -113,7 +113,7 @@ class ReceiptsTest {
         assertTrue("$texts", worst in 0 until texts.indexOf("DAY"))
         assertTrue("$texts", texts.indexOf("TOTAL") > worst)
         val print = texts.single { "We got the reversed lines wrong." in it }
-        assertTrue(print, "0.2 mm of rain or more" in print && "Example gauge, 3.2 km away" in print && "whole day" in print)
+        assertTrue(print, "0.2 mm of rain or more" in print && "Example gauge, 3.2 km away" in print && "Each line is 8am to 8pm." in print)
     }
 
     @Test fun `with no miss to tell there is no gap for one`() {
@@ -140,7 +140,7 @@ class ReceiptsTest {
         val lines = spoken()
         assertTrue("$lines", "Thu 24 Dec: we said a 30% chance of rain. Then: not measured yet." in lines)
         assertTrue("$lines", "Wed 23 Dec: we said a 20% chance of rain. Then: stayed dry." in lines)
-        assertTrue("$lines", "Sun 20 Dec: we said a 10% chance of rain. Then: stayed dry. by rain radar" in lines)
+        assertTrue("$lines", "Sun 20 Dec: we said a 10% chance of rain. Then: stayed dry. by rain radar, for 0.5 mm or more" in lines)
         assertTrue("$lines", "Sat 19 Dec: we said a 15% chance of rain. Then: rained. We got this one wrong." in lines)
         assertTrue("$lines", "Tue 15 Dec: we said a 35% chance of rain. Then: cannot tell." in lines)
         assertEquals(3, lines.count { "wrong" in it })
@@ -210,6 +210,13 @@ class ReceiptsTest {
         assertTrue("$texts", "When we said about 60%, it rained 1 time out of 2." in texts)
         assertTrue("$texts", texts.none { "That is" in it || it == "Does 70% mean 70%?" || "average chance" in it })
         assertTrue("the replayed ones are gone", texts.none { "19" in it && "out of" in it })
+    }
+
+    @Test fun `readings that were left out are owned up to`() {
+        show()
+        assertTrue("${compose.texts()}", "We left out 12 readings, because the gauges missed too many minutes." in compose.texts())
+        compose.onNodeWithText("Live").performScrollTo().performClick()
+        assertTrue("none were", compose.texts().none { "left out" in it })
     }
 
     @Test fun `what counts as rain is only said again when it is something else`() {

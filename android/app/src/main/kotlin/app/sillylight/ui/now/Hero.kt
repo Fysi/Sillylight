@@ -58,15 +58,23 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.sillylight.R
+import app.sillylight.core.api.ChanceOf
 import app.sillylight.core.api.Forecast
+import app.sillylight.core.api.HeadlineChance
 import app.sillylight.core.api.Hour
 import app.sillylight.core.load.Screen
 import app.sillylight.core.now.stillSaid
+import app.sillylight.core.time.DayLabel
+import app.sillylight.core.time.LocalTimes
 import app.sillylight.ui.common.LocalPlainWords
 import app.sillylight.ui.common.SettingsButton
+import app.sillylight.ui.common.clock
+import app.sillylight.ui.common.day
 import app.sillylight.ui.common.words
 import app.sillylight.ui.place.rememberMyLocation
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** White on the bare sky, which `SkyContrastTest` keeps readable at every hour. */
 @Composable
@@ -174,16 +182,18 @@ private fun Said(shown: Screen.Shown<Forecast>, doors: NowDoors, enabled: Boolea
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val words = forecast.headline.words
         Fitted(words)
-        HowSure(forecast, words, doors, enabled)
+        HowSure(shown, words, doors, enabled)
     }
 }
 
 /** Opens in place. The record comes with the forecast, and the receipts themselves are one more tap. */
 @Composable
-private fun HowSure(forecast: Forecast, words: String, doors: NowDoors, enabled: Boolean) {
+private fun HowSure(shown: Screen.Shown<Forecast>, words: String, doors: NowDoors, enabled: Boolean) {
     var open by rememberSaveable { mutableStateOf(false) }
-    // The server's sentences about anything but rain say their chance themselves. A sentence that a day stays dry does not.
-    val chance = forecast.chancePct?.takeIf { !Regex("\\b$it%").containsMatchIn(words) }
+    val forecast = shown.value
+    // Most sentences say their chance themselves. One that says that it stays dry does not.
+    val times = remember(forecast.timeZone) { LocalTimes(forecast.timeZone) }
+    val chance = forecast.chance?.takeIf { !Regex("\\b${it.pct}%").containsMatchIn(words) }?.words(times, shown.now)
     val turned by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "arrow")
     Surface(
         { open = !open }, enabled = enabled, shape = RoundedCornerShape(24.dp), color = SHADE, contentColor = Color.White,
@@ -191,8 +201,8 @@ private fun HowSure(forecast: Forecast, words: String, doors: NowDoors, enabled:
         Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(horizontal = 16.dp)) {
             Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Text(
-                    if (chance != null) stringResource(R.string.now_rain_chance, chance) else stringResource(R.string.now_how_sure),
-                    Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMediumEmphasized,
+                    chance ?: stringResource(R.string.now_how_sure),
+                    Modifier.weight(1f, fill = false).padding(vertical = 10.dp), style = MaterialTheme.typography.titleMediumEmphasized,
                 )
                 Icon(painterResource(R.drawable.ic_now_expand), contentDescription = null, Modifier.rotate(turned))
             }
@@ -206,6 +216,44 @@ private fun HowSure(forecast: Forecast, words: String, doors: NowDoors, enabled:
                     colors = onSkyColours(),
                 ) { Text(stringResource(R.string.now_receipts)) }
             }
+        }
+    }
+}
+
+/** Like "10% chance of rain before 3pm tomorrow". The hours belong to it: beside "Dry until 3pm" a bare number would argue. */
+@Composable
+private fun HeadlineChance.words(times: LocalTimes, now: Instant): String? {
+    val what = stringResource(
+        when (of) {
+            ChanceOf.Rain -> R.string.now_rain_chance
+            ChanceOf.HeavyRain -> R.string.now_heavy_rain_chance
+            ChanceOf.Snow -> R.string.now_snow_chance
+            ChanceOf.Thunder -> R.string.now_lightning_chance
+            ChanceOf.Ice -> R.string.now_ice_chance
+            ChanceOf.Fog -> R.string.now_fog_chance
+            ChanceOf.Unknown -> return null
+        },
+        pct,
+    )
+    val to = clockAndDay(window.to, times, now)
+    return when {
+        window.from <= now -> stringResource(R.string.now_chance_before, what, to)
+        times.date(window.from) == times.date(window.to) -> stringResource(R.string.now_chance_between, what, times.clock(window.from), to)
+        else -> stringResource(R.string.now_chance_between, what, clockAndDay(window.from, times, now), to)
+    }
+}
+
+/** Like "5pm", "midnight", "3pm tomorrow" or "the end of Sunday". */
+@Composable
+private fun clockAndDay(at: Instant, times: LocalTimes, now: Instant): String {
+    val isMidnight = at == times.startOfDay(times.date(at))
+    val day = times.day(if (isMidnight) at - 1.minutes else at, now)
+    return when (day) {
+        DayLabel.Today -> if (isMidnight) stringResource(R.string.now_midnight) else times.clock(at)
+        DayLabel.Tomorrow ->
+            if (isMidnight) stringResource(R.string.now_end_of_tomorrow) else stringResource(R.string.now_time_tomorrow, times.clock(at))
+        else -> LocalResources.current.day(day).let {
+            if (isMidnight) stringResource(R.string.now_end_of, it) else stringResource(R.string.now_time_on, times.clock(at), it)
         }
     }
 }

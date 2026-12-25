@@ -11,6 +11,14 @@
     <string name="now_how_sure">How often are we right?</string>
     <string name="now_no_record">We have not checked enough forecasts like this one to say.</string>
     <string name="now_receipts">See the receipts</string>
+    <!-- "10% chance of rain before 3pm tomorrow", "90% chance of snow from 1am to the end of Sunday" -->
+    <string name="now_chance_before">%1$s before %2$s</string>
+    <string name="now_chance_between">%1$s from %2$s to %3$s</string>
+    <string name="now_midnight">midnight</string>
+    <string name="now_time_tomorrow">%1$s tomorrow</string>
+    <string name="now_time_on">%1$s on %2$s</string>
+    <string name="now_end_of_tomorrow">the end of tomorrow</string>
+    <string name="now_end_of">the end of %1$s</string>
 
     <!-- One hour -->
     <string name="now_this_hour">Now</string>
@@ -25,6 +33,9 @@
     <string name="now_rain_unknown">chance of rain unknown</string>
     <string name="now_snow_chance">%1$d%% chance of snow</string>
     <string name="now_lightning_chance">%1$d%% chance of lightning</string>
+    <string name="now_heavy_rain_chance">%1$d%% chance of heavy rain</string>
+    <string name="now_ice_chance">%1$d%% chance of ice</string>
+    <string name="now_fog_chance">%1$d%% chance of fog</string>
     <string name="now_likely_range">Probably %1$s to %2$s</string>
 
     <!-- The hours ahead -->

@@ -18,12 +18,14 @@ import app.sillylight.ui.common.whileWatched
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /** Everything about one place, so that a new place never appears above the old one's weather. */
@@ -36,11 +38,13 @@ data class NowState(
     val answers: Screen<Answers> = Screen.Loading,
     /** How we did there lately, for somebody who has just told us where they live. Null for everybody else. */
     val fortnight: Screen<Receipts>? = null,
+    /** The official page, when there is no forecast to lead to it. */
+    val warningsUrl: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NowViewModel(private val container: AppContainer) : ViewModel() {
-    private val refreshes = List(4) { Channel<Unit>(Channel.CONFLATED) }
+    private val refreshes = List(5) { Channel<Unit>(Channel.CONFLATED) }
 
     /** The patch that the last answers were asked for with. */
     private var askedWith: Patch? = null
@@ -55,12 +59,20 @@ class NowViewModel(private val container: AppContainer) : ViewModel() {
             if (askedWith != null && askedWith != patch) refreshes[2].trySend(Unit)
             askedWith = patch
         }
+        val lost = MutableStateFlow(false)
         combine(
-            loader.watch(api.forecast(cell), refreshes[0]),
+            loader.watch(api.forecast(cell), refreshes[0]).onEach { lost.value = it is Screen.Failed },
             loader.watch(api.outlook(cell), refreshes[1]),
             loader.watch(asked.patch?.let { api.answersFor(it, cell) } ?: api.answers(cell), refreshes[2]),
             if (asked.isNew) loader.watch(api.receipts(cell), refreshes[3]) else flowOf(null),
-        ) { forecast, outlook, answers, fortnight -> NowState(asked.place, asked.chosen, forecast, outlook, answers, fortnight) }
+            lost.flatMapLatest { if (it) warningsUrl() else flowOf(null) },
+        ) { forecast, outlook, answers, fortnight, url -> NowState(asked.place, asked.chosen, forecast, outlook, answers, fortnight, url) }
+    }
+
+    private fun warningsUrl(): Flow<String?> = with(container) {
+        loader.watch(api.regions(), refreshes[4]).map { regions ->
+            (regions as? Screen.Shown)?.value?.regions?.firstOrNull { it.id == AppContainer.REGION }?.warningsUrl
+        }
     }
 
     fun refresh() {

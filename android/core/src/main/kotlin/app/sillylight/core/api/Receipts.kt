@@ -69,6 +69,8 @@ data class Reliability(
     /** Share of the error removed compared with always saying the average. */
     val skillPct: Double? = null,
     val bins: List<Bin>,
+    /** Readings left out because the gauge missed too many minutes. */
+    val undecided: Int,
 )
 
 @Serializable

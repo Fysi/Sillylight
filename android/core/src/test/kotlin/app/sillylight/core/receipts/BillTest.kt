@@ -54,11 +54,12 @@ class BillTest {
         assertEquals(MeasuredBy.Radar, print.measuredByIfOdd(radar))
         assertNull(print.measuredByIfOdd(receipts.here[1]))
         assertNull("nothing measured it, which the line says itself", print.measuredByIfOdd(receipts.here[0]))
-        assertNull(print.hoursIfOdd(radar) ?: print.rainIfOdd(radar))
+        assertEquals("the radar cannot see a drizzle", RainEvent(0.5, 12), print.rainIfOdd(radar))
+        assertNull(print.hoursIfOdd(radar) ?: print.rainIfOdd(receipts.here[1]))
     }
 
     @Test fun `a day with other hours or another limit says so`() {
-        val odd = receipts.here[1].let { it.copy(window = Window(it.window.from + 7.hours, it.window.to - 5.hours), event = RainEvent(0.5, 12)) }
+        val odd = receipts.here[1].let { it.copy(window = Window(it.window.from - 1.hours, it.window.to - 1.hours), event = RainEvent(0.5, 12)) }
         val print = SmallPrint(receipts.here + odd, times)
         assertEquals(HoursOfDay(7, 19), print.hoursIfOdd(odd))
         assertEquals(RainEvent(0.5, 12), print.rainIfOdd(odd))

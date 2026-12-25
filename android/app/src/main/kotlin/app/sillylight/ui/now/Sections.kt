@@ -240,8 +240,9 @@ internal fun About(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
     Credits(sources.distinctBy { it.id })
 }
 
-/** The server has a sentence of its own for a missing check, and one is enough. If it words it differently one day, there are two. */
-internal val Screen.Shown<Forecast>.saysToLook get() = stillSaid && value.beside.any { "official weather warnings" in it.plain }
+/** Without a check that it can rely on, the server says to look for yourself, and once is enough. */
+internal val Screen.Shown<Forecast>.saysToLook
+    get() = stillSaid && value.warnings.status.let { it == WarningStatus.NotConfigured || it == WarningStatus.Stale }
 
 /** When there is nothing to shout about, or nobody could look. */
 @Composable
