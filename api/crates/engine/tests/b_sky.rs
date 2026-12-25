@@ -30,11 +30,14 @@ fn assert_within(found: Option<UnixTime>, expected: &str, secs: i64) {
     assert!(found.since(t(expected)).abs() <= secs, "{} is not {expected}", found.rfc3339());
 }
 
-/// Published by the US National Renewable Energy Laboratory: its online calculator for the Solar Position
-/// Algorithm (Reda and Andreas 2008), as quoted in the tests of pvlib 0.13. Golden, Colorado, UTC-7.
+/// Golden, Colorado, at UTC-7. Two days from the tables of the US Naval Observatory, to the minute, and two from the
+/// online calculator of the National Renewable Energy Laboratory, to the second. Both as quoted in pvlib's
+/// `test_solarposition.py`.
 #[test]
 fn sunrise_and_sunset_match_published_times() {
     for (noon, rises, sets) in [
+        ("2015-01-01T19:00:00Z", "2015-01-01T14:22:00Z", "2015-01-01T23:47:00Z"),
+        ("2015-01-03T19:00:00Z", "2015-01-03T14:22:00Z", "2015-01-03T23:49:00Z"),
         ("2015-01-02T19:00:00Z", "2015-01-02T14:21:55Z", "2015-01-02T23:47:43Z"),
         ("2015-08-02T19:00:00Z", "2015-08-02T12:00:27Z", "2015-08-03T02:13:58Z"),
     ] {

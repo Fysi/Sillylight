@@ -6,7 +6,7 @@
 )]
 
 use sl_core::{
-    Between, Cell, Hour, LocalClock, NearForecast, Patch, Site, Spread, UnixTime,
+    Between, Cell, Hour, LocalClock, NearForecast, Patch, Site, Spread, UnixTime, Versions,
     scan::{PatchPoint, StandingOn, Survey},
     time::HOUR,
 };
@@ -100,5 +100,18 @@ pub fn patch(points: &[Point<'_>]) -> Patch {
                     .collect(),
             })
             .collect(),
+    }
+}
+
+/// One version for each row, in steps of `step_h` hours from `from`.
+pub fn versions(from: &str, step_h: u8, members: Vec<Vec<Option<f32>>>) -> Versions {
+    let steps = members.iter().map(Vec::len).max().unwrap_or(0) as i64;
+    let from = t(from);
+    Versions {
+        covers: Between::new(from, from.plus(steps * i64::from(step_h) * HOUR)),
+        issued_at: from,
+        step_h,
+        members,
+        sources: vec![testland_source()],
     }
 }
