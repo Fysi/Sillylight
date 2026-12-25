@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -15,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.core.graphics.ColorUtils
 import app.sillylight.AppContainer
 import app.sillylight.Fixtures
 import app.sillylight.R
@@ -46,6 +49,7 @@ import app.sillylight.core.api.PatchReply
 import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Place
 import app.sillylight.core.api.PlaceKind
+import app.sillylight.core.api.Range
 import app.sillylight.core.api.Receipts
 import app.sillylight.core.api.Sentence
 import app.sillylight.core.api.Sky
@@ -225,6 +229,21 @@ class NowTest {
         assertEquals("1pm to 2pm", texts[texts.indexOf(driest.line!!.text) - 1])
     }
 
+    @Test fun `what is there without a forecast still has its age, what it lacks and its credits`() {
+        val lacking = outlook.copy(missing = listOf(Input.Rain))
+        show(everything.copy(forecast = Screen.Failed(ApiError.Offline), outlook = fresh(lacking)))
+        reads(outlook.secondOpinion!!.text)
+        for (source in outlook.sources + answers.sources + sky.sources) reads(source.credit)
+        reads("The oldest number here is 9 hours old.")
+        reads("Not available: rain.")
+    }
+
+    @Test fun `fog so thick that nobody sees their feet is not zero`() {
+        val foggy = forecast.hours.map { it.copy(visibilityM = Range(20.0, 30.0, 40.0, 60.0, 80.0)) }
+        show(everything.copy(forecast = fresh(forecast.copy(hours = foggy))))
+        reads("40 m")
+    }
+
     // How sure.
 
     @Test fun `one tap shows how such forecasts did, and one more leads to the receipts`() {
@@ -242,6 +261,23 @@ class NowTest {
         compose.onNodeWithText("85% chance of rain").assertDoesNotExist()
         compose.onNodeWithText("How often are we right?").performClick()
         compose.onNodeWithText("We have not checked enough forecasts like this one to say.").assertIsDisplayed()
+    }
+
+    @Test fun `a chance is not hidden by another number that ends like it`() {
+        val headline = forecast.headline.copy(text = "Dry, whatever the 35% says.")
+        show(everything.copy(forecast = fresh(forecast.copy(headline = headline, chancePct = 5))))
+        compose.onNodeWithText("5% chance of rain").assertIsDisplayed()
+    }
+
+    @Test fun `hours that nobody knows do not look dry`() {
+        val noon = forecast.days[1].from + 12.hours
+        show(everything.copy(forecast = fresh(forecast.copy(hours = forecast.hours.map { if (it.at < noon) it else it.copy(rainPct = null) }))))
+        val row = compose.onNode(hasContentDescription("Tomorrow: ", substring = true)).performScrollTo().captureToImage().asAndroidBitmap()
+        val strip = (16 + 92 + 12) * 2..row.width - (16 + 76 + 12) * 2
+        fun brightness(hour: Int) =
+            ColorUtils.calculateLuminance(row.getPixel(strip.first + (strip.last - strip.first) * (2 * hour + 1) / 48, row.height / 2))
+        for (hour in listOf(2, 11)) assertTrue("$hour", brightness(hour) < 0.2)
+        for (hour in listOf(12, 13, 22)) assertTrue("$hour", brightness(hour) > 0.5)
     }
 
     // Dragging the day.
@@ -339,6 +375,12 @@ class NowTest {
         assertTrue("$all", all.containsAll(listOf("Next hours", "Now", "rain 10%", "gusts 11 mph")))
         compose.onNode(hasText("Read the official warnings") and hasClickAction()).performClick()
         assertEquals(listOf(forecast.warnings.url), opened)
+    }
+
+    @Test fun `a hazard shows snow and lightning, and not only to those who listen`() {
+        val hours = forecast.hours.map { it.copy(snowPct = 80, lightningPct = 30) }
+        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, hours = hours))))
+        reads("snow 80%, lightning 30%")
     }
 
     @Test fun `a hazard with an old copy still leads to the official page`() {

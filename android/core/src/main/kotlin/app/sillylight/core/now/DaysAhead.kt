@@ -39,13 +39,17 @@ fun Forecast.strips(now: Instant): List<DayStrip> = daysFrom(now)
 /** The days after [last], from the parts of them. */
 fun Outlook.strips(now: Instant, last: LocalDate?): List<DayStrip> {
     val times = LocalTimes(timeZone)
-    return parts.filter { it.to > now && (last == null || times.date(it.from) > last) }
+    val ahead = parts.filter { it.to > now }
+    return ahead.filter { last == null || times.date(it.from) > last }
         .groupBy { times.date(it.from) }
         .map { (date, parts) ->
+            val from = times.startOfDay(date)
+            val to = times.endOfDay(from)
             DayStrip(
-                date, times.startOfDay(date), times.endOfDay(parts.first().from),
+                date, from, to,
                 parts.mapNotNull { it.lowC }.minOrNull(), parts.mapNotNull { it.highC }.maxOrNull(), rainPct = null,
-                parts.map { DayStrip.Slot(it.from, it.to, it.rainPct, it.cloudPct?.div(100.0)) },
+                // In summer time the evening goes on until 1am.
+                ahead.filter { it.to > from && it.from < to }.map { DayStrip.Slot(it.from, it.to, it.rainPct, it.cloudPct?.div(100.0)) },
                 wettest = parts.filter { it.rainPct != null }.maxByOrNull { it.rainPct!! },
             )
         }

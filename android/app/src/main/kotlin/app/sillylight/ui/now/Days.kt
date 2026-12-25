@@ -47,6 +47,7 @@ import app.sillylight.ui.common.Heading
 import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.day
 import app.sillylight.ui.sky.toColor
+import kotlin.math.round
 import kotlin.time.Instant
 
 @Composable
@@ -138,26 +139,32 @@ private fun Degrees(resources: Resources, day: DayStrip, modifier: Modifier = Mo
     }
 }
 
-/** The light of a whole day with its chance of rain, so that the same hour is in the same place in every row. */
+/**
+ * The light of a whole day with its chance of rain, so that the same hour is in the same place in every row. Where
+ * nobody knows the chance there is no sky either, or it would look dry.
+ */
 @Composable
 private fun Strip(day: DayStrip, cell: CellPoint, modifier: Modifier) {
     val gone = MaterialTheme.colorScheme.surfaceContainerHighest
     Spacer(
         modifier.height(40.dp).clip(MaterialTheme.shapes.medium).drawWithCache {
             fun x(at: Instant) = ((at - day.from) / (day.to - day.from)).toFloat() * size.width
-            val begins = day.slots.firstOrNull()?.let { x(it.from).coerceAtLeast(0f) } ?: 0f
+            val known = day.slots.filter { it.rainPct != null }
             val times = List(49) { day.from + (day.to - day.from) * it / 48 }
             val sky = Brush.horizontalGradient(times.map { at -> stripColour(cell, at, day.slots.lastOrNull { it.from <= at }?.cloud).toColor() })
             val half = 0.5.dp.toPx()
-            val bars = day.slots.mapNotNull { slot ->
-                val percent = slot.rainPct ?: return@mapNotNull null
-                val area = Rect(x(slot.from) + half, size.height * (1 - percent / 100f) - 2 * half, x(slot.to) - half, size.height)
+            val bars = known.map { slot ->
+                val area = Rect(x(slot.from) + half, size.height * (1 - slot.rainPct!! / 100f) - 2 * half, x(slot.to) - half, size.height)
                 val corner = CornerRadius(minOf(3.dp.toPx(), area.width / 2, area.height))
                 Path().apply { addRoundRect(RoundRect(area, topLeft = corner, topRight = corner)) }
             }
             onDrawBehind {
                 drawRect(gone)
-                drawRect(sky, Offset(begins, 0f), Size(size.width - begins, size.height))
+                // Whole pixels, so that no seam shows between two hours.
+                for (slot in known) {
+                    val left = round(x(slot.from))
+                    drawRect(sky, Offset(left, 0f), Size(round(x(slot.to)) - left, size.height))
+                }
                 for (bar in bars) drawPath(bar, RAIN_ON_STRIP.toColor())
             }
         },

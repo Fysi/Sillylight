@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -140,10 +141,17 @@ private fun HourRow(hour: Hour, time: String) {
     val words = resources.spokenHour(time, hour) + ", " + stringResource(R.string.now_gusts_of, resources.speed(hour.gustMs))
     val style = MaterialTheme.typography.bodyLarge.steady
     if (LocalConfiguration.current.fontScale >= 1.3f) return Text(words, Modifier.padding(vertical = 4.dp), style = style)
-    Row(Modifier.clearAndSetSemantics { contentDescription = words }.padding(vertical = 6.dp)) {
-        Text(time, Modifier.weight(0.8f), style = MaterialTheme.typography.titleMediumEmphasized.steady)
-        Text(resources.degrees(hour.tempC.middle), Modifier.weight(0.7f), style = style)
-        Text(stringResource(R.string.now_rain_short, resources.percent(hour.rainPct)), Modifier.weight(1f), style = style)
-        Text(stringResource(R.string.now_gusts_of, resources.speed(hour.gustMs)), Modifier.weight(1.5f), style = style)
+    Column(Modifier.clearAndSetSemantics { contentDescription = words }.padding(vertical = 6.dp)) {
+        Row {
+            Text(time, Modifier.weight(0.8f), style = MaterialTheme.typography.titleMediumEmphasized.steady)
+            Text(resources.degrees(hour.tempC.middle), Modifier.weight(0.7f), style = style)
+            Text(stringResource(R.string.now_rain_short, resources.percent(hour.rainPct)), Modifier.weight(1f), style = style)
+            Text(stringResource(R.string.now_gusts_of, resources.speed(hour.gustMs)), Modifier.weight(1.5f), style = style)
+        }
+        val worse = resources.snowAndLightning(hour, short = true)
+        if (worse.isNotEmpty()) Row {
+            Spacer(Modifier.weight(0.8f))
+            Text(worse.joinToString(), Modifier.weight(3.2f), style = MaterialTheme.typography.bodyLargeEmphasized.steady)
+        }
     }
 }

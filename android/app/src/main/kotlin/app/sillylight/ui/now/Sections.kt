@@ -217,25 +217,26 @@ internal fun rowColours() = ListItemDefaults.segmentedColors(containerColor = Ma
 @Composable
 internal fun About(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
     val resources = LocalResources.current
-    val forecast = state.forecast as? Screen.Shown ?: return
-    val now = forecast.now
+    val forecast = state.forecast.shown
+    val now = listOf(state.forecast, state.answers, state.outlook, sky).filterIsInstance<Screen.Shown<*>>().maxOfOrNull { it.now } ?: return
     Heading(stringResource(R.string.now_about))
-    WarningsQuietly(forecast)
-    val oldest = listOfNotNull(forecast.value.oldestAt, state.answers.shown?.oldestAt, state.outlook.shown?.issuedAt, sky.shown?.oldestAt).min()
-    Text(resources.oldest(now - oldest), style = MaterialTheme.typography.bodyMedium)
-    val site = forecast.value.site
-    Text(
-        stringResource(R.string.now_site, site.name ?: stringResource(R.string.now_site_unnamed), site.distanceKm),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    Missing((forecast.value.missing + sky.shown?.missing.orEmpty() + state.outlook.shown?.missing.orEmpty()).distinct())
+    (state.forecast as? Screen.Shown)?.let { WarningsQuietly(it) }
+    val oldest = listOfNotNull(forecast?.oldestAt, state.answers.shown?.oldestAt, state.outlook.shown?.issuedAt, sky.shown?.oldestAt).minOrNull()
+    if (oldest != null) Text(resources.oldest(now - oldest), style = MaterialTheme.typography.bodyMedium)
+    forecast?.site?.let {
+        Text(
+            stringResource(R.string.now_site, it.name ?: stringResource(R.string.now_site_unnamed), it.distanceKm),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    Missing((forecast?.missing.orEmpty() + sky.shown?.missing.orEmpty() + state.outlook.shown?.missing.orEmpty()).distinct())
     val failed = listOf(state.answers to R.string.now_the_answers, sky to R.string.now_the_sky, state.outlook to R.string.now_the_outlook)
         .filter { it.first is Screen.Failed }.map { stringResource(it.second) }
     if (failed.isNotEmpty()) {
         Text(stringResource(R.string.now_not_loaded, failed.joinToString()), style = MaterialTheme.typography.bodyMedium)
         TextButton(doors.refresh, ButtonDefaults.shapes()) { Text(stringResource(R.string.try_again)) }
     }
-    val sources = forecast.value.sources + state.answers.shown?.sources.orEmpty() + sky.shown?.sources.orEmpty() + state.outlook.shown?.sources.orEmpty()
+    val sources = forecast?.sources.orEmpty() + state.answers.shown?.sources.orEmpty() + sky.shown?.sources.orEmpty() + state.outlook.shown?.sources.orEmpty()
     Credits(sources.distinctBy { it.id })
 }
 

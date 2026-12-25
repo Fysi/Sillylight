@@ -90,6 +90,8 @@
     <string name="now_gusts">Gusts</string>
     <string name="now_gusts_of">gusts %1$s</string>
     <string name="now_rain_short">rain %1$s</string>
+    <string name="now_snow_short">snow %1$d%%</string>
+    <string name="now_lightning_short">lightning %1$d%%</string>
     <string name="now_cloud">Cloud</string>
     <string name="now_visibility">Visibility</string>
     <string name="now_uv">UV</string>

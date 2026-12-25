@@ -61,7 +61,6 @@ import app.sillylight.R
 import app.sillylight.core.api.Forecast
 import app.sillylight.core.api.Hour
 import app.sillylight.core.load.Screen
-import app.sillylight.core.now.isNews
 import app.sillylight.core.now.stillSaid
 import app.sillylight.ui.common.LocalPlainWords
 import app.sillylight.ui.common.SettingsButton
@@ -184,7 +183,7 @@ private fun Said(shown: Screen.Shown<Forecast>, doors: NowDoors, enabled: Boolea
 private fun HowSure(forecast: Forecast, words: String, doors: NowDoors, enabled: Boolean) {
     var open by rememberSaveable { mutableStateOf(false) }
     // The server's sentences about anything but rain say their chance themselves. A sentence that a day stays dry does not.
-    val chance = forecast.chancePct?.takeIf { "$it%" !in words }
+    val chance = forecast.chancePct?.takeIf { !Regex("\\b$it%").containsMatchIn(words) }
     val turned by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "arrow")
     Surface(
         { open = !open }, enabled = enabled, shape = RoundedCornerShape(24.dp), color = SHADE, contentColor = Color.White,
@@ -244,7 +243,7 @@ private fun HourNumbers(hour: Hour?) {
     val resources = LocalResources.current
     Column {
         Text(resources.rainChance(hour?.rainPct).replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.titleMediumEmphasized.steady)
-        if (isNews(hour?.snowPct)) Text(stringResource(R.string.now_snow_chance, hour!!.snowPct!!), style = MaterialTheme.typography.titleMedium.steady)
+        for (worse in resources.snowAndLightning(hour)) Text(worse, style = MaterialTheme.typography.titleMedium.steady)
         hour?.tempC?.let { it.p10.roundToInt() to it.p90.roundToInt() }?.takeIf { (low, high) -> low < high }?.let { (low, high) ->
             Text(
                 stringResource(R.string.now_likely_range, resources.degrees(low), resources.degrees(high)),

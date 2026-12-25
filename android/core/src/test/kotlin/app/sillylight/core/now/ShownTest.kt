@@ -94,6 +94,14 @@ class ShownTest {
         assertEquals("all of them without a forecast", LocalDate(2026, 12, 25), outlook.strips(FIXTURE_NOW, null).first().date)
     }
 
+    /** Its parts begin at 1am then, so the first hour belongs to the evening before. */
+    @Test fun `a day in summer time has no hole at its start`() {
+        val summer = outlook.copy(parts = outlook.parts.map { it.copy(from = it.from + 182.days, to = it.to + 182.days) })
+        val strips = summer.strips(FIXTURE_NOW + 182.days, last = null)
+        assertTrue(strips.size > 10)
+        for (day in strips.drop(1)) assertTrue("${day.date}", day.slots.first().from <= day.from)
+    }
+
     @Test fun `parts of a day keep their names in summer time`() {
         val times = LocalTimes("Europe/London")
         fun names(day: String) = listOf("00", "06", "12", "18").map { times.partOfDay(Instant.parse("${day}T$it:00:00Z")) }
