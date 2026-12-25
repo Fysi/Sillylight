@@ -1,0 +1,251 @@
+//! The jokes. Each one follows its whole plain fact, so it must make sense after every form the fact can take.
+//!
+//! The joke is on the weather or on us, never on the reader, their area or their garden. It adds no fact of its
+//! own, promises nothing and gives no advice. No joke is used for two facts, so that none comes back early.
+
+use sl_core::Say;
+
+/// Below this the ground can freeze, and ice is never funny. Our judgement.
+const ICE_POSSIBLE_BELOW_C: i16 = 4;
+/// The lowest heatwave threshold the Met Office uses anywhere in the UK, and heat is never funny.
+const HEAT_FROM_C: i16 = 25;
+
+/// Always the same list for the same kind of fact, or an empty one. [`sl_core::say::speak`] picks by position, so a
+/// list that changed with the numbers could bring a joke back early.
+pub const fn asides(say: &Say) -> &'static [&'static str] {
+    match *say {
+        // Ice, flood, storm damage, heat, lightning, snow on roads. Fog kills drivers too.
+        Say::HeavyRain { .. }
+        | Say::Snow { .. }
+        | Say::Thunder { .. }
+        | Say::StrongWind { .. }
+        | Say::Fog { .. }
+        | Say::Ice { .. }
+        | Say::Heat { .. }
+        | Say::WarningInForce
+        | Say::WindscreenMaybe { .. }
+        | Say::WindscreenIcy { .. }
+        | Say::FirstFrost { .. } => &[],
+        // Something is wrong with the numbers, and a joke would hide it.
+        Say::NoForecast
+        | Say::OldForecast { .. }
+        | Say::Uncalibrated
+        | Say::Missing { .. }
+        | Say::WarningsUnchecked
+        | Say::ScanHasGaps { .. }
+        | Say::TrackRecord { of: 0, .. }
+        | Say::Score { of: 0, .. }
+        | Say::NoMisses { days: 0 } => &[],
+
+        Say::Dry { .. } => &[
+            "The sky has agreed to behave, though we did not get it in writing.",
+            "What happens after that is between the clouds and their conscience.",
+            "The rain has other people to disappoint first.",
+            "We checked twice, because we have met this sky before.",
+            "A rare case of the sky minding its own business.",
+        ],
+        Say::RainLikely { .. } => &[
+            "Somewhere up there, a cloud is picking its moment.",
+            "The rain has been looking forward to this.",
+            "The sky has made plans and did not ask about yours.",
+            "We would love to be wrong, and we have had the practice.",
+        ],
+        Say::RainPossible { .. } => &[
+            "The sky has not decided, and resents being asked.",
+            "This is how a cloud shrugs.",
+            "Umbrellas seem to prevent it. We cannot get that published.",
+            "Picture a cloud tossing a slightly bent coin.",
+        ],
+        Say::Showers { .. } => &[
+            "It will stop just long enough to be believed.",
+            "Each one will arrive as if the last had never happened.",
+            "The gaps are real, but they are not loyal.",
+            "The sky has found the switch and is enjoying it.",
+        ],
+        Say::WetAllDay { .. } => &[
+            "The sky cleared its diary for this.",
+            "If it stops, it is only drawing breath.",
+            "We looked for a gap and came back wet.",
+            "The clouds are nothing if not thorough.",
+        ],
+        Say::RainEasing { .. } => &[
+            "It has made its point.",
+            "It will leave like a guest with one more story.",
+            "Even clouds have somewhere else to be.",
+            "We will believe it when we hear it stop.",
+        ],
+        Say::Cold { feels_c, .. } if feels_c >= ICE_POSSIBLE_BELOW_C => &[
+            "Any sun is there for decoration.",
+            "The weather has run out of warm and is checking the back.",
+            "Warmth is available in other months.",
+        ],
+        Say::Cold { .. } => &[],
+        Say::Temperatures { low_c, high_c, .. } if low_c >= ICE_POSSIBLE_BELOW_C && high_c < HEAT_FROM_C => {
+            &[
+                "Nobody will write a song about it.",
+                "Someone will call that warm, and someone will call it a disgrace.",
+                "We checked, and it is not our fault.",
+            ]
+        }
+        Say::Temperatures { .. } => &[],
+        Say::TrackRecord { .. } => &[
+            "We mark our own homework, and we use the red pen.",
+            "The clouds keep no records, so it falls to us.",
+            "Nobody asked us to count, which is how you know we mean it.",
+        ],
+        Say::Disagreement { .. } => &[
+            "The two are no longer speaking.",
+            "We have put them side by side and left the room.",
+            "One of them is about to be very smug.",
+            "The clouds have yet to pick a favourite.",
+        ],
+
+        Say::WashingOut { .. } => &[
+            "The weather has offered to help, which is suspicious.",
+            "The tumble dryer may take it personally.",
+            "Free drying, from a sky that usually charges.",
+            "The clouds have been told, and are pretending not to mind.",
+        ],
+        Say::WashingSlow { .. } => &[
+            "The air is not putting its back into it.",
+            "This is drying in the sense that glaciers are moving.",
+            "It will get there in the end, as Mondays do.",
+        ],
+        Say::WashingIndoors => &[
+            "We asked the weather to help and it looked at its shoes.",
+            "The clothes horse has been expecting this.",
+            "The outdoors is not taking on laundry at present.",
+        ],
+        Say::DriestHour { .. } => &[
+            "There was a shortlist, and there were tears.",
+            "We have met the other hours, and this is the nice one.",
+            "The rest of the day has lodged an appeal.",
+        ],
+        Say::NoDryHour { .. } => &[
+            "The word best is working very hard there.",
+            "We ranked them all anyway, out of stubbornness.",
+            "It was not a strong field.",
+        ],
+
+        Say::RainbowNow { .. } => &[
+            "We have never found the gold, and we have a radar.",
+            "Technically it is rain with good lighting.",
+            "The sky is showing off, and for once we approve.",
+        ],
+        Say::RainbowUnlikely => &[
+            "The sun and the rain could not find a date that suited them both.",
+            "The sky is not in that sort of mood.",
+            "We keep checking, because it beats the paperwork.",
+        ],
+        Say::SunsetGood { .. } => &[
+            "The sky asked us not to make a fuss, so this is us not making one.",
+            "We take no credit, though we did consider it.",
+            "The sky's good side is the west.",
+        ],
+        Say::SunsetFair { .. } => &[
+            "Somewhere between a painting and a damp wall.",
+            "It could be lovely, or it could just get dark.",
+            "The sky has the colours and is unsure about using them.",
+        ],
+        Say::SunsetGrey { .. } => &[
+            "It will get dark on schedule, without the ceremony.",
+            "The sun will be leaving by the back door.",
+            "Expect grey, then a more serious grey.",
+        ],
+
+        Say::MomentTooFar { .. } => &[
+            "Ask the clouds now and they would only make something up.",
+            "The weather itself has not been told yet.",
+            "We could guess, but then we would have to live with it.",
+        ],
+        // With one or two versions these would be about nobody.
+        Say::MomentCount { of: 0..=2, .. } => &[],
+        Say::MomentCount { .. } => &[
+            "Only one of them gets to happen.",
+            "We know them all by name, which is not healthy.",
+            "The sky has not said which one it is rehearsing.",
+        ],
+        Say::MomentSettled { .. } => &[
+            "We have stopped pacing.",
+            "We asked three times, and for once the sky stuck to its story.",
+            "The sky rarely makes up its mind, so we wrote it down.",
+        ],
+        Say::MomentFlipped { .. } => &[
+            "We have had words with it.",
+            "It did not apologise.",
+            "Somewhere out at sea, one small swirl has a lot to answer for.",
+        ],
+        Say::MomentTossUp { .. } => &[
+            "We considered a coin, but the coin wanted no part in it.",
+            "The sky is enjoying the attention.",
+            "This is the honest answer. The satisfying one is not ready.",
+        ],
+        Say::MomentFinal { .. } => &[
+            "It is out of our hands now, and it was never really in them.",
+            "We will be watching from behind the sofa.",
+            "The rest is up to the sky, which does not read these.",
+        ],
+
+        Say::Score { .. } => &[
+            "The sky has never once been wrong, which is irritating.",
+            "It is going on the fridge either way.",
+            "In our defence, the clouds never show their working.",
+        ],
+        Say::TooEarlyToScore { .. } => &[
+            "Ask again when there is enough to be embarrassed about.",
+            "A small sample makes a poor boast.",
+            "We are trying not to read anything into it.",
+        ],
+        Say::WorstMiss { .. } => &[
+            "We have no excuse, only this sentence.",
+            "The cloud in question has not returned our calls.",
+            "We put it first so that we have to look at it.",
+        ],
+        Say::NoMisses { .. } => &[
+            "We are not used to this and would like to sit down.",
+            "By our reckoning, that makes one overdue.",
+            "We are saying so quietly, in case the sky hears.",
+        ],
+
+        Say::SunToday { .. } => &[
+            "The sun will be punctual. The clouds make no such promise.",
+            "We worked out the angles, and the clouds missed the meeting.",
+            "The sun is coming 93 million miles, so a cloud would be rude.",
+        ],
+        Say::NoSunToday => &[
+            "The sun has sent its apologies.",
+            "The sun will pass by without stopping.",
+            "The shade, on the other hand, is excellent.",
+        ],
+        Say::SunReturns { .. } => &[
+            "It has not forgotten. It just does not write.",
+            "The sun keeps a strict calendar and ignores all requests.",
+            "We have this on good authority, the authority being geometry.",
+        ],
+        Say::SunLeaves { .. } => &[
+            "It says it is nothing personal.",
+            "It will be back, and it will act as if nothing happened.",
+            "It goes low, then sulks behind whatever is tallest.",
+        ],
+        Say::SunNeverLeaves => &[
+            "The clouds have seen this and are preparing a response.",
+            "It is as close to a promise as the sun will sign.",
+            "The sun rarely commits to anything like this.",
+        ],
+        Say::NoDirectSun => &[
+            "Ferns would call it perfect.",
+            "The sun has been told, and regrets nothing.",
+            "We checked every day of the year, in case one slipped through.",
+        ],
+        Say::BestSeat { .. } => &[
+            "Cats find this sort of spot without a laser scan.",
+            "The chair will not move itself, though we did ask.",
+            "We used an aeroplane to place a chair.",
+        ],
+        Say::Overhead { .. } => &[
+            "If it was a van, it has probably moved on.",
+            "The laser asked no questions.",
+            "We would check, but the aeroplane has gone home.",
+        ],
+    }
+}

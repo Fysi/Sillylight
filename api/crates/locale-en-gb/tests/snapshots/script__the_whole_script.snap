@@ -1,0 +1,339 @@
+---
+source: crates/locale-en-gb/tests/script.rs
+expression: script
+---
+Royal Observatory, Greenwich. 9am on Tuesday 10 November 2026.
+
+Dry
+  Dry until about 3pm today.
+    + The sky has agreed to behave, though we did not get it in writing.
+    + What happens after that is between the clouds and their conscience.
+    + The rain has other people to disappoint first.
+    + We checked twice, because we have met this sky before.
+    + A rare case of the sky minding its own business.
+  Dry until midnight tonight.
+    + as above
+
+RainLikely
+  Rain is likely, with an 80% chance, starting between 2 and 5pm today.
+    + Somewhere up there, a cloud is picking its moment.
+    + The rain has been looking forward to this.
+    + The sky has made plans and did not ask about yours.
+    + We would love to be wrong, and we have had the practice.
+  Rain is likely, with a 75% chance, starting between 10pm tonight and 4am tomorrow.
+    + as above
+
+RainPossible
+  Rain is possible, with a 40% chance, starting tomorrow morning.
+    + The sky has not decided, and resents being asked.
+    + This is how a cloud shrugs.
+    + Umbrellas seem to prevent it. We cannot get that published.
+    + Picture a cloud tossing a slightly bent coin.
+
+Showers
+  Showers on and off between 2 and 5pm today, with a 70% chance of rain.
+    + It will stop just long enough to be believed.
+    + Each one will arrive as if the last had never happened.
+    + The gaps are real, but they are not loyal.
+    + The sky has found the switch and is enjoying it.
+  Showers on and off until about 11am today, with a 70% chance of rain.
+    + as above
+
+WetAllDay
+  Wet all day today, with a 95% chance of rain.
+    + The sky cleared its diary for this.
+    + If it stops, it is only drawing breath.
+    + We looked for a gap and came back wet.
+    + The clouds are nothing if not thorough.
+
+RainEasing
+  The rain should ease off between 2 and 5pm today.
+    + It has made its point.
+    + It will leave like a guest with one more story.
+    + Even clouds have somewhere else to be.
+    + We will believe it when we hear it stop.
+
+HeavyRain
+  Heavy rain is likely between 2 and 5pm today.
+
+Snow
+  Snow is likely tomorrow morning, with a 60% chance.
+
+Thunder
+  Thunder and lightning are possible between 2 and 5pm today, with a 30% chance.
+
+StrongWind
+  Strong gusts of around 50mph, at their worst at about 3pm today.
+
+Fog
+  Fog is likely until about 11am today.
+
+Ice
+  Ice is likely tonight, including on roads and pavements.
+
+Heat
+  Hot today, reaching 31°C.
+
+Cold
+  It will feel as cold as 4°C today.
+    + Any sun is there for decoration.
+    + The weather has run out of warm and is checking the back.
+    + Warmth is available in other months.
+  It will feel as cold as minus 6°C on Saturday.
+
+WarningInForce
+  There is an official weather warning here, so read that first.
+
+NoForecast
+  We have no forecast for here right now.
+
+Temperatures
+  Between 6 and 12°C today.
+    + Nobody will write a song about it.
+    + Someone will call that warm, and someone will call it a disgrace.
+    + We checked, and it is not our fault.
+  Between minus 2 and 5°C on Saturday.
+  About 8°C all day today.
+    + Nobody will write a song about it.
+    + Someone will call that warm, and someone will call it a disgrace.
+    + We checked, and it is not our fault.
+
+TrackRecord
+  When we said 70%, it rained 34 times in 50.
+    + We mark our own homework, and we use the red pen.
+    + The clouds keep no records, so it falls to us.
+    + Nobody asked us to count, which is how you know we mean it.
+  We have not said 70% before, so there is no record to show.
+
+Disagreement
+  We give rain a 70% chance from midday to 6pm on Saturday, but a second opinion says 30%.
+    + The two are no longer speaking.
+    + We have put them side by side and left the room.
+    + One of them is about to be very smug.
+    + The clouds have yet to pick a favourite.
+
+OldForecast
+  This forecast is 7 hours old.
+
+Uncalibrated
+  This is a backup forecast, not yet corrected for its usual mistakes.
+
+WarningsUnchecked
+  We could not check for official weather warnings, so please look for yourself.
+
+WashingOut
+  Washing hung out from 10:20am to 1:05pm today should dry in about 3 hours.
+    + The weather has offered to help, which is suspicious.
+    + The tumble dryer may take it personally.
+    + Free drying, from a sky that usually charges.
+    + The clouds have been told, and are pretending not to mind.
+
+WashingSlow
+  Washing hung out from 10:20am to 1:05pm today will dry slowly, in about 5 hours.
+    + The air is not putting its back into it.
+    + This is drying in the sense that glaciers are moving.
+    + It will get there in the end, as Mondays do.
+
+WashingIndoors
+  The washing is better off indoors.
+    + We asked the weather to help and it looked at its shoes.
+    + The clothes horse has been expecting this.
+    + The outdoors is not taking on laundry at present.
+
+WindscreenMaybe
+  There is a 10% chance of ice on the windscreen, which says nothing about the roads.
+
+WindscreenIcy
+  Expect ice on the windscreen, with a 75% chance, and roads may be icy too.
+
+DriestHour
+  The driest hour is between 2 and 3pm today, with a 10% chance of rain.
+    + There was a shortlist, and there were tears.
+    + We have met the other hours, and this is the nice one.
+    + The rest of the day has lodged an appeal.
+
+NoDryHour
+  No hour looks dry: the best is between 2 and 3pm today, with a 60% chance of rain.
+    + The word best is working very hard there.
+    + We ranked them all anyway, out of stubbornness.
+    + It was not a strong field.
+
+RainbowNow
+  Possible rainbow in the north-west, about a third of the way up the sky, going by radar at 8:55am.
+    + We have never found the gold, and we have a radar.
+    + Technically it is rain with good lighting.
+    + The sky is showing off, and for once we approve.
+
+RainbowUnlikely
+  A rainbow is unlikely right now.
+    + The sun and the rain could not find a date that suited them both.
+    + The sky is not in that sort of mood.
+    + We keep checking, because it beats the paperwork.
+
+SunsetGood
+  Sunset is at 4:17pm today and could be a colourful one.
+    + The sky asked us not to make a fuss, so this is us not making one.
+    + We take no credit, though we did consider it.
+    + The sky's good side is the west.
+
+SunsetFair
+  Sunset is at 4:17pm today, with some colour possible.
+    + Somewhere between a painting and a damp wall.
+    + It could be lovely, or it could just get dark.
+    + The sky has the colours and is unsure about using them.
+
+SunsetGrey
+  Sunset is at 4:17pm today, probably behind cloud.
+    + It will get dark on schedule, without the ceremony.
+    + The sun will be leaving by the back door.
+    + Expect grey, then a more serious grey.
+
+FirstFrost
+  The first frost of the season is possible tonight, with a 35% chance.
+
+MomentTooFar
+  Too far ahead to call: our first real look is on 11 December.
+    + Ask the clouds now and they would only make something up.
+    + The weather itself has not been told yet.
+    + We could guess, but then we would have to live with it.
+
+MomentCount
+  13 of 18 versions stay dry from midday to 6pm on Saturday.
+    + Only one of them gets to happen.
+    + We know them all by name, which is not healthy.
+    + The sky has not said which one it is rehearsing.
+  The only version stays dry from midday to 6pm on Saturday.
+
+MomentSettled
+  The forecast has settled on dry: 17 of 18 versions agree.
+    + We have stopped pacing.
+    + We asked three times, and for once the sky stuck to its story.
+    + The sky rarely makes up its mind, so we wrote it down.
+  The forecast has settled on rain: 17 of 18 versions agree.
+    + as above
+  The forecast has settled on dry.
+    + as above
+
+MomentFlipped
+  The forecast has changed its mind and now leans towards dry: 12 of 18 versions agree.
+    + We have had words with it.
+    + It did not apologise.
+    + Somewhere out at sea, one small swirl has a lot to answer for.
+  The forecast has changed its mind and now leans towards rain: 12 of 18 versions agree.
+    + as above
+
+MomentTossUp
+  Too close to call: 9 of 18 versions stay dry.
+    + We considered a coin, but the coin wanted no part in it.
+    + The sky is enjoying the attention.
+    + This is the honest answer. The satisfying one is not ready.
+  Too close to call: it could be dry or wet.
+    + as above
+
+MomentFinal
+  This is our final answer: an 80% chance of staying dry.
+    + It is out of our hands now, and it was never really in them.
+    + We will be watching from behind the sofa.
+    + The rest is up to the sky, which does not read these.
+
+Score
+  We got 37 of our 41 calls right.
+    + The sky has never once been wrong, which is irritating.
+    + It is going on the fridge either way.
+    + In our defence, the clouds never show their working.
+  We have not checked any calls here yet.
+
+TooEarlyToScore
+  Too early to score us: so far we have got 3 of our 4 calls right.
+    + Ask again when there is enough to be embarrassed about.
+    + A small sample makes a poor boast.
+    + We are trying not to read anything into it.
+  Too early to score us: no calls have been checked yet.
+    + as above
+
+WorstMiss
+  Our worst miss: on Thursday we gave rain a 10% chance, and it rained.
+    + We have no excuse, only this sentence.
+    + The cloud in question has not returned our calls.
+    + We put it first so that we have to look at it.
+  Our worst miss: on 31 October we gave rain a 90% chance, and it stayed dry.
+    + as above
+
+NoMisses
+  No misses in the 14 days we have checked.
+    + We are not used to this and would like to sit down.
+    + By our reckoning, that makes one overdue.
+    + We are saying so quietly, in case the sky hears.
+  We have not checked any days here yet.
+
+SunToday
+  This spot gets sun from 10:20am to 1:05pm today, if the clouds allow.
+    + The sun will be punctual. The clouds make no such promise.
+    + We worked out the angles, and the clouds missed the meeting.
+    + The sun is coming 93 million miles, so a cloud would be rude.
+
+NoSunToday
+  This spot gets no direct sun today.
+    + The sun has sent its apologies.
+    + The sun will pass by without stopping.
+    + The shade, on the other hand, is excellent.
+
+SunReturns
+  Direct sun should come back to this spot between 3 and 9 February.
+    + It has not forgotten. It just does not write.
+    + The sun keeps a strict calendar and ignores all requests.
+    + We have this on good authority, the authority being geometry.
+
+SunLeaves
+  Direct sun should leave this spot for the winter between 28 November and 2 December.
+    + It says it is nothing personal.
+    + It will be back, and it will act as if nothing happened.
+    + It goes low, then sulks behind whatever is tallest.
+
+SunNeverLeaves
+  This spot can get direct sun every day of the year, clouds permitting.
+    + The clouds have seen this and are preparing a response.
+    + It is as close to a promise as the sun will sign.
+    + The sun rarely commits to anything like this.
+
+NoDirectSun
+  This spot gets no direct sun on any day of the year.
+    + Ferns would call it perfect.
+    + The sun has been told, and regrets nothing.
+    + We checked every day of the year, in case one slipped through.
+
+BestSeat
+  The sunniest place for a chair has sun from 10:20am to 1:05pm today, if the clouds allow.
+    + Cats find this sort of spot without a laser scan.
+    + The chair will not move itself, though we did ask.
+    + We used an aeroplane to place a chair.
+
+ScanHasGaps
+  The scan covers only 72% of the view from here, so the real sun hours may be shorter.
+
+Overhead
+  The scan saw something about 3 metres up over this spot: a roof, a tree or a parked van.
+    + If it was a van, it has probably moved on.
+    + The laser asked no questions.
+    + We would check, but the aeroplane has gone home.
+
+Missing
+  We do not have the temperature right now.
+  We do not have the feels-like temperature right now.
+  We do not have the rain forecast right now, so we cannot rule rain out.
+  We do not have the snow forecast right now, so we cannot rule snow out.
+  We do not have the lightning forecast right now, so we cannot rule lightning out.
+  We do not have the wind forecast right now, so we cannot rule strong wind out.
+  We do not have the gust forecast right now, so we cannot rule strong gusts out.
+  We do not have the wind direction right now.
+  We do not have the humidity right now.
+  We do not have the cloud forecast right now.
+  We do not have the visibility forecast right now, so we cannot rule fog out.
+  We do not have the air pressure right now.
+  We do not have the UV forecast right now.
+  We do not have the sunshine forecast right now.
+  We do not have the rain radar right now.
+  We do not have the official weather warnings right now, so please look for yourself.
+  We do not have the longer outlook right now.
+  We do not have the different versions of the forecast right now.
+  We do not have a scan of your own spot.
