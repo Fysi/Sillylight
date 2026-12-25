@@ -136,6 +136,7 @@ async fn numbers_are_shown_the_way_the_design_says() {
     assert_eq!((&hours[0]["rain_pct"], &hours[6]["rain_pct"]), (&json!(5), &json!(80)));
     assert_eq!(hours[0]["temp_c"]["p50"], 10.0);
     assert_eq!(hours[0]["uv"], Value::Null, "not known is null, never zero");
+    assert_eq!(forecast["days"][0]["snow_pct"], 5);
     // Wet from 18:00, and no start is given to the hour.
     let window = json!({"from": "2026-12-25T17:00:00Z", "to": "2026-12-25T21:00:00Z"});
     assert_eq!(forecast["chance"], json!({"pct": 80, "of": "rain", "window": window}));
@@ -211,6 +212,7 @@ async fn a_warning_on_a_dry_day_still_gets_a_headline() {
     let api = Api::with(Testland { warning: Some(title.into()), ..Testland::default() });
     let reply = api.get(&format!("/v1/forecast?{HERE}")).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.json);
+    assert_eq!((&reply.json["mood"], &reply.json["official_first"]), (&json!("hazard"), &json!(true)));
     assert_eq!(reply.json["warnings"]["active"], json!([title]));
     assert_eq!(reply.json["warnings"]["active_until"], "2026-12-26T00:00:00Z");
     assert!(reply.json["sources"].to_string().contains("testland-warnings"));

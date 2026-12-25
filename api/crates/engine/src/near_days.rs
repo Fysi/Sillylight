@@ -7,7 +7,7 @@ use crate::{
     near_rain::Rain,
     near_sun::rise_and_set,
 };
-use sl_core::{Between, Chance, NearForecast, RainEvent, Say, time::HOUR};
+use sl_core::{Between, Chance, NearForecast, RainEvent, Say, UnixTime, time::HOUR};
 
 /// More days than any near forecast has, so that a broken one cannot ask for a thousand.
 const MAX_DAYS: usize = 16;
@@ -36,20 +36,30 @@ fn one_day(scene: Scene<'_>, near: &NearForecast, day: Between) -> Day {
     let numbers_for = if is_today { Between::new(scene.now.hour_floor(), day.to) } else { day };
     let (low_c, high_c) = low_and_high(near, numbers_for).unzip();
     let rain = if is_today { rain_later_today(scene, near, numbers_for) } else { rain_over(near, day) };
+    let snow = likeliest_snow(near, numbers_for);
     let (sunrise, sunset) = rise_and_set(day, scene.cell.centre());
     // `date` works in UTC, so shift the time to make UTC show the local date.
     let date = day.from.plus(scene.clock.offset_secs(day.from)).date();
-    Day { date, from: day.from, to: day.to, low_c, high_c, rain, sunrise, sunset }
+    Day { date, from: day.from, to: day.to, low_c, high_c, rain, snow, sunrise, sunset }
 }
 
 /// Of the hourly medians. `None` unless every hour is there, because the missing one could be the coldest.
 pub fn low_and_high(near: &NearForecast, window: Between) -> Option<(i16, i16)> {
-    let starts = (0..).map(|n| window.from.plus(n * HOUR)).take_while(|at| *at < window.to);
     let temp = |at| near.hour_at(at)?.temp_c.map(|spread| spread.p50).filter(|c| c.is_finite());
-    let temps = starts.map(temp).collect::<Option<Vec<f32>>>()?;
+    let temps = hours(window).map(temp).collect::<Option<Vec<f32>>>()?;
     let low = temps.iter().copied().reduce(f32::min)?;
     let high = temps.iter().copied().reduce(f32::max)?;
     Some((whole_degrees(low), whole_degrees(high)))
+}
+
+/// `None` unless every hour is there, because the missing one could be the snowy one.
+fn likeliest_snow(near: &NearForecast, window: Between) -> Option<Chance> {
+    let snow = |at| near.hour_at(at)?.snow.map(Chance::from);
+    hours(window).map(snow).collect::<Option<Vec<Chance>>>()?.into_iter().max()
+}
+
+fn hours(window: Between) -> impl Iterator<Item = UnixTime> {
+    (0..).map(move |n| window.from.plus(n * HOUR)).take_while(move |at| *at < window.to)
 }
 
 #[allow(clippy::cast_possible_truncation, reason = "a cast from a float stops at the ends of the range")]

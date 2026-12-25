@@ -58,6 +58,8 @@ pub struct Dangers {
     pub unknown: Vec<Input>,
     /// Every number is known and well below its limit.
     pub calm: bool,
+    /// Something is bad enough for the official warnings to come before our own words, or nobody can rule that out.
+    pub severe: bool,
 }
 
 /// One hazard number and its limits.
@@ -67,6 +69,8 @@ struct Check {
     limit: f64,
     /// Up to here it is well short of the limit.
     calm: f64,
+    /// At this or worse, it is severe. `None`: never by itself.
+    severe: Option<f64>,
     worse: Worse,
     /// Whether the number covers the hour or is for the start of it.
     covers: Covers,
@@ -85,12 +89,14 @@ enum Covers {
     ItsStart,
 }
 
+/// The limits for severe are our own judgement: likely rather than possible, or about what closes roads and schools.
 const CHECKS: [Check; 8] = [
     // Any measurable snow. There is no depth in the forecast, so 1 cm of settled snow cannot be told apart.
     Check {
         danger: Danger::Snow,
         limit: CAUTIOUS,
         calm: 0.05,
+        severe: Some(0.50),
         worse: Worse::High,
         covers: Covers::TheHour,
         read: |slot| slot.hour.and_then(|h| h.snow).map(f64::from).ok_or(Input::Snow),
@@ -101,6 +107,7 @@ const CHECKS: [Check; 8] = [
         danger: Danger::HeavyRain,
         limit: HOUR_RAIN_MM,
         calm: 5.0,
+        severe: Some(SEVERE_HOUR_RAIN_MM),
         worse: Worse::High,
         covers: Covers::TheHour,
         read: |slot| hourly_mm(slot),
@@ -111,25 +118,29 @@ const CHECKS: [Check; 8] = [
         danger: Danger::Thunder,
         limit: 0.05,
         calm: 0.02,
+        severe: Some(0.30),
         worse: Worse::High,
         covers: Covers::TheHour,
         read: |slot| slot.hour.and_then(|h| h.lightning).map(f64::from).ok_or(Input::Lightning),
     },
-    // Metres per second. 20 is 45 mph and 17 is 38. On four stormy December days a calm limit of 15 left hardly a
+    // Metres per second. 20 is 45 mph, 17 is 38 and 26.8 is 60. On four stormy December days a calm limit of 15 left hardly a
     // joke anywhere in the UK.
     Check {
         danger: Danger::StrongWind,
         limit: 20.0,
         calm: 17.0,
+        severe: Some(26.8),
         worse: Worse::High,
         covers: Covers::TheHour,
         read: |slot| slot.read(|h| h.gust_ms.map(|s| s.p90), Input::Gusts),
     },
-    // Chance that the ground freezes. Nobody knows here whether it is wet, so it counts as wet.
+    // Chance that the ground freezes. Nobody knows here whether it is wet, so it counts as wet. Most clear winter
+    // nights do it, so it is never severe by itself.
     Check {
         danger: Danger::Ice,
         limit: 0.30,
         calm: CALM_ICE,
+        severe: None,
         worse: Worse::High,
         covers: Covers::ItsStart,
         read: ice_chance,
@@ -139,6 +150,7 @@ const CHECKS: [Check; 8] = [
         danger: Danger::Fog,
         limit: 200.0,
         calm: 1000.0,
+        severe: Some(50.0),
         worse: Worse::Low,
         covers: Covers::ItsStart,
         read: |slot| slot.read(|h| h.visibility_m.map(|s| s.p10), Input::Visibility),
@@ -147,6 +159,7 @@ const CHECKS: [Check; 8] = [
         danger: Danger::Heat,
         limit: 30.0,
         calm: 26.0,
+        severe: Some(35.0),
         worse: Worse::High,
         covers: Covers::ItsStart,
         read: |slot| slot.read(|h| h.feels_c.map(|s| s.p90), Input::FeelsLike),
@@ -155,6 +168,7 @@ const CHECKS: [Check; 8] = [
         danger: Danger::Cold,
         limit: -8.0,
         calm: -4.0,
+        severe: Some(-15.0),
         worse: Worse::Low,
         covers: Covers::ItsStart,
         read: |slot| slot.read(|h| h.feels_c.map(|s| s.p10), Input::FeelsLike),
@@ -163,10 +177,12 @@ const CHECKS: [Check; 8] = [
 
 const HOUR_RAIN_MM: f64 = 10.0;
 const HOUR_RAIN: RainEvent = RainEvent { min_mm_e2: 1_000, period_h: 1 };
+const SEVERE_HOUR_RAIN_MM: f64 = 20.0;
 const CALM_ICE: f64 = 0.15;
 const DAY_RAIN_MM: f64 = 30.0;
 const DAY_RAIN: RainEvent = RainEvent { min_mm_e2: 3_000, period_h: 24 };
 const CALM_DAY_RAIN_MM: f64 = 15.0;
+const SEVERE_DAY_RAIN_MM: f64 = 50.0;
 
 impl Check {
     fn meets(&self, value: f64) -> bool {
@@ -180,6 +196,10 @@ impl Check {
 
     fn is_calm(&self, value: f64) -> bool {
         if self.worse == Worse::High { value < self.calm } else { value > self.calm }
+    }
+
+    fn is_severe(&self, value: f64) -> bool {
+        self.severe.is_some_and(|severe| self.badness(value) >= self.badness(severe))
     }
 
     fn badness(&self, value: f64) -> f64 {
@@ -208,16 +228,22 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
     let slots = ahead(scene, near);
     let end = scene.now.plus(HAZARD_HOURS as i64 * HOUR);
     let soon = slots.iter().take_while(|slot| slot.at < end).count();
-    let mut found = Dangers { met: Vec::new(), unknown: Vec::new(), calm: true };
+    let mut found = Dangers { met: Vec::new(), unknown: Vec::new(), calm: true, severe: false };
     for check in &CHECKS {
         let values: Vec<Result<f64, Input>> = slots.iter().map(check.read).collect();
         for (slot, value) in slots.iter().zip(&values).take(soon) {
             // What was true at the start of this hour is in the past, so it need not be known.
             let is_past = check.covers == Covers::ItsStart && slot.at < scene.now;
             match value {
-                Ok(value) => found.calm &= check.is_calm(*value),
+                Ok(value) => {
+                    found.calm &= check.is_calm(*value);
+                    found.severe |= check.is_severe(*value);
+                }
                 Err(_) if is_past => {}
-                Err(input) => found.lacks(*input),
+                Err(input) => {
+                    found.lacks(*input);
+                    found.severe |= check.severe.is_some();
+                }
             }
         }
         found.met.extend(stretches_that_meet(check, scene, near, &slots, &values, soon));
@@ -287,6 +313,7 @@ impl Dangers {
         match amount {
             Ok(mm) if mm >= DAY_RAIN_MM => {
                 self.calm = false;
+                self.severe |= mm >= SEVERE_DAY_RAIN_MM;
                 if !self.met.iter().any(|met| met.danger == Danger::HeavyRain) {
                     self.met.push(Met {
                         danger: Danger::HeavyRain,
@@ -298,7 +325,10 @@ impl Dangers {
                 }
             }
             Ok(mm) => self.calm &= mm < CALM_DAY_RAIN_MM,
-            Err(input) => self.lacks(input),
+            Err(input) => {
+                self.lacks(input);
+                self.severe = true;
+            }
         }
     }
 }

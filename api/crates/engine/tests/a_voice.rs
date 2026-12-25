@@ -5,7 +5,7 @@ mod a_shared;
 
 use a_shared::{at, calm, chance, change, exactly, no_warnings, scene, warnings, window};
 use sl_core::{Hour, Mood, NearForecast, RainOdds, Spread, WarningStatus, Warnings};
-use sl_engine::voice::mood;
+use sl_engine::voice::{mood, official_first};
 
 const NOON: &str = "2026-10-10T12:00:00Z";
 
@@ -234,4 +234,55 @@ fn old_checks_and_the_user_silence_jokes() {
     assert_eq!(checked(WarningStatus::Clear, None), Mood::Plain);
     assert_eq!(checked(WarningStatus::Stale, Some(at(NOON))), Mood::Plain);
     assert_eq!(mood(scene(NOON), Some(&near), &no_warnings(at(NOON)), true), Mood::Plain);
+}
+
+#[test]
+fn the_official_warnings_go_first_when_it_is_severe_and_not_for_a_breeze() {
+    // A day that meets the limit for `Hazard` and stops short of severe, and one that does not.
+    let severe: [(&str, [Edit; 2]); 7] = {
+        fn pair<T: Copy + 'static>(short: T, severe: T, set: fn(&mut Hour, T)) -> [Edit; 2] {
+            [short, severe].map(|value| Box::new(move |h: &mut Hour| set(h, value)) as Edit)
+        }
+        [
+            ("gusts of 60 mph", pair(26.7, 26.9, |h, v| h.gust_ms = high(v))),
+            ("20 mm in an hour", pair(19.9, 20.1, |h, v| h.rain = one_in_ten(1, v))),
+            ("snow at 50%", pair(0.49, 0.50, |h, v| h.snow = chance(v))),
+            ("lightning at 30%", pair(0.29, 0.30, |h, v| h.lightning = chance(v))),
+            ("visibility of 50 m", pair(51.0, 50.0, |h, v| h.visibility_m = low(v, 9000.0))),
+            ("feels like 35", pair(34.9, 35.0, |h, v| h.feels_c = high(v))),
+            ("feels like -15", pair(-14.9, -15.0, |h, v| h.feels_c = low(v, 5.0))),
+        ]
+    };
+    let clear = no_warnings(at(NOON));
+    let first = |near: &NearForecast| official_first(scene(NOON), Some(near), &clear);
+    assert!(!first(&calm(at(NOON))));
+    for (name, [short, severe]) in severe {
+        let short = with_hour(short);
+        assert_eq!(mood_of(&short, &clear), Mood::Hazard, "short of {name}");
+        assert!(!first(&short), "short of {name}");
+        assert!(first(&with_hour(severe)), "{name}");
+    }
+    assert!(!first(&with_hour(|h| h.temp_c = exactly(-3.0))), "a night when the ground freezes for certain");
+    for (mm, expected) in [(49.0, false), (51.0, true)] {
+        let mut near = calm(at(NOON));
+        let odds = RainOdds::new(24, vec![(0.1, 0.9), (mm, 0.1), (80.0, 0.0)]).unwrap();
+        near.windows.push(sl_core::WindowOdds { odds, ..window(at(NOON), 24, 0.0) });
+        assert_eq!(first(&near), expected, "{mm} mm in a day");
+    }
+}
+
+#[test]
+fn the_official_warnings_go_first_when_nobody_can_tell() {
+    let clear = no_warnings(at(NOON));
+    let near = calm(at(NOON));
+    let first = |near: &NearForecast, warnings: &Warnings| official_first(scene(NOON), Some(near), warnings);
+    assert!(official_first(scene(NOON), None, &clear), "no forecast");
+    assert!(first(&with_hour(|h| h.gust_ms = None), &clear), "it could be a storm");
+    assert!(!first(&with_hour(|h| h.temp_c = None), &clear), "it could be no worse than ice");
+    // The link stands beside every forecast. That nobody looked is no reason to shout every day of the year.
+    assert!(!first(&near, &warnings(WarningStatus::NotConfigured, None)));
+    assert!(!first(&near, &warnings(WarningStatus::Stale, None)));
+    let titled =
+        Warnings { active: vec!["Yellow warning of wind".into()], ..warnings(WarningStatus::Stale, None) };
+    assert!(first(&near, &titled), "from the last good check");
 }

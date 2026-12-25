@@ -123,8 +123,8 @@ def forecast():
             "temp_c": around(at(TEMPERATURE, h), 0.5 + 1.5 * wet),
             "feels_c": around(at(TEMPERATURE, h) - 0.4 * wind, 0.7 + 1.6 * wet),
             "rain_pct": fives(at(RAIN, h)),
-            "snow_pct": 0,
-            "lightning_pct": 0,
+            "snow_pct": 5,
+            "lightning_pct": 5,
             "wind_ms": around(wind, 0.8 + wet, low=0),
             "gust_ms": around(1.7 * wind, 1.2 + wet, low=0),
             "wind_from_deg": round(at(WIND_FROM, h)),
@@ -145,6 +145,7 @@ def forecast():
             "low_c": round(min(temperatures)),
             "high_c": round(max(temperatures)),
             "rain_pct": fives(max(at(RAIN, h) for h in range(24 * d, 24 * d + 24)) + 5),
+            "snow_pct": 5,
             "sunrise": utc(rises),
             "sunset": utc(sets),
         })
@@ -158,6 +159,7 @@ def forecast():
         "valid_until": utc(NOW.replace(hour=16, minute=0)),
         "calibrated": True,
         "mood": "witty",
+        "official_first": False,
         "headline": say("Dry for the new bike, wet for the washing up.", "Dry until about 5pm, then rain."),
         "chance": {"pct": 85, "of": "rain", "window": window(MIDNIGHT + 17 * HOUR, MIDNIGHT + 26 * HOUR)},
         "beside": [

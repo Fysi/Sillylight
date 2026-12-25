@@ -66,6 +66,8 @@ Three states, chosen for the whole screen:
 | `Plain` | The user asked for it, a warnings check is stale, or there is no warnings source and the day is not clearly calm | Same facts, no jokes |
 | `Hazard` | Any warning, any hazard limit met in the next 24 hours, or an input needed to rule one out is missing | Plain, and every line that `Say::reassures` lists is dropped |
 
+`official_first` says when the way to the official warnings goes above everything, the headline included: a warning is in force, something severe is in the next 24 hours, or too much is missing to rule that out. Severe is a 1 in 10 chance of gusts of 60 mph, of 20 mm of rain in an hour or 50 in a day, of fog under 50 m, or of a day that feels like 35°C or −15°C; or a 50% chance of snow or 30% of lightning. Ice alone never is. These limits are our own. On four windy December days, places below 300 m were at `Hazard` 47% of the time and at `official_first` 3%. On any other `Hazard` the link stands right under the headline.
+
 - The joke is on the weather or on us. Never on the user, their area or their accent.
 - Never funny: ice, flood, storm damage, heat, lightning, snow on roads.
 - Never written at all: "safe", "fine to drive", "roads are OK", "no need to worry".

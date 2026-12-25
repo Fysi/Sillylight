@@ -1607,6 +1607,15 @@
             "description": "Chance of rain that day, when the source publishes one.",
             "minimum": 0
           },
+          "snow_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The highest chance of snow in any one hour, so the chance for the day is at least this. Any snow counts, also\nwhen none of it settles.",
+            "minimum": 0
+          },
           "sunrise": {
             "oneOf": [
               {
@@ -1645,6 +1654,7 @@
           "oldest_at",
           "calibrated",
           "mood",
+          "official_first",
           "headline",
           "valid_until",
           "beside",
@@ -1709,7 +1719,11 @@
           },
           "mood": {
             "$ref": "#/components/schemas/Mood",
-            "description": "How the whole screen should speak. On `hazard`, show the warnings link first."
+            "description": "How the whole screen should speak."
+          },
+          "official_first": {
+            "type": "boolean",
+            "description": "Show the way to the official warnings above everything else, the headline included. True when an official\nwarning is in force, when the forecast itself has something severe in the next 24 hours, and when too much is\nmissing to rule that out. On any other `hazard`, show it right under the headline."
           },
           "oldest_at": {
             "$ref": "#/components/schemas/Utc",

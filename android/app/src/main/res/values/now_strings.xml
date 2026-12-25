@@ -34,7 +34,7 @@
     <string name="now_snow_chance">%1$d%% chance of snow</string>
     <string name="now_lightning_chance">%1$d%% chance of lightning</string>
     <string name="now_heavy_rain_chance">%1$d%% chance of heavy rain</string>
-    <string name="now_ice_chance">%1$d%% chance of ice</string>
+    <string name="now_ice_chance">%1$d%% chance of freezing ground</string>
     <string name="now_fog_chance">%1$d%% chance of fog</string>
     <string name="now_likely_range">Probably %1$s to %2$s</string>
 

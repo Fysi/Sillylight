@@ -25,6 +25,13 @@ pub fn mood(scene: Scene<'_>, near: Option<&NearForecast>, warnings: &Warnings, 
     if plain || !may_joke { Mood::Plain } else { Mood::Witty }
 }
 
+/// Whether the way to the official warnings goes above our own words: one is in force, something severe is coming, or
+/// too much is missing to rule that out. Narrower than [`Mood::Hazard`], which a one in ten chance of a breezy
+/// afternoon is enough for. A screen that cries wolf is not read on the day it matters.
+pub fn official_first(scene: Scene<'_>, near: Option<&NearForecast>, warnings: &Warnings) -> bool {
+    warning_in_force(warnings) || near.is_none_or(|near| dangers(scene, near).severe)
+}
+
 pub(crate) fn warning_in_force(warnings: &Warnings) -> bool {
     warnings.status == WarningStatus::Active || !warnings.active.is_empty()
 }

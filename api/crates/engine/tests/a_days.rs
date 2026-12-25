@@ -3,7 +3,7 @@
 
 mod a_shared;
 
-use a_shared::{at, calm, change, exactly, hourly, no_warnings, scene, window};
+use a_shared::{at, calm, chance, change, exactly, hourly, no_warnings, scene, window};
 use sl_core::{Cell, Mood, NearForecast, UnixTime, time::HOUR};
 use sl_engine::{
     Scene,
@@ -48,6 +48,21 @@ fn a_temperature_needs_every_hour_of_its_day() {
 
     let monday = &days_in(scene(start), &near)[1];
     assert_eq!((monday.low_c, monday.high_c), (Some(12), Some(12)));
+}
+
+#[test]
+fn the_snow_of_a_day_is_that_of_its_likeliest_hour_and_needs_every_hour() {
+    let start = "2026-10-24T23:00:00Z";
+    let mut near = calm(at(start));
+    change(&mut near, 6..9, |h| h.snow = chance(0.21));
+    change(&mut near, 24..25, |h| h.snow = chance(0.58));
+    let snow = |near: &NearForecast| {
+        let days = days_in(scene(start), near);
+        [0, 1].map(|day: usize| days[day].snow.map(sl_core::Chance::percent))
+    };
+    assert_eq!(snow(&near), [Some(60), Some(5)], "the last of the 25 hours of Sunday");
+    change(&mut near, 12..13, |h| h.snow = None);
+    assert_eq!(snow(&near), [None, Some(5)], "an hour is missing");
 }
 
 #[test]

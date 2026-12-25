@@ -29,8 +29,12 @@ pub(crate) struct Forecast {
     oldest_at: Utc,
     /// False when the usual source is late and a raw model stands in.
     calibrated: bool,
-    /// How the whole screen should speak. On `hazard`, show the warnings link first.
+    /// How the whole screen should speak.
     mood: Mood,
+    /// Show the way to the official warnings above everything else, the headline included. True when an official
+    /// warning is in force, when the forecast itself has something severe in the next 24 hours, and when too much is
+    /// missing to rule that out. On any other `hazard`, show it right under the headline.
+    official_first: bool,
     headline: Sentence,
     /// The chance behind the headline. Null when it has none, or none worth showing.
     chance: Option<ChanceDto>,
@@ -93,8 +97,11 @@ pub(crate) struct DayDto {
     to: Utc,
     low_c: Option<i16>,
     high_c: Option<i16>,
-    /// Chance of rain that day, when the source publishes one.
+    /// Chance of 0.2 mm or more that day, when the source publishes one. Snow counts, as the water in it.
     rain_pct: Option<u8>,
+    /// The highest chance of snow in any one hour, so the chance for the day is at least this. Any snow counts, also
+    /// when none of it settles.
+    snow_pct: Option<u8>,
     /// Absent when the sun does not rise that day.
     sunrise: Option<Utc>,
     sunset: Option<Utc>,
@@ -157,6 +164,7 @@ impl From<Day> for DayDto {
             low_c: d.low_c,
             high_c: d.high_c,
             rain_pct: d.rain.map(pct),
+            snow_pct: d.snow.map(pct),
             sunrise: d.sunrise.map(Utc),
             sunset: d.sunset.map(Utc),
         }
@@ -193,6 +201,7 @@ pub(crate) async fn forecast(
     let receipts = optional(&app, "receipts", region.receipts(&app.ports, cell, now).await).flatten();
 
     let mood = voice::mood(asked.scene(), Some(&near), &warnings, asked.plain);
+    let official_first = voice::official_first(asked.scene(), Some(&near), &warnings);
     let speaker = asked.speaker(mood);
     let brief = sl_engine::forecast::brief(asked.scene(), &near, &warnings, mood, receipts.as_ref());
     let headline = speaker.line(&brief.headline).ok_or(Error::Internal("the headline may not be said"))?;
@@ -213,6 +222,7 @@ pub(crate) async fn forecast(
         oldest_at: oldest_at.into(),
         calibrated,
         mood: speaker.mood(),
+        official_first,
         headline,
         chance: brief.chance.map(|c| ChanceDto { pct: pct(c.chance), of: c.of, window: c.window.into() }),
         track_record: brief.track_record.and_then(|say| speaker.line(&say)),

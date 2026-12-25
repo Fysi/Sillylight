@@ -54,6 +54,8 @@ pub struct Day {
     /// From the source's own windows, never worked out from hourly chances. For today, the highest chance published
     /// for any part of what is left.
     pub rain: Option<Chance>,
+    /// The highest chance of snow in any one hour, so the chance for the day is at least this.
+    pub snow: Option<Chance>,
     /// `None` when the sun does not rise or set that day.
     pub sunrise: Option<UnixTime>,
     pub sunset: Option<UnixTime>,

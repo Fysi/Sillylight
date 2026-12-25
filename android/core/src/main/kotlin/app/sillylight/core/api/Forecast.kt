@@ -23,8 +23,9 @@ data class Forecast(
     val validUntil: Instant,
     /** False when a raw model stands in for the usual source. */
     val calibrated: Boolean,
-    /** On [Mood.Hazard], show the warnings link first. */
     val mood: Mood,
+    /** Show the way to the official warnings above everything else. On any other [Mood.Hazard], right under the headline. */
+    val officialFirst: Boolean,
     val headline: Sentence,
     /** The chance behind the headline. A dry headline has the chance of rain in the hours that it calls dry. */
     val chance: HeadlineChance? = null,
@@ -94,13 +95,16 @@ data class Day(
     val to: Instant,
     val lowC: Int? = null,
     val highC: Int? = null,
+    /** Of anything that falls, so it counts snow too. */
     val rainPct: Int? = null,
+    /** The highest chance of snow in any one hour, so the chance for the day is at least this. */
+    val snowPct: Int? = null,
     val sunrise: Instant? = null,
     val sunset: Instant? = null,
 ) {
     init {
         require(listOfNotNull(lowC, highC).all { it.toDouble() in SENSIBLE_CELSIUS }) { "not a temperature in Celsius" }
-        require(rainPct == null || rainPct in 0..100) { "not a chance" }
+        require(listOfNotNull(rainPct, snowPct).all { it in 0..100 }) { "not a chance" }
     }
 }
 
