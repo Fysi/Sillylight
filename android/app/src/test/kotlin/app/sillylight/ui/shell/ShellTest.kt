@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import app.sillylight.MainActivity
@@ -86,6 +87,9 @@ class ShellTest {
             tab(name).assertIsSelected()
             sees(text)
             compose.assertUsable()
+            val window = compose.activity.window
+            val darkIcons = WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars
+            assertEquals("the clock and the battery can be read on $name", name != "Now", darkIcons)
         }
     }
 

@@ -1,6 +1,9 @@
 package app.sillylight.ui.now
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -160,10 +163,23 @@ class NowTest {
     /** The replies are asked for one by one, so one of them can know about a hazard before the others do. */
     @Test fun `one reply that is serious silences the jokes on the whole screen`() {
         val answers = fixture(Answers.serializer(), "answers")
-        show(good.copy(answers = fresh(answers.copy(mood = Mood.Hazard))))
-        compose.onNodeWithText(forecast.headline.plain).assertIsDisplayed()
-        val texts = texts()
-        assertTrue("$texts", texts.none { "The other models agree about the rain" in it })
+        val outlook = fixture(Outlook.serializer(), "outlook")
+        val sky = fixture(Sky.serializer(), "sky")
+        val serious = listOf(
+            good.copy(forecast = fresh(forecast.copy(mood = Mood.Plain))) to sky,
+            good.copy(outlook = fresh(outlook.copy(mood = Mood.Unknown))) to sky,
+            good.copy(answers = fresh(answers.copy(mood = Mood.Hazard))) to sky,
+            good to sky.copy(mood = Mood.Hazard),
+        )
+        var screen by mutableStateOf(good to sky)
+        compose.setContent { Dressed { NowScreen(screen.first, fresh(screen.second), FIXTURE_SKY, onRefresh = {}, onSettings = {}) } }
+        compose.onNodeWithText(forecast.headline.text).assertIsDisplayed()
+        for (next in serious) {
+            screen = next
+            compose.onNodeWithText(forecast.headline.plain).assertIsDisplayed()
+            screen = good to sky
+            compose.onNodeWithText(forecast.headline.text).assertIsDisplayed()
+        }
     }
 
     @Test fun `every part says how old its numbers are and when a rougher forecast stands in`() {
