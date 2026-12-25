@@ -36,23 +36,33 @@ def screen():
     raise SystemExit("nobody can read the screen")
 
 
-def find(words, seconds=30):
+def find(words, seconds=30, exactly=False):
     """Waits for a node with these words in it."""
     until = time.time() + seconds
     while True:
         seen = screen()
         for text, bounds in seen:
-            if words in text:
+            if words == text or words in text and not exactly:
                 return bounds
         if time.time() > until:
             picture("lost")
-            raise SystemExit(f"'{words}' never came. On the screen: {[text for text, _ in seen]}")
+            raise SystemExit(f"'{words}' never came. On the screen: {[text for text, _ in seen]}\n{adb('logcat', '-d', '-b', 'crash')}")
         time.sleep(1)
 
 
-def tap(words):
-    left, top, right, bottom = find(words)
+def tap(words, exactly=False):
+    left, top, right, bottom = find(words, exactly=exactly)
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+
+def scroll_to(words):
+    """Moves the page up until these words are well clear of the bar at the bottom."""
+    width, height = (int(x) for x in re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+    for _ in range(12):
+        if any(words in text and bounds[3] < height * 0.85 for text, bounds in screen()):
+            return
+        shell(f"input swipe {width // 2} {height * 7 // 10} {width // 2} {height * 4 // 10} 600")
+    find(words, seconds=0)
 
 
 def picture(name):
@@ -82,6 +92,7 @@ def main():
     find("The last fortnight here")
     picture("03-now")
 
+    tap("Not now")
     left, top, right, _ = find("The hours ahead.")
     y = top + 100
     shell(f"input motionevent DOWN {left + 60} {y}")
@@ -99,24 +110,40 @@ def main():
     picture("06-patch")
 
     tap("Moments")
-    find("New Year")
+    find("New Year's Day")
     picture("07-moments")
+    tap("New Year's Day")
+    find("What is it?")
+    scroll_to("Watch it")
+    tap("Watch it")
+    find("stay dry")
+    picture("08-moment")
+    scroll_to("Tell me")
+    tap("Tell me")
+    find("send you notifications")
+    tap("Allow", exactly=True)
+    find("stay dry")
+    if "granted=true" not in shell(f"dumpsys package {APP} | grep POST_NOTIFICATIONS"):
+        raise SystemExit("it may not notify, although we said yes")
+    # Sooner than Android would, but the same job that asks for news in the background.
+    print(shell(f"dumpsys jobscheduler | grep -A2 'JOB.*{APP}' | head -12"), flush=True)
+
     tap("Receipts")
     find("SILLYLIGHT")
-    picture("08-receipts")
+    picture("09-receipts")
 
     print("dark, with double text")
     shell("cmd uimode night yes; settings put system font_scale 2.0")
     find("SILLYLIGHT")
     tap("Now")
     find("Greenwich")
-    picture("09-dark-large")
+    picture("10-dark-large")
     shell("cmd uimode night no; settings put system font_scale 1.0")
 
     print("on its side")
     shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
     find("Greenwich")
-    picture("10-sideways")
+    picture("11-sideways")
     shell("settings put system user_rotation 0")
     find("Greenwich")
 
@@ -130,7 +157,7 @@ def main():
     find("Royal Observatory, Greenwich")
     tap("Patch")
     find("Put the chair")
-    picture("11-again")
+    picture("12-again")
 
     crashes = adb("logcat", "-d", "-b", "crash")
     if APP in crashes or not shell(f"pidof {APP}").strip():
