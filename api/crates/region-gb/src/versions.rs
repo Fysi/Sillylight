@@ -69,16 +69,15 @@ pub async fn gather(ports: &Ports, cell: Cell, window: Between, now: UnixTime) -
     if jobs.is_empty() { Ok(()) } else { ports.queue.send(&jobs).await }
 }
 
-/// The newest six runs that are stored for the whole window.
+/// The newest six runs that are stored for the whole window and have different members.
 pub async fn stored(ports: &Ports, cell: Cell, window: Between, _now: UnixTime) -> Result<Option<Versions>> {
     let hours = try_join_all(ends(window).map(|valid| read(ports, valid))).await?;
     let Some(last) = hours.last() else { return Ok(None) };
-    let complete = |run: &&UnixTime| hours.iter().all(|hour| hour.of(**run, cell).is_some());
-    let chosen: Vec<UnixTime> = last.0.keys().rev().filter(complete).copied().take(RUNS as usize).collect();
-    let (Some(newest), Some(oldest)) = (chosen.first(), chosen.last()) else { return Ok(None) };
-    if chosen.len() < RUNS as usize || newest.since(*oldest) >= SPAN * HOUR {
-        return Ok(None);
-    }
+    let is_complete = |run: &UnixTime| hours.iter().all(|hour| hour.of(*run, cell).is_some());
+    let complete: Vec<UnixTime> = last.0.keys().rev().copied().filter(is_complete).collect();
+    let mut sets = complete.windows(RUNS as usize).filter_map(|set| Some((set, set.first()?, set.last()?)));
+    let differ = |(_, newest, oldest): &(_, &UnixTime, &UnixTime)| newest.since(**oldest) < SPAN * HOUR;
+    let Some((chosen, newest, _)) = sets.find(differ) else { return Ok(None) };
     let mm = |steps: u16| f32::from(steps) * 1000.0 / STEPS_PER_METRE;
     let member = |run: UnixTime, number: usize| -> Vec<Option<f32>> {
         let at = |hour: &HourRain| hour.of(run, cell)?.get(number).copied().flatten().map(mm);

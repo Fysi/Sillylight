@@ -194,6 +194,35 @@ async fn only_new_runs_are_fetched() {
     assert_eq!((fresh.issued_at, fresh.members.len()), (t("20261225T0900Z"), 18));
 }
 
+/// Half a day without looks, and then an outage: three new runs do not go with three that have the same members.
+#[tokio::test]
+async fn an_older_complete_set_answers_while_a_newer_one_is_in_pieces() {
+    let (world, trouble) = open();
+    let window = hours("20261226T1100Z", 1);
+    gather(&world, CASTLE, window).await;
+    work(&world).await;
+    let before = versions(&world, CASTLE, window).await.unwrap();
+    assert_eq!(before.issued_at, t("20261225T0800Z"));
+
+    world.advance(14 * HOUR);
+    *trouble.lock().unwrap() = |url| url.contains("/T1900Z/").then_some(Err(Fault::Timeout));
+    gather(&world, CASTLE, window).await;
+    assert!(work(&world).await[0].is_err());
+    assert_eq!(requests(&world), 6 + 4, "the runs of 22:00, 21:00 and 20:00 came");
+    assert_eq!(versions(&world, CASTLE, window).await, Some(before));
+}
+
+#[tokio::test]
+async fn two_jobs_for_the_same_hour_do_not_run_together() {
+    let (world, _) = open();
+    gather(&world, CASTLE, hours("20261225T1100Z", 1)).await;
+    let ports = world.ports();
+    let lease = "gb.versions.hour.20261225T1200Z";
+    assert!(ports.db.lease(lease, 60, now(&world)).await.unwrap());
+    assert_eq!(work(&world).await, [Err(Error::Busy { retry_after_secs: 60 })]);
+    assert_eq!(requests(&world), 0);
+}
+
 /// Its versions must not change any more, and runs that start later do not have its first hours.
 #[tokio::test]
 async fn a_window_under_way_keeps_the_runs_from_before() {
