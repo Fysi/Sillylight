@@ -173,7 +173,8 @@ private fun Names() = Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arran
 private fun BinRow(part: Reliability, bin: Bin, sides: Sides, settled: () -> Float) {
     val happened = bin.happenedPct!!
     val range = part.probably(bin)!!
-    val sentence = counted(bin) + " " + stringResource(R.string.receipts_bin_pct, happened.roundToInt())
+    val sentence = counted(bin) + " " + stringResource(R.string.receipts_bin_pct, happened.roundToInt()) + " " +
+        stringResource(R.string.receipts_bin_range, range.start.roundToInt(), range.endInclusive.roundToInt())
     val ink = MaterialTheme.colorScheme.onSurface
     val colour = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant

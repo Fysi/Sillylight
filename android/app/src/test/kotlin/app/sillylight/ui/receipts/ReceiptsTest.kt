@@ -139,6 +139,11 @@ class ReceiptsTest {
         assertTrue("$texts", texts.none { "On Saturday" in it })
     }
 
+    @Test fun `an old copy whose worst miss was replayed says so`() {
+        compose.setContent { Receipts(stale(receipts.run { copy(here = here.filter { it.replayed }) }, age = 2.days)) }
+        assertTrue("${compose.texts()}", "Sat 12 Dec, replayed: said 40%, rained." in compose.texts())
+    }
+
     @Test fun `plain wording holds`() {
         compose.setContent { Receipts(fresh(receipts), plainWords = true) }
         assertTrue("On Saturday 19 December we gave rain a 15% chance, and it rained." in compose.texts())
@@ -182,7 +187,11 @@ class ReceiptsTest {
         show()
         val seventy = "When we said about 68%, it rained 13 times out of 19. That is 68%."
         assertTrue(seventy in compose.texts())
-        assertTrue("${spoken()}", seventy in spoken() && "When we said about 7%, it rained 2 times out of 31. That is 6%." in spoken())
+        val rows = spoken().filter { "When we said" in it }
+        assertEquals("$rows", 5, rows.size)
+        assertTrue("$rows", rows[3].startsWith("$seventy The truth is probably between "))
+        val sizes = rows.map { row -> Regex("between (\\d+)% and (\\d+)%").find(row)!!.groupValues.drop(1).map(String::toInt).let { (from, to) -> to - from } }
+        assertTrue("20 days say less than 31: $sizes", sizes[2] > sizes[0])
     }
 
     private fun skill(pct: Double?): String {

@@ -16,6 +16,7 @@
     <string name="receipts_line_missed">We got this one wrong.</string>
     <!-- The worst miss on an old copy: "Sat 19 Dec: said 15%, rained." -->
     <string name="receipts_worst">%1$s: said %2$d%%, %3$s.</string>
+    <string name="receipts_worst_replayed">%1$s, replayed: said %2$d%%, %3$s.</string>
     <string name="receipts_live">Live</string>
     <string name="receipts_replayed">Replayed</string>
     <string name="receipts_replayed_about">Worked out afterwards from archived forecasts.</string>
@@ -47,6 +48,8 @@
         <item quantity="other">When we said about %1$d%%, it rained %2$d times out of %3$d.</item>
     </plurals>
     <string name="receipts_bin_pct">That is %1$d%%.</string>
+    <!-- Drawn as the pale band, so only TalkBack says it -->
+    <string name="receipts_bin_range">The truth is probably between %1$d%% and %2$d%%.</string>
     <string name="receipts_we_said">We said</string>
     <string name="receipts_it_rained">It rained</string>
     <string name="receipts_of">%1$d of %2$d</string>

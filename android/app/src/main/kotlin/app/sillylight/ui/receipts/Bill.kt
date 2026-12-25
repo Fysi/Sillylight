@@ -66,7 +66,9 @@ fun Bill(shown: Screen.Shown<Receipts>, place: String, times: LocalTimes) {
             }
             times.stillToday(shown.at, shown.now) -> receipts.worstMiss?.let { Loud(it.words) }
             // The server's sentence says "yesterday". A miss is never hidden, so it is said again with its date.
-            else -> checks.worst()?.let { Loud(stringResource(R.string.receipts_worst, dated(it), it.saidPct, outcome(it))) }
+            else -> checks.worst()?.let {
+                Loud(stringResource(if (it.replayed) R.string.receipts_worst_replayed else R.string.receipts_worst, dated(it), it.saidPct, outcome(it)))
+            }
         }
         DashedLine()
         val print = SmallPrint(checks, times)

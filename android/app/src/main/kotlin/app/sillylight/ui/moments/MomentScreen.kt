@@ -1,20 +1,20 @@
 package app.sillylight.ui.moments
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -28,6 +28,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -218,14 +223,23 @@ private fun Tally(versions: Versions, cell: CellPoint) {
     }
 }
 
-/** The versions are on their way or out of reach. The server's lines say which. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Empty frames. The versions are on their way or out of reach, and the server's lines say which. It can be hours, so
+ * nothing here pretends to be loading.
+ */
 @Composable
-private fun NoWall() = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLargeIncreased, color = MaterialTheme.colorScheme.surfaceContainer) {
-    Column(Modifier.padding(32.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-        LoadingIndicator(Modifier.size(72.dp))
-        Text(stringResource(R.string.moments_no_wall), style = MaterialTheme.typography.bodyLarge)
+private fun NoWall() = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val ink = MaterialTheme.colorScheme.outline
+    Canvas(Modifier.fillMaxWidth().aspectRatio(3f)) {
+        val gap = 6.dp.toPx()
+        val side = (size.width - 5 * gap) / 6
+        val frame = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+        for (place in 0 until 12) {
+            val corner = Offset(place % 6 * (side + gap), place / 6 * (side + gap))
+            drawRoundRect(ink, corner, Size(side, side), CornerRadius(side * 0.3f), frame)
+        }
     }
+    Text(stringResource(R.string.moments_no_wall), style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
