@@ -37,6 +37,7 @@ jobs:
           { yes || true; } | "$tools/sdkmanager" --install emulator platform-tools "$image" >/dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device medium_phone
+          echo 'disk.dataPartition.size=8G' >>"$ANDROID_AVD_HOME/phone.avd/config.ini" # Android 17 leaves no room for an app in the usual size.
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 >emulator.log 2>&1 &
