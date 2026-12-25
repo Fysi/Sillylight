@@ -110,6 +110,27 @@ async fn two_pins_in_one_square_ask_for_exactly_the_same_bytes() {
     }
 }
 
+/// Water often has no reading. Asking for less there would say which pins are on it.
+#[tokio::test]
+async fn a_pin_on_a_gap_asks_for_the_same_bytes_as_its_neighbours() {
+    let pond = |e: f64, n: f64| if (e - PAIR[1].0).hypot(n - PAIR[1].1) < 8.0 { f32::NAN } else { 0.0 };
+    let scans = Scans::holyrood(pond);
+    scans.older_holyrood(pond);
+    let mut asked = Vec::new();
+    for (pin, answered) in PAIR.map(|(east, north)| HOLYROOD.pin(east, north)).iter().zip([true, false]) {
+        let preview = scans.maker().preview(&scans.ports(), pin).await;
+        let patch = scans.maker().build(&scans.ports(), pin, StandingOn::Ground).await;
+        assert_eq!(
+            (matches!(preview, Ok(Scan::Ready(_))), matches!(patch, Ok(Scan::Ready(_)))),
+            (answered, answered)
+        );
+        let requests = std::mem::take(&mut scans.world.state().requests);
+        asked.push(requests.iter().map(|r| format!("{} {:?}", r.url, r.headers)).collect::<Vec<_>>());
+    }
+    assert!(asked[0].len() > 10);
+    assert_eq!(asked[0], asked[1]);
+}
+
 /// From the first question to the finished patch, with a download and a failure on the way.
 #[tokio::test]
 async fn the_pin_is_never_said_or_written_down() {

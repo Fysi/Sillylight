@@ -21,8 +21,9 @@ pub async fn preview(files: &Files<'_>, site: &Site) -> Result<Preview, Stop> {
         site.heights(files, Model::Surface, PREVIEW_M),
         site.heights(files, Model::Ground, PREVIEW_M),
     )?;
-    let (Some(under_pin), pin) = (at_pin, site.pin) else { return Err(Stop::NotCovered) };
+    // Read before looking at the pin, or a pin on a gap would ask for less than its neighbours.
     let mut fine = site.fine_surface(files, &used, PREVIEW_M).await?;
+    let (Some(under_pin), pin) = (at_pin, site.pin) else { return Err(Stop::NotCovered) };
     coarse.drop_thin_objects();
     fine.drop_thin_objects();
 
