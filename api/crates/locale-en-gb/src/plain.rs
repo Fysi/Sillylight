@@ -1,10 +1,10 @@
 //! The fact and nothing else.
 
 use crate::{
-    numbers::{calls, chance, compass, count, degrees, hours, likely, metres, mph, rained, versions},
+    numbers::{amount, calls, chance, compass, count, degrees, hours, likely, metres, mph, rained, versions},
     when::When,
 };
-use sl_core::{Chance, Input, Say, say::Context};
+use sl_core::{Chance, Input, RainEvent, Say, say::Context};
 
 /// One short sentence for each fact.
 ///
@@ -64,8 +64,10 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             None => format!("We have not checked any calls of about {}% yet.", c.percent()),
         },
         Say::Disagreement { forecast, outlook, window } => format!(
-            "We give rain {} {}, but a second opinion says {}%.",
-            chance(forecast),
+            "We put {} of rain at {}% {}, but a second opinion says {}%.",
+            // Not the amount that the headline is about, which can have quite another chance for the same hours.
+            amount(RainEvent::SIX_HOURS),
+            forecast.percent(),
             when.through(window),
             outlook.percent()
         ),

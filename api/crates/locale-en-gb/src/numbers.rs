@@ -1,6 +1,6 @@
 //! Numbers and counts in words, with the right singulars.
 
-use sl_core::Chance;
+use sl_core::{Chance, RainEvent};
 
 /// Miles an hour in a metre a second: 3600 / 1609.344.
 const MPH: f32 = 2.236_936;
@@ -16,6 +16,11 @@ pub fn chance(c: Chance) -> String {
 /// "likely" when it is more likely than not, else "possible".
 pub fn likely(c: Chance) -> &'static str {
     if c.percent() > 50 { "likely" } else { "possible" }
+}
+
+/// "0.5mm".
+pub fn amount(event: RainEvent) -> String {
+    format!("{}mm", f32::from(event.min_mm_e2) / 100.0)
 }
 
 /// "12,345".
