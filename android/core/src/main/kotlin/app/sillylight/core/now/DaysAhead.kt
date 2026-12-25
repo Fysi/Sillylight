@@ -1,6 +1,7 @@
 package app.sillylight.core.now
 
 import app.sillylight.core.api.Forecast
+import app.sillylight.core.api.Hour
 import app.sillylight.core.api.Outlook
 import app.sillylight.core.api.OutlookPart
 import app.sillylight.core.time.LocalTimes
@@ -18,6 +19,10 @@ data class DayStrip(
     /** The chance for the whole day. The outlook has none: see [wettest]. */
     val rainPct: Int?,
     val slots: List<Slot>,
+    /** The chance of snow is at least this. Null when it is not worth a word. */
+    val snowPct: Int? = null,
+    /** Whether rain is worth a word. It is not when nearly all of [rainPct] would come down as snow. */
+    val rains: Boolean = true,
     /** The likeliest part of the day to be wet, when there are only parts. Their chances cannot be added up. */
     val wettest: OutlookPart? = null,
 ) {
@@ -29,12 +34,17 @@ data class DayStrip(
 fun Forecast.strips(now: Instant): List<DayStrip> = daysFrom(now)
     .filter { day -> listOf(day.lowC, day.highC, day.rainPct).any { it != null } }
     .map { day ->
+        val hours = hours.filter { it.at >= day.from && it.at < day.to }
+        val snow = day.snowPct?.takeIf(::isNews)
         DayStrip(
             day.date, day.from, day.to, day.lowC, day.highC, day.rainPct,
-            hours.filter { it.at >= day.from && it.at < day.to }
-                .map { DayStrip.Slot(it.at, it.at + 1.hours, it.rainPct, it.cloudPct?.p50?.div(100.0)) },
+            hours.map { DayStrip.Slot(it.at, it.at + 1.hours, it.rainPct, it.cloudPct?.p50?.div(100.0)) },
+            snow, rains = snow == null || day.rainPct != null && (4 * snow < 3 * day.rainPct || hours.any { it.mayRain }),
         )
     }
+
+/** Whether more could fall than snow. The server draws the same line for its headline. */
+private val Hour.mayRain: Boolean get() = rainPct != null && rainPct - (snowPct ?: 0) > 20
 
 /** The days after [last], from the parts of them. */
 fun Outlook.strips(now: Instant, last: LocalDate?): List<DayStrip> {

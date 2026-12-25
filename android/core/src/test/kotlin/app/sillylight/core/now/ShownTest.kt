@@ -92,6 +92,28 @@ class ShownTest {
         assertEquals(strips.dropLast(1), empty.strips(FIXTURE_NOW))
     }
 
+    @Test fun `a day of snow is not called rain, and a day of both says both`() {
+        /** The day's chances of rain and snow, then those of two of its hours. The rest of the hours are dry. */
+        fun day(rain: Int?, snow: Int?, vararg hours: Pair<Int?, Int?>): Pair<Int?, Boolean> {
+            val tomorrow = forecast.days[1].copy(rainPct = rain, snowPct = snow)
+            val first = forecast.hours.indexOfFirst { it.at >= tomorrow.from }
+            val changed = forecast.hours.mapIndexed { n, hour ->
+                val (rainThen, snowThen) = hours.getOrNull(n - first) ?: (5 to 5)
+                hour.copy(rainPct = rainThen, snowPct = snowThen)
+            }
+            return forecast.copy(days = listOf(tomorrow), hours = changed).strips(FIXTURE_NOW).single().let { it.snowPct to it.rains }
+        }
+        val onlyRain = null to true
+        assertEquals("next to none", onlyRain, day(95, 5, 95 to 5))
+        assertEquals("nobody knows", onlyRain, day(95, null, 95 to null))
+        assertEquals("a cold spell", 95 to false, day(95, 95, 95 to 95, 90 to 80))
+        assertEquals("the chance for the day is higher than that of its likeliest hour", 75 to false, day(95, 75, 75 to 75, 70 to 60))
+        assertEquals("flakes that are too few to measure", 30 to false, day(20, 30, 15 to 30))
+        assertEquals("much likelier to be wet than white", 60 to true, day(95, 60, 60 to 60))
+        assertEquals("snow that turns to rain", 80 to true, day(95, 80, 80 to 80, 90 to 10))
+        assertEquals("no chance of rain to show", 80 to false, day(null, 80, 90 to 10))
+    }
+
     @Test fun `the outlook goes on where the forecast ends and never adds up its chances`() {
         val last = forecast.strips(FIXTURE_NOW).last().date
         val strips = outlook.strips(FIXTURE_NOW, last)

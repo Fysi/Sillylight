@@ -488,6 +488,17 @@ class NowTest {
         assertEquals(1, texts().count { it == "Try again" })
     }
 
+    @Test fun `a day of snow says snow, as a chance that may be higher`() {
+        val dry = forecast.hours.map { it.copy(rainPct = 5, snowPct = 5) }
+        val days = forecast.days.mapIndexed { n, day -> if (n in 1..2) day.copy(rainPct = 95, snowPct = 120 - 40 * n) else day }
+        show(everything.copy(forecast = fresh(forecast.copy(days = days, hours = dry))))
+        fun row(day: String) = compose.onNode(hasContentDescription("$day:", substring = true)).performScrollTo().fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription].single().substringAfter("degrees, ")
+        assertEquals("at least 80% chance of snow", row("Tomorrow"))
+        assertEquals("95% chance of rain, at least 40% chance of snow", row("Sunday"))
+        assertEquals("35% chance of rain", row("Monday"))
+    }
+
     @Test fun `without a forecast the outlook starts today`() {
         val today = outlook.parts.filter { it.from.toString().startsWith("2026-12-25") }.maxOf { it.rainPct!! }
         show(everything.copy(forecast = Screen.Failed(SERVER_ERROR)))

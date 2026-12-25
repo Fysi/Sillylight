@@ -83,9 +83,12 @@
     <string name="now_outlook">After that</string>
     <string name="now_outlook_about">These chances are for six hours at a time.</string>
     <string name="now_day_rain">%1$d%% rain</string>
+    <!-- The chance for the day is this or more. Alone, or as in "95% rain, 60%+ snow". -->
+    <string name="now_day_snow">%1$d%%+ snow</string>
+    <string name="now_day_snow_chance">at least %1$d%% chance of snow</string>
     <string name="now_day_rain_up_to">up to %1$d%% rain</string>
     <string name="now_day_spoken">%1$s: %2$s to %3$s, %4$s</string>
-    <string name="now_day_likeliest">, likeliest around %1$s</string>
+    <string name="now_day_likeliest">likeliest around %1$s</string>
     <string name="now_day_up_to">up to %1$d%% chance of rain, likeliest %2$s</string>
     <string-array name="now_parts">
         <item>in the early hours</item>

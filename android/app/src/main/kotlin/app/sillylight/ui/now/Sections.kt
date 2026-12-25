@@ -135,7 +135,7 @@ internal fun AnswerList(shown: Screen.Shown<Answers>) {
         Line(
             icon = when (answer.kind) {
                 AnswerKind.Washing -> R.drawable.ic_now_washing
-                AnswerKind.Windscreen -> R.drawable.ic_now_windscreen
+                AnswerKind.Windscreen -> R.drawable.ic_now_snowflake
                 AnswerKind.DriestHour -> R.drawable.ic_now_driest
                 AnswerKind.Unknown -> null
             },
@@ -172,7 +172,7 @@ private fun LookUp(shown: Screen.Shown<Sky>) {
         Seen(
             when (moment.kind) {
                 SkyMomentKind.Rainbow -> R.drawable.ic_now_rainbow
-                SkyMomentKind.FirstFrost -> R.drawable.ic_now_windscreen
+                SkyMomentKind.FirstFrost -> R.drawable.ic_now_snowflake
                 SkyMomentKind.Sunset -> R.drawable.ic_now_sunset
                 SkyMomentKind.Unknown -> null
             },

@@ -1,8 +1,10 @@
 package app.sillylight.ui.now
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -161,6 +163,27 @@ class NowPicturesTest {
             ),
         ),
     )
+
+    /** One day of snow, and one of snow that turns to rain. */
+    private val snowy = everything.copy(
+        forecast = fresh(
+            forecast.copy(
+                days = forecast.days.mapIndexed { n, day -> if (n in 1..2) day.copy(rainPct = 95, snowPct = 120 - 40 * n) else day },
+                hours = forecast.hours.map { it.copy(snowPct = it.rainPct) },
+            ),
+        ),
+    )
+
+    private val theDays: () -> Unit = {
+        compose.onNode(hasScrollAction()).performScrollToIndex(2)
+        compose.onNode(hasContentDescription("Sunday:", substring = true)).performScrollTo()
+        compose.waitForIdle()
+    }
+
+    @Test fun `days of snow`() = picture("snow", snowy, before = theDays)
+
+    @Test @Config(qualifiers = "w320dp-h640dp-night-xhdpi", fontScale = 2f)
+    fun `days of snow in double text`() = picture("snow-small-text-2x", snowy, before = theDays)
 
     @Test fun offline() = picture("offline", everything.copy(forecast = stale(forecast)))
 
