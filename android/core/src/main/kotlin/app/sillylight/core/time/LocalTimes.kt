@@ -53,6 +53,9 @@ class LocalTimes(zoneName: String) {
     /** Local midnight at the end of the day that [at] is in, 23 to 25 hours after the one before. */
     fun endOfDay(at: Instant): Instant = date(at).plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
 
+    /** Sentences that say "today" stop being true at midnight, unless their reply gives a time of its own. */
+    fun stillToday(saidAt: Instant, now: Instant): Boolean = date(saidAt) == date(now)
+
     private companion object {
         val ZONE_LETTERS: DateTimeFormatter = DateTimeFormatter.ofPattern("zzz", Locale.UK)
     }

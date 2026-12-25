@@ -158,7 +158,7 @@ def forecast():
         "valid_until": utc(NOW.replace(hour=16, minute=0)),
         "calibrated": True,
         "mood": "witty",
-        "headline": say("Dry for the new bike, wet for the washing up.", "Dry until about 4pm, then rain."),
+        "headline": say("Dry for the new bike, wet for the washing up.", "Dry until about 5pm, then rain."),
         "chance_pct": 85,
         "beside": [
             say("Rain wants to join in at about 5pm and stay until tomorrow.",

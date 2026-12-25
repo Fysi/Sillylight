@@ -1,6 +1,8 @@
 package app.sillylight.core.load
 
 import app.sillylight.core.api.ApiError
+import app.sillylight.core.api.WarningStatus
+import app.sillylight.core.api.Warnings
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -43,3 +45,7 @@ fun <T, R> Screen<T>.map(change: (T) -> R): Screen<R> = when (this) {
     is Screen.Fresh -> Screen.Fresh(change(value), at, now)
     is Screen.Stale -> Screen.Stale(change(value), at, now, error)
 }
+
+/** "Clear" and "active" are about the moment somebody checked. In an old copy nobody has checked lately. */
+fun Warnings.statusIn(copy: Screen.Shown<*>): WarningStatus =
+    if (copy is Screen.Stale && (status == WarningStatus.Clear || status == WarningStatus.Active)) WarningStatus.Stale else status

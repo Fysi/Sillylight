@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and up. Naming one thing to include leaves everything else out: pins, patches, saved replies and the
+     install's secret must never leave the phone. AppContainer also keeps those in noBackupFilesDir. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="settings.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="settings.json" />
+    </device-transfer>
+</data-extraction-rules>

@@ -67,6 +67,12 @@ class LocalTimesTest {
         }
     }
 
+    @Test fun `a sentence about today is out of date at local midnight`() {
+        val said = utc("2026-07-01T20:00:00Z")
+        assertEquals(true, london.stillToday(said, utc("2026-07-01T22:59:00Z")))
+        assertEquals(false, london.stillToday(said, utc("2026-07-01T23:00:00Z")))
+    }
+
     @Test fun `a zone this phone has never heard of is shown in UTC and says so`() {
         assertEquals("9:12am UTC", LocalTimes("Europe/Atlantis").clock(utc("2026-12-25T09:12:00Z"), hours24 = false))
     }

@@ -1,5 +1,5 @@
-// The Sillylight sky. Runs as AGSL on Android 13+ and unchanged as SkSL in CanvasKit.
-// Colours come from SkyPalette.kt and everything else from SkyGeometry, so this file only paints.
+// The Sillylight sky, in AGSL, for Android 13 and up.
+// Colours come from SkyPalette.kt and everything else from SkyState.kt, so this file only paints.
 
 uniform float2 resolution;
 uniform float time;       // seconds, wrapped by the caller
@@ -16,7 +16,9 @@ uniform float3 zenith;
 uniform float3 horizon;
 uniform float3 glow;
 
-const float TEXT_BAND = 0.70;  // same as SkyState.kt: white text sits above this much of the way down
+// Both the same as in SkyState.kt. White text sits above this much of the way down to the horizon.
+const float TEXT_BAND = 0.70;
+const float SUN_RADIUS = 0.036;
 
 float hash(float2 p) {
     float3 q = fract(float3(p.xyx) * 0.1031);
@@ -84,18 +86,20 @@ half4 main(float2 position) {
 
     float down = clamp(uv.y / horizonY, 0.0, 1.0);
     float3 colour = mix(zenith, low, pow(down, 9.0) * (10.0 - 9.0 * down));
-    float belowText = smoothstep(TEXT_BAND - 0.04, TEXT_BAND + 0.16, uv.y / horizonY);
+    float belowText = smoothstep(TEXT_BAND, TEXT_BAND + 0.16, uv.y / horizonY);
 
     float2 star = p * 22.0;
     float clearNight = night * (1.0 - smoothstep(0.1, 0.8, cloud)) * smoothstep(1.1, 0.4, uv.y / horizonY);
     colour += clearNight * (stars(star) + 0.6 * stars(star * 1.9 + 11.0)) * float3(0.85, 0.9, 1.0);
 
-    // Sun: a wide warm wash, a tight halo and a disc that is always the brightest thing up there.
+    // Sun: a wide warm wash, a tight halo and a disc that is always the brightest thing up there. The disc is placed
+    // clear of the text, and hardly any of the glow is let into it.
     float reach = distance(p, float2(sun.x * aspect, sun.y));
     float veil = 1.0 - 0.9 * smoothstep(0.35, 0.95, cloud);
-    colour += light * (0.30 * exp(-reach * 11.0) + 0.14 * exp(-reach * 3.0)) * sunlight * veil * mix(0.45, 1.0, belowText);
+    float3 shine = light * (0.30 * exp(-reach * 11.0) + 0.14 * exp(-reach * 3.0)) * sunlight * veil * mix(0.12, 1.0, belowText);
+    colour = 1.0 - (1.0 - colour) * (1.0 - shine); // Not a sum, which turns cyan where the blue runs out of room.
     float up = smoothstep(horizonY + 0.04, horizonY - 0.01, sun.y);
-    float disc = smoothstep(0.036, 0.033, reach) * up * sunlight * (1.0 - smoothstep(0.35, 0.8, cloud));
+    float disc = smoothstep(SUN_RADIUS, SUN_RADIUS - 0.003, reach) * up * sunlight * (1.0 - smoothstep(0.35, 0.8, cloud));
     colour = mix(colour, float3(1.0, 0.985, 0.94), disc);
 
     // Clouds. Squashed sideways, and warped by a second noise so they do not look like fog.

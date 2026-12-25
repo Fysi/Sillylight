@@ -2,6 +2,9 @@ package app.sillylight.core.sky
 
 import app.sillylight.core.api.CellPoint
 import app.sillylight.core.api.LiveSky
+import app.sillylight.core.api.Sky
+import app.sillylight.core.load.Screen
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /** What the shader, the gradient and the theme are drawn from. Null means not known, and is not drawn. */
@@ -13,7 +16,7 @@ data class SkyState(
     val snow: Boolean = false,
 )
 
-/** [live] must be about [now]. Without it, only the time of day is drawn. */
+/** [live] must be about [now], as [liveAt] gives it. Without it, only the time of day is drawn. */
 fun skyState(cell: CellPoint, now: Instant, live: LiveSky?): SkyState = SkyState(
     sun = sunPosition(cell.lat, cell.lon, now),
     cloudCover = live?.cloudPct?.div(100.0),
@@ -21,6 +24,10 @@ fun skyState(cell: CellPoint, now: Instant, live: LiveSky?): SkyState = SkyState
     windMs = live?.windMs,
     snow = (live?.snowPct ?: 0) >= 50,
 )
+
+/** What the server says to draw, for the hour it said it about. An older copy says nothing about the sky now. */
+fun Screen<Sky>.liveAt(now: Instant): LiveSky? =
+    (this as? Screen.Shown)?.takeIf { now - it.at < 1.hours }?.value?.live
 
 /** Shader inputs that are not colours. Fractions of the screen's width and height, or 0 to 1. */
 data class SkyGeometry(

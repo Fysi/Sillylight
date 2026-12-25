@@ -2,61 +2,127 @@
 <resources>
     <string name="app_name">Sillylight</string>
 
-    <string name="updated_now">Updated just now</string>
+    <string name="tab_now">Now</string>
+    <string name="tab_patch">Patch</string>
+    <string name="tab_moments">Moments</string>
+    <string name="tab_receipts">Receipts</string>
+
+    <!-- How old something is -->
+    <string name="updated_now">Updated just now.</string>
     <plurals name="updated_minutes">
-        <item quantity="one">Updated %d minute ago</item>
-        <item quantity="other">Updated %d minutes ago</item>
+        <item quantity="one">Updated %d minute ago.</item>
+        <item quantity="other">Updated %d minutes ago.</item>
     </plurals>
     <plurals name="updated_hours">
-        <item quantity="one">Updated %d hour ago</item>
-        <item quantity="other">Updated %d hours ago</item>
+        <item quantity="one">Updated %d hour ago.</item>
+        <item quantity="other">Updated %d hours ago.</item>
     </plurals>
-    <string name="feels_like">Feels like %1$s</string>
+    <plurals name="updated_days">
+        <item quantity="one">Updated %d day ago.</item>
+        <item quantity="other">Updated %d days ago.</item>
+    </plurals>
+    <string name="looking_for_newer">Looking for something newer.</string>
+    <string name="yesterdays_words">This is from another day, so we have left out what we said about it.</string>
+
+    <string name="day_yesterday">Yesterday</string>
+    <string name="day_today">Today</string>
+    <string name="day_tomorrow">Tomorrow</string>
+
+    <string name="degrees">%1$d°</string>
     <string name="percent">%1$d%%</string>
+    <string name="miles_an_hour">%1$d mph</string>
+    <string name="unknown">unknown</string>
 
-    <string name="pick_now">Now</string>
-    <string name="pick_afternoon">3pm</string>
-    <string name="pick_tonight">9pm</string>
-    <string name="pick_morning">8am</string>
-    <string name="scrub_time">Time of day</string>
-
-    <string name="rain_title">Chance of rain</string>
-    <string name="firm_dry">Dry. We would bet on it.</string>
-    <string name="firm_wet">Wet. We would bet on it.</string>
-    <string name="leaning_dry">Leaning dry, not certain.</string>
-    <string name="leaning_wet">Leaning wet, not certain.</string>
-    <string name="toss_up">Still a coin toss.</string>
-    <string name="unsure">Not sure how firm this is.</string>
-    <string name="rain_amount">%1$.1f mm an hour if it does</string>
-
-    <string name="basis_measured">Measured</string>
-    <string name="basis_good_estimate">Good estimate</string>
-    <string name="basis_rule_of_thumb">Rule of thumb</string>
-    <string name="basis_experimental">Experimental</string>
-    <string name="basis_just_for_fun">Just for fun</string>
-
-    <string name="condition_clear">Clear</string>
-    <string name="condition_partly_cloudy">Some cloud</string>
-    <string name="condition_cloudy">Cloudy</string>
-    <string name="condition_fog">Fog</string>
-    <string name="condition_light_rain">Light rain</string>
-    <string name="condition_heavy_rain">Heavy rain</string>
-    <string name="condition_snow">Snow</string>
-    <string name="condition_unknown">Unknown</string>
-
-    <string name="loading">Loading the forecast</string>
-    <string name="failed_title">No forecast yet</string>
-    <string name="failed_body">Something went wrong and there is nothing saved to show instead.</string>
+    <!-- Waiting and failing -->
+    <string name="loading">Loading</string>
     <string name="try_again">Try again</string>
+    <string name="error_offline">There is no connection.</string>
+    <string name="error_unreadable">The server sent something this app cannot read. If it keeps happening, update the app.</string>
+    <string name="error_not_covered">We do not cover this place yet.</string>
+    <string name="error_rate_limited">That was a lot of requests at once.</string>
+    <string name="error_limit_reached">You have as many of these as we can keep for you.</string>
+    <string name="error_over_budget">We have used up our share of data for now.</string>
+    <string name="error_patch_outdated">Your patch was made by an older version. Make it again.</string>
+    <string name="error_not_found">That is not there any more.</string>
+    <string name="error_upstream">One of our data sources is not answering.</string>
+    <string name="error_server">Our server had a problem.</string>
+    <plurals name="error_wait_minutes">
+        <item quantity="one">Try again in %d minute.</item>
+        <item quantity="other">Try again in %d minutes.</item>
+    </plurals>
+    <plurals name="error_wait_hours">
+        <item quantity="one">Try again in %d hour.</item>
+        <item quantity="other">Try again in %d hours.</item>
+    </plurals>
+    <string name="error_reference">Reference: %1$s</string>
 
-    <string name="refresh">Refresh</string>
-    <string name="use_wallpaper_colours">Use wallpaper colours</string>
-    <string name="sources">Sources</string>
+    <!-- What an answer should have used and did not -->
+    <string name="missing">Not available: %1$s.</string>
+    <string name="input_temperature">temperature</string>
+    <string name="input_feels_like">feels-like temperature</string>
+    <string name="input_rain">rain</string>
+    <string name="input_snow">snow</string>
+    <string name="input_lightning">lightning</string>
+    <string name="input_wind">wind</string>
+    <string name="input_gusts">gusts</string>
+    <string name="input_wind_direction">wind direction</string>
+    <string name="input_humidity">humidity</string>
+    <string name="input_cloud">cloud</string>
+    <string name="input_visibility">visibility</string>
+    <string name="input_pressure">pressure</string>
+    <string name="input_uv">UV</string>
+    <string name="input_radiation">sunshine strength</string>
+    <string name="input_radar">rain radar</string>
+    <string name="input_warnings">weather warnings</string>
+    <string name="input_outlook">the two-week outlook</string>
+    <string name="input_versions">the versions of the day</string>
+    <string name="input_patch">your patch</string>
+    <string name="input_unknown">something else</string>
+
+    <string name="label_measured">measured</string>
+    <string name="label_good_estimate">good estimate</string>
+    <string name="label_rule_of_thumb">rule of thumb</string>
+    <string name="label_experimental">experimental</string>
+    <string name="label_just_for_fun">just for fun</string>
+    <string name="label_unknown">reliability unknown</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
     <string name="back">Back</string>
-    <string name="sources_intro">Where the numbers on the last screen came from.</string>
+    <string name="cancel">Cancel</string>
+    <string name="open_website">open the website</string>
+    <string name="plain_words">Plain wording</string>
+    <string name="plain_words_about">The same facts without the jokes.</string>
+    <string name="wallpaper">Colours from your wallpaper</string>
+    <string name="wallpaper_about">Otherwise the app takes its colours from the sky.</string>
 
-    <string name="widget_name">Forecast</string>
-    <string name="widget_description">Temperature and chance of rain</string>
-    <string name="widget_empty">Open Sillylight to load a forecast</string>
-    <string name="widget_rain">Rain %1$d%%</string>
+    <string name="delete_my_data">Delete my data</string>
+    <string name="delete_about">Your place, your patch, your moments and your reports, on this phone and on our server.</string>
+    <string name="delete_question">Delete everything?</string>
+    <string name="delete_confirm">Delete</string>
+    <string name="delete_running">Deleting</string>
+    <string name="delete_done">Everything is deleted. Our backups forget it within 30 days.</string>
+    <string name="delete_server_failed">Everything on this phone is deleted. We could not delete what is on our server, so please try again later.</string>
+
+    <string name="sources">Sources and licences</string>
+    <string name="sources_intro">Where the numbers now on this phone came from.</string>
+    <string name="sources_none">There are none on this phone yet.</string>
+    <string name="sources_modified">Changed from what they published.</string>
+    <string name="software">Software in this app</string>
+
+    <string name="privacy">Privacy</string>
+    <string name="privacy_place">There are no accounts. For a forecast, our server gets your place rounded to about a kilometre.</string>
+    <string name="privacy_pin">To work out the sun in your patch, the exact spot goes to our server once. It is used and not kept. The finished patch lives on this phone, and goes back to the server for a moment whenever you ask about it.</string>
+    <string name="privacy_postcode">If you search for a postcode, our server passes it on to postcodes.io to find it, and keeps nothing.</string>
+    <string name="privacy_moments">When you save a moment or send a report, the server makes a random code for this phone. With it, it keeps the rounded place and the time. What you call a moment stays on this phone. Moments are deleted a week after they pass and reports after 180 days.</string>
+    <string name="privacy_delete">Delete my data, in the settings, removes all of it. Our backups keep it for up to 30 more days.</string>
+    <string name="privacy_backup">Your place, your patch and that code are left out of phone backups and do not move to a new phone. Only these settings do.</string>
+    <string name="privacy_tracking">There are no adverts and no tracking.</string>
+
+    <string name="about">About</string>
+    <string name="about_app">Sillylight is weather with its sums shown.</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_requests">Last requests</string>
+    <string name="about_requests_intro">Quote these if you report a problem. They do not say which place you asked about. Times are in UTC.</string>
+    <string name="about_request">%1$s, %2$s, answer %3$d, reference %4$s</string>
 </resources>

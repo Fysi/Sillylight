@@ -8,7 +8,7 @@
  "valid_until": "2026-12-25T16:00:00Z",
  "calibrated": true,
  "mood": "witty",
- "headline": {"text": "Dry for the new bike, wet for the washing up.", "plain": "Dry until about 4pm, then rain."},
+ "headline": {"text": "Dry for the new bike, wet for the washing up.", "plain": "Dry until about 5pm, then rain."},
  "chance_pct": 85,
  "beside": [
   {"text": "Rain wants to join in at about 5pm and stay until tomorrow.", "plain": "Rain is likely from about 5pm until the early morning."},

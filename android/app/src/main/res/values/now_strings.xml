@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="now_too_old">This forecast is too old to sum up. Here are the hours as we last had them.</string>
+    <string name="now_made">Oldest number in it: %1$s</string>
+    <string name="now_not_calibrated">The usual forecast is late, so a rougher one is standing in.</string>
+    <string name="now_site">For %1$s, %2$.1f km away.</string>
+    <string name="now_site_unnamed">the nearest forecast point</string>
+    <string name="now_warnings_active">Official warnings are in force. Read them here: %1$s</string>
+    <string name="now_warnings_clear">No official warnings at the last check: %1$s</string>
+    <string name="now_warnings_unknown">We have no recent check of the official warnings. Look here: %1$s</string>
+    <string name="now_warnings_stale">These official warnings were in force at the last check that worked, which was a while ago. Look here: %1$s</string>
+    <string name="now_no_hours">There are no hours left in this copy.</string>
+    <string name="now_this_hour">Now</string>
+    <string name="now_hour">%1$s: %2$s, rain %3$s, wind %4$s</string>
+    <string name="now_days">Next days</string>
+    <string name="now_day">%1$s: %2$s to %3$s, rain %4$s</string>
+    <string name="now_answers">Shall I</string>
+    <string name="now_look_up">Look up</string>
+    <string name="now_sunset">Sunset at %1$s.</string>
+    <string name="now_outlook">Two weeks</string>
+    <string name="now_part">%1$s from %2$s: %3$s to %4$s, rain %5$s</string>
+</resources>

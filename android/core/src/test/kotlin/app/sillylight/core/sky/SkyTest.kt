@@ -6,7 +6,9 @@ import app.sillylight.core.api.LiveSky
 import app.sillylight.core.api.Sky
 import app.sillylight.core.api.decodeOrNull
 import app.sillylight.core.fixture
+import app.sillylight.core.load.Screen
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -100,6 +102,14 @@ class SkyTest {
         assertEquals(live.sun.bearingDeg, state.sun.azimuth, 0.05)
         assertEquals(0.4, state.cloudCover!!, 1e-9)
         assertEquals(3.0, state.windMs!!, 1e-9)
+    }
+
+    @Test fun `weather from hours ago is not drawn as the sky now`() {
+        val sky = decodeOrNull(Sky.serializer(), fixture("sky"))!!
+        fun copy(at: Instant) = Screen.Stale(sky, at, FIXTURE_NOW, error = null)
+        assertEquals(sky.live, copy(FIXTURE_NOW - 40.minutes).liveAt(FIXTURE_NOW))
+        assertEquals(null, copy(FIXTURE_NOW - 2.hours).liveAt(FIXTURE_NOW))
+        assertEquals(null, Screen.Loading.liveAt(FIXTURE_NOW))
     }
 
     @Test fun `snow is drawn when it is likelier than not, and never as rain`() {
