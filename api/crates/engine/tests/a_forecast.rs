@@ -423,6 +423,20 @@ fn a_small_danger_soon_does_not_hide_a_big_one_later() {
     assert!(!same_day.beside.contains(&gusts(21.0, 2)), "a day has one strongest gust");
 }
 
+/// The forecast still holds the hour or two before now. "Hot today, reaching 32°C" stood above "between 25 and 30°C
+/// today" once the hottest hour was over.
+#[test]
+fn heat_is_for_the_rest_of_today() {
+    let mut near = calm(at(NOON));
+    for (hour, c) in [(0, 32.0), (1, 31.0), (2, 30.0), (3, 25.0)] {
+        change(&mut near, hour..hour + 1, |h| (h.temp_c, h.feels_c) = (exactly(c), exactly(c + 1.0)));
+    }
+    let now = "2026-10-10T12:20:00Z";
+    let brief = brief_at(now, &near, &no_warnings(at(now)));
+    assert_eq!(brief.headline, Say::Heat { high_c: 31, day: at(now).hour_floor() });
+    assert!(brief.beside.contains(&Say::Temperatures { low_c: 12, high_c: 31, day: at(now) }));
+}
+
 #[test]
 fn one_night_of_ice_is_told_once() {
     let ice = |now: &str, first: usize, second: usize| {

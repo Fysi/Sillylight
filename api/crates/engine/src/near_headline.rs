@@ -160,10 +160,12 @@ fn night_of(scene: Scene<'_>, t: UnixTime) -> UnixTime {
 
 const NOON: i64 = 12;
 
-/// The warmest hour of the local day that holds `t`. The limit was met by how it could feel, which is not what
+/// The warmest hour that is left of the local day that holds `t`. The limit was met by how it could feel, which is not what
 /// "a high of" means.
 fn high_on(scene: Scene<'_>, near: &NearForecast, t: UnixTime) -> Option<i16> {
-    let temps = near.within(local_day(scene.clock, t)).filter_map(|hour| hour.temp_c);
+    let day = local_day(scene.clock, t);
+    let left = Between::new(day.from.max(scene.now.hour_floor()), day.to);
+    let temps = near.within(left).filter_map(|hour| hour.temp_c);
     temps.map(|spread| spread.p50).filter(|c| c.is_finite()).reduce(f32::max).map(whole_degrees)
 }
 
