@@ -189,6 +189,12 @@ fn rain_that_stops_soon_is_easing_unless_that_would_be_a_comfort() {
 }
 
 #[test]
+fn rain_that_stops_tonight_is_not_easing_yet() {
+    let brief = brief_with(NOON, |near| odds(near, &[0.9; 8]));
+    assert_eq!(brief.headline, Say::RainLikely { starts: hours(NOON, 0, 2), chance: pct(90) });
+}
+
+#[test]
 fn rain_in_every_waking_hour_is_a_wet_day() {
     let morning = "2026-10-10T06:30:00Z";
     // The published day says that it is wet but not heavy.
@@ -217,6 +223,14 @@ fn rain_while_people_sleep_matters_less() {
         change(near, 15..16, |h| h.rain = hourly(0.3));
     });
     assert_eq!(wet_tomorrow.headline, Say::RainPossible { starts: hours(evening, 14, 16), chance: pct(30) });
+
+    let small_hours = "2026-10-11T02:00:00Z";
+    let awake_now = brief_with(small_hours, |near| {
+        odds(near, &[0.9, 0.9, 0.9]);
+        change(near, 12..13, |h| h.rain = hourly(0.9));
+    });
+    let starts = hours(small_hours, 0, 2);
+    assert_eq!(awake_now.headline, Say::RainLikely { starts, chance: pct(90) }, "whoever asks at 3am is up");
 
     let at_bedtime = brief_with("2026-10-10T23:00:00Z", |near| odds(near, &[0.0, 0.0, 0.9, 0.0]));
     let starts = hours("2026-10-10T23:00:00Z", 1, 3);
@@ -256,6 +270,20 @@ fn a_dry_day_with_a_danger_leads_with_the_danger() {
             brief.beside
         );
     }
+}
+
+#[test]
+fn a_danger_with_a_short_break_is_one_stretch() {
+    let foggy = |hours: [usize; 2]| {
+        brief_with(NOON, move |near| {
+            for hour in hours {
+                change(near, hour..hour + 1, |h| h.visibility_m = exactly(90.0));
+            }
+        })
+        .headline
+    };
+    assert_eq!(foggy([3, 6]), Say::Fog { window: hours(NOON, 3, 7) });
+    assert_eq!(foggy([3, 7]), Say::Fog { window: hours(NOON, 3, 4) });
 }
 
 #[test]
@@ -317,9 +345,12 @@ fn a_dry_day_that_nobody_can_vouch_for_leads_with_what_is_missing() {
     let brief = brief_with(NOON, |near| change(near, 5..6, |h| h.lightning = None));
     assert_eq!(brief.headline, Say::Missing { input: Input::Lightning });
     assert!(!brief.beside.contains(&brief.headline), "said twice");
-    let blind = brief_with(NOON, |near| change(near, 0..72, |h| (h.lightning, h.rain) = (None, None)));
+    let blind = brief_with(NOON, |near| {
+        change(near, 0..72, |h| (h.snow, h.lightning, h.rain) = (None, None, None));
+    });
     assert_eq!(blind.headline, Say::Missing { input: Input::Rain }, "rain first");
-    assert_eq!(blind.beside[0], Say::Missing { input: Input::Lightning });
+    assert_eq!(blind.beside[0], Say::Missing { input: Input::Snow });
+    assert_eq!(blind.beside[1], Say::Missing { input: Input::Lightning });
 }
 
 #[test]

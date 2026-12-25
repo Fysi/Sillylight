@@ -119,14 +119,16 @@ fn washing_waits_for_the_rain_to_pass() {
     near.windows.push(window(at(MORNING).hour_floor().plus(4 * HOUR), 2, 0.4));
     assert_eq!(dries_in(&washing(MORNING, &near, Some(&sun))).0, hours(MORNING, 5, 7));
 
-    change(&mut near, 0..72, |h| h.rain = hourly(0.6));
+    // 15% in each of two hours could be 30% over both.
+    near.windows.clear();
+    change(&mut near, 0..72, |h| h.rain = hourly(0.15));
     assert_eq!(washing(MORNING, &near, Some(&sun)).say, Some(Say::WashingIndoors));
 }
 
 #[test]
 fn washing_comes_in_before_sunset_and_goes_out_in_the_morning() {
-    // Sunset is at 9:15pm. At 8:10pm only tomorrow is left.
-    let late = "2026-06-10T19:10:00Z";
+    // The towel needs 80 minutes. The sun sets at 9:15pm, so 8pm is too late.
+    let late = "2026-06-10T18:50:00Z";
     let answer = washing(late, &drying_day(late), Some(&sunshine(late, 500.0)));
     assert_eq!(dries_in(&answer).0.from, at("2026-06-11T06:00:00Z"), "7am tomorrow");
     // In December the sun is down by 4pm, so what is hung at noon has under four hours. Tomorrow it rises at 7:55am.
@@ -225,6 +227,19 @@ fn a_tree_over_the_car_helps() {
     for useless in [patch(&[]), patch(&[f32::NAN])] {
         assert_eq!(windscreen(&near, Some(&useless)), open);
     }
+}
+
+#[test]
+fn a_high_sun_keeps_the_glass_as_warm_as_the_air() {
+    let night = "2026-06-10T02:00:00Z";
+    let mut near = calm(at(night));
+    // 2 °C at 8am and 9am, when the sun is 27 degrees up or more. The chance that it is really below zero is 8%.
+    change(&mut near, 5..7, |h| {
+        (h.temp_c, h.humidity, h.wind_ms) = (exactly(2.0), exactly(0.9), exactly(1.0));
+        (h.cloud, h.low_cloud) = (exactly(0.0), exactly(0.0));
+    });
+    let answer = ask(night, &near, None, None).remove(1);
+    assert_eq!(answer.say, Some(Say::WindscreenMaybe { chance: pct(10) }));
 }
 
 #[test]
