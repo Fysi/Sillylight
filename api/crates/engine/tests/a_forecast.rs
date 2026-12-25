@@ -394,6 +394,30 @@ fn a_danger_with_a_short_break_is_one_stretch() {
     assert_eq!(foggy([3, 7]), Say::Fog { window: hours(NOON, 3, 4), chance: Some(pct(95)) });
 }
 
+/// Dangers are looked for in the next 24 hours, which is not when they end. At 56.90, -4.10 on 25 December 2026 fog
+/// lasted "until about 4pm tomorrow", and three hours later "until about 7pm tomorrow".
+#[test]
+fn a_danger_ends_when_it_ends() {
+    let foggy = |hours: std::ops::Range<usize>| {
+        brief_with(NOON, |near| {
+            change(near, hours.clone(), |h| h.visibility_m = exactly(150.0));
+            change(near, 26..27, |h| h.visibility_m = exactly(150.0));
+        })
+        .headline
+    };
+    let fog = |to| Say::Fog { window: hours(NOON, 20, to), chance: Some(pct(95)) };
+    assert_eq!(foggy(20..30), fog(30));
+    assert_eq!(foggy(20..24), fog(27), "a short break is still one stretch");
+    assert_eq!(foggy(20..23), fog(23));
+    assert!(matches!(foggy(24..30), Say::Dry { .. }), "it begins too late to lead");
+    let windy = brief_with(NOON, |near| {
+        change(near, 22..24, |h| h.gust_ms = exactly(22.0));
+        change(near, 24..26, |h| h.gust_ms = exactly(30.0));
+    });
+    let peak = at(NOON).plus(22 * HOUR);
+    assert_eq!(windy.headline, Say::StrongWind { gust_ms: 22.0, peak }, "the worst of the next 24 hours");
+}
+
 #[test]
 fn a_small_danger_soon_does_not_hide_a_big_one_later() {
     // The Met Office gave 11% and then up to 94% for snow at 56.34, -4.63 on 25 December 2026.
