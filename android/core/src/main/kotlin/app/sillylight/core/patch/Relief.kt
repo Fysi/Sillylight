@@ -54,6 +54,7 @@ class Relief(private val scan: Scan, private val terrain: Terrain, private val p
         val bearing = Math.toRadians(scan.gridBearing(sun.azimuth))
         val altitude = Math.toRadians(max(sun.altitude, 0.0))
         terrain.sweep(scan.gridBearing(sun.azimuth), sun.altitude, lit)
+        soften(lit)
         truth?.let { agree(it, sun) }
 
         val up = sin(altitude).toFloat()
@@ -96,6 +97,25 @@ class Relief(private val scan: Scan, private val terrain: Terrain, private val p
             var change = 0f
             for (point in wrongBy.indices) change += truth.weights[n * wrongBy.size + point] * wrongBy[point]
             lit[at] = (lit[at] + change).coerceIn(0f, 1f)
+        }
+    }
+
+    /** Each cell with a little of its neighbours, or the edge of a shadow across the grid would be a staircase. */
+    private fun soften(light: FloatArray) {
+        val width = terrain.width
+        for (row in 0 until terrain.height) smear(light, row * width, 1, width)
+        for (col in 0 until width) smear(light, col, width, terrain.height)
+    }
+
+    private fun smear(light: FloatArray, first: Int, step: Int, count: Int) {
+        var before = light[first]
+        var here = before
+        for (n in 0 until count) {
+            val at = first + n * step
+            val after = if (n < count - 1) light[at + step] else here
+            light[at] = (before + 2 * here + after) / 4
+            before = here
+            here = after
         }
     }
 

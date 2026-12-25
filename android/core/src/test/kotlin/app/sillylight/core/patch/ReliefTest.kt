@@ -82,12 +82,22 @@ class ReliefTest {
             for (altitude in listOf(25.0, 40.0, 55.0)) {
                 val relief = relief(paint)
                 relief.draw(SunPosition(altitude, 180.0), picture)
-                assertEquals(1f, relief.light(Spot(55.0, 40.0))!!, 0f)
-                assertEquals(0f, relief.light(Spot(50.0, 53.0))!!, 0f)
+                assertEquals(1f, relief.light(Spot(55.0, 40.0))!!, 0.05f)
+                assertEquals(0f, relief.light(Spot(50.0, 53.0))!!, 0.05f)
                 val contrast = Rgb.srgb(picture.argb[open]).contrastWith(Rgb.srgb(picture.argb[shade]))
                 assertTrue("$name at $altitude: $contrast", contrast > 3)
             }
         }
+    }
+
+    @Test fun `the edge of a shadow is soft, not a staircase`() {
+        val relief = relief()
+        relief.draw(SunPosition(30.0, 215.0), picture)
+        val cell = terrain.surface.cellM
+        val row = (0 until terrain.width).map { relief.light(Spot((it + 0.5) * cell, 40.0))!! }
+        assertTrue("both sun and shade", 0f in row && 1f in row)
+        val steepest = row.zipWithNext { one, next -> abs(one - next) }.max()
+        assertTrue("$steepest", steepest <= 0.5f)
     }
 
     @Test fun `sun in a chart stands out from the page`() {

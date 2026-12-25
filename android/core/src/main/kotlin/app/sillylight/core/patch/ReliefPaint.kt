@@ -30,7 +30,7 @@ class ReliefPaint(
             hole = srgb(0x9A9A9A),
             highSun = srgb(0xFFEFCF).scale(0.80),
             lowSun = srgb(0xFFD9A3).scale(0.80),
-            sky = srgb(0x93A9D0).scale(0.49),
+            sky = srgb(0x92A8DD).scale(0.49),
             sunlit = srgb(0xB26A00),
         )
         val Dark = ReliefPaint(

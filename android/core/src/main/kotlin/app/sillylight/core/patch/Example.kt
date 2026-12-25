@@ -47,4 +47,4 @@ fun exampleGarden(): Scan {
 
 private data class Tree(val right: Double, val down: Double, val radius: Double, val height: Double)
 
-private val TREES = listOf(Tree(41.0, 38.0, 4.2, 9.0), Tree(24.0, 41.0, 2.4, 5.0), Tree(12.0, 33.0, 3.4, 7.0), Tree(47.0, 51.0, 5.0, 11.0), Tree(20.0, 51.0, 3.6, 8.0))
+private val TREES = listOf(Tree(41.0, 38.0, 4.2, 9.0), Tree(24.0, 41.0, 2.4, 5.0), Tree(12.0, 33.0, 3.4, 7.0), Tree(45.5, 48.5, 4.4, 10.5), Tree(20.0, 49.0, 3.4, 7.5))

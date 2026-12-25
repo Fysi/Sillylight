@@ -15,8 +15,11 @@ import kotlin.math.sqrt
 class Terrain(scan: Scan) {
     private val by = (scan.surface.cellM / DRAWN_CELL_M).roundToInt().coerceIn(1, 4)
 
-    /** The scan of a lawn is noise of a few centimetres, which a low sun would turn into a ploughed field. */
-    val ground: Grid = scan.ground.finer(by).blurred(GROUND_BLUR_M)
+    /**
+     * The scan of a lawn is noise of a few centimetres, which a low sun would turn into a ploughed field. Blurred twice,
+     * because once leaves ribs where the cells of the scan were.
+     */
+    val ground: Grid = scan.ground.finer(by).blurred(GROUND_BLUR_M).blurred(GROUND_BLUR_M)
 
     /** What throws the shade: everything the scan has, without specks. */
     private val tops: Grid = scan.surface.finer(by).let { scanned ->
@@ -36,14 +39,26 @@ class Terrain(scan: Scan) {
 
     /** Share of each cell's colour that is a roof's, and that is a tree's. */
     val roof: FloatArray = shareOf(scan, Cover.Roof)
-    val tree: FloatArray = shareOf(scan, Cover.Tree)
+    val tree: FloatArray
 
-    /** The same as it is drawn, with rounder trees: a crown is not the spikes that a dozen laser hits make of it. */
-    val surface: Grid = tops.blurred(CROWN_BLUR_M).let { round ->
-        Grid(
+    /**
+     * The same as it is drawn, with rounder trees: a crown is not the spikes that a dozen laser hits make of it. It is
+     * rounded a little beyond its edge too, or a tilted tree would end in a fringe.
+     */
+    val surface: Grid
+
+    init {
+        val trees = Grid(tops.width, tops.height, tops.cellM, shareOf(scan, Cover.Tree))
+        val round = tops.blurred(CROWN_BLUR_M)
+        val near = trees.blurred(CROWN_BLUR_M).metres
+        surface = Grid(
             tops.width, tops.height, tops.cellM,
-            FloatArray(tops.metres.size) { tops.metres[it] + (round.metres[it] - tops.metres[it]) * tree[it] },
+            FloatArray(tops.metres.size) { tops.metres[it] + (round.metres[it] - tops.metres[it]) * smooth(2 * near[it]) },
         )
+        tree = FloatArray(tops.metres.size) {
+            val above = surface.metres[it] - ground.metres[it]
+            if (above.isNaN()) 0f else max(trees.metres[it], smooth(4 * near[it]) * smooth(above / SHRUB_M) * (1 - roof[it]))
+        }
     }
     val width = surface.width
     val height = surface.height
