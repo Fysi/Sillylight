@@ -15,6 +15,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.sillylight.AppContainer
 import app.sillylight.Deletion
+import app.sillylight.Fixtures
 import app.sillylight.R
 import app.sillylight.app
 import app.sillylight.container
@@ -28,6 +29,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -130,12 +132,25 @@ class WidgetWorkTest {
         throw AssertionError("never saw $text, only ${shadowOf(manager).getViewFor(id)?.texts()}")
     }
 
-    @Test fun `deleting my data clears the widget on the home screen`() {
+    /** The number of a widget on the home screen that shows the forecast. */
+    private fun aWidget(): Int {
         copyFrom(1.minutes)
         val id = 1
         shadowOf(manager).addBoundWidget(id, AppWidgetProviderInfo().apply { provider = ComponentName(app, ForecastWidgetReceiver::class.java) })
         ForecastWidgetReceiver().onUpdate(app, manager, intArrayOf(id))
         waitFor(id, "10% rain")
+        return id
+    }
+
+    @Test fun `it is drawn again when this hour is over`() {
+        aWidget()
+        val next = work.getWorkInfosForUniqueWork("widget next change").get().last()
+        assertEquals(WorkInfo.State.ENQUEUED, next.state)
+        assertEquals((Instant.parse("2026-12-25T10:00:00Z") - Fixtures.NOW).inWholeMilliseconds.toDouble(), next.initialDelayMillis.toDouble(), 60_000.0)
+    }
+
+    @Test fun `deleting my data clears the widget on the home screen`() {
+        val id = aWidget()
         app.container.deleteMyData()
         waitFor(id, app.getString(R.string.widget_choose))
         app.container.deletion.await("the end") { it is Deletion.Done }
