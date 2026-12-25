@@ -70,6 +70,11 @@ impl<'a> When<'a> {
         }
     }
 
+    /// "this morning", "tomorrow morning", for a time that is in one.
+    pub fn morning(self, t: UnixTime) -> String {
+        self.part_name(self.wall(t).day, "morning")
+    }
+
     /// The part of the day that holds `t`, for something that is worst then: "tomorrow afternoon", or the words of
     /// [`When::night`].
     pub fn afternoon_or_night(self, t: UnixTime) -> String {

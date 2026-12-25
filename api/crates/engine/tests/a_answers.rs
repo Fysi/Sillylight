@@ -206,11 +206,20 @@ fn patch(sky_views: &[f32]) -> Patch {
     }
 }
 
+/// The morning that starts at 5am tomorrow.
+fn maybe(percent: u8) -> Say {
+    Say::WindscreenMaybe { morning: hours(EVENING, 8, 9).from, chance: pct(percent) }
+}
+
+fn icy(percent: u8) -> Say {
+    Say::WindscreenIcy { morning: hours(EVENING, 8, 9).from, chance: pct(percent) }
+}
+
 #[test]
 fn a_clear_night_freezes_the_glass() {
     // By a separate Python version of the formula the glass is at -2.195 °C: 94% likely to be below zero.
     let answer = windscreen(&frosty_night(), None);
-    assert_eq!(answer.say, Some(Say::WindscreenIcy { chance: pct(95) }));
+    assert_eq!(answer.say, Some(icy(95)));
     // 5am to 10am tomorrow.
     assert_eq!(answer.window, Some(hours(EVENING, 8, 13)));
     assert_eq!((answer.label, answer.missing), (Label::RuleOfThumb, vec![]));
@@ -221,7 +230,7 @@ fn a_tree_over_the_car_helps() {
     let near = frosty_night();
     // 0.375 × 0.8 is a sky view of 0.3: the glass is at 0.427 °C, and 38% likely to freeze.
     let sheltered = windscreen(&near, Some(&patch(&[0.25, 0.5])));
-    assert_eq!(sheltered.say, Some(Say::WindscreenMaybe { chance: pct(40) }));
+    assert_eq!(sheltered.say, Some(maybe(40)));
     assert!(sheltered.used_patch);
     let open = windscreen(&near, Some(&patch(&[1.0, 1.0])));
     assert!(!open.used_patch, "an open patch changes nothing");
@@ -241,13 +250,15 @@ fn a_high_sun_keeps_the_glass_as_warm_as_the_air() {
         (h.cloud, h.low_cloud) = (exactly(0.0), exactly(0.0));
     });
     let answer = ask(night, &near, None, None).remove(1);
-    assert_eq!(answer.say, Some(Say::WindscreenMaybe { chance: pct(10) }));
+    // 5am in London.
+    let morning = at("2026-06-10T04:00:00Z");
+    assert_eq!(answer.say, Some(Say::WindscreenMaybe { morning, chance: pct(10) }));
 }
 
 #[test]
 fn a_mild_night_still_gets_its_number() {
     let answer = windscreen(&calm(at(EVENING)), None);
-    assert_eq!(answer.say, Some(Say::WindscreenMaybe { chance: pct(5) }), "there is no all-clear");
+    assert_eq!(answer.say, Some(maybe(5)), "there is no all-clear");
 }
 
 #[test]
@@ -255,15 +266,15 @@ fn dry_air_leaves_no_frost_unless_rain_wet_the_glass() {
     let mut near = frosty_night();
     // At 3 °C and 50% the glass is at -1.8 °C, but the frost point is -5.7 °C.
     change(&mut near, 3..24, |h| (h.temp_c, h.humidity) = (exactly(3.0), exactly(0.5)));
-    assert_eq!(windscreen(&near, None).say, Some(Say::WindscreenMaybe { chance: pct(5) }));
+    assert_eq!(windscreen(&near, None).say, Some(maybe(5)));
     change(&mut near, 7..8, |h| h.rain = hourly(0.6));
     let wet = windscreen(&near, None);
-    assert_eq!(wet.say, Some(Say::WindscreenIcy { chance: pct(60) }), "it freezes if it rained");
+    assert_eq!(wet.say, Some(icy(60)), "it freezes if it rained");
     assert_eq!(wet.missing, []);
     change(&mut near, 7..8, |h| h.rain = hourly(0.0));
     change(&mut near, 4..5, |h| h.rain = hourly(0.6));
     let dried = windscreen(&near, None);
-    assert_eq!(dried.say, Some(Say::WindscreenMaybe { chance: pct(5) }), "it had four hours to dry");
+    assert_eq!(dried.say, Some(maybe(5)), "it had four hours to dry");
     change(&mut near, 7..8, |h| h.rain = None);
     let unknown = windscreen(&near, None);
     assert_eq!((unknown.missing.as_slice(), unknown.say.is_some()), ([Input::Rain].as_slice(), true));

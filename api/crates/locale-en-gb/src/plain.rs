@@ -91,11 +91,16 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Washing hung out {} will dry slowly{time}.", when.through(hang))
         }
         Say::WashingIndoors => "The washing is better off indoors.".into(),
-        Say::WindscreenMaybe { chance: c } => {
-            format!("There is {} of ice on the windscreen, which says nothing about the roads.", chance(c))
+        Say::WindscreenMaybe { morning, chance: c } => {
+            let morning = when.morning(morning);
+            let chance = chance(c);
+            format!(
+                "There is {chance} of ice on the windscreen {morning}, which says nothing about the roads."
+            )
         }
-        Say::WindscreenIcy { chance: c } => {
-            format!("Expect ice on the windscreen, with {}, and roads may be icy too.", chance(c))
+        Say::WindscreenIcy { morning, chance: c } => {
+            let morning = when.morning(morning);
+            format!("Expect ice on the windscreen {morning}, with {}, and roads may be icy too.", chance(c))
         }
         Say::DriestHour { window, chance: c } => {
             format!("The driest hour is {}, with {} of rain.", when.between(window), chance(c))

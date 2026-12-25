@@ -70,8 +70,8 @@ fn examples() -> Vec<Say> {
         Say::WashingOut { hang: lit, dry_in_h: 2.6 },
         Say::WashingSlow { hang: lit, dry_in_h: 5.0 },
         Say::WashingIndoors,
-        Say::WindscreenMaybe { chance: pct(10) },
-        Say::WindscreenIcy { chance: pct(75) },
+        Say::WindscreenMaybe { morning: morning.from, chance: pct(10) },
+        Say::WindscreenIcy { morning: morning.from, chance: pct(75) },
         Say::DriestHour { window: hour, chance: pct(10) },
         Say::NoDryHour { least_bad: hour, chance: pct(60) },
         Say::RainbowNow { bearing_deg: 315.0, top_deg: 29.0, radar_at },
@@ -273,11 +273,14 @@ fn never_written() {
 
 #[test]
 fn a_windscreen_is_never_a_clearance() {
+    let morning = utc("2026-11-11T05:00:00Z");
     for chance in (5..=95).step_by(5).map(pct) {
-        for say in [Say::WindscreenMaybe { chance }, Say::WindscreenIcy { chance }] {
+        for say in [Say::WindscreenMaybe { morning, chance }, Say::WindscreenIcy { morning, chance }] {
             let line = plain(&say);
             assert!(
-                line.contains(&format!("{}% chance", chance.percent())) && line.contains("roads"),
+                line.contains(&format!("{}% chance", chance.percent()))
+                    && line.contains("tomorrow morning")
+                    && line.contains("roads"),
                 "{line}"
             );
         }

@@ -30,9 +30,10 @@ pub fn windscreen(scene: Scene<'_>, inputs: Inputs<'_>) -> Answer {
     let open = worst(LEAN);
     let own = inputs.patch.and_then(open_sky).and_then(|sky_view| worst(LEAN * sky_view)).or(open);
     let missing: BTreeSet<Input> = morning.clone().filter_map(|hour| lacks(&slots, &rain, hour)).collect();
-    let say = own.map(|chance| match chance.percent() {
-        LIKELY_PCT.. => Say::WindscreenIcy { chance },
-        _ => Say::WindscreenMaybe { chance },
+    let starts = slots.get(morning.start).map(|slot| slot.at);
+    let say = own.zip(starts).map(|(chance, morning)| match chance.percent() {
+        LIKELY_PCT.. => Say::WindscreenIcy { morning, chance },
+        _ => Say::WindscreenMaybe { morning, chance },
     });
     Answer {
         kind: AnswerKind::Windscreen,
