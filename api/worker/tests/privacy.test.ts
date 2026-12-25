@@ -5,7 +5,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { seen } from "./internet";
-import { api, eventually, jobs, logged, rows, server, start } from "./harness";
+import { api, eventually, jobs, logged, rows, run, server, start } from "./harness";
 
 beforeAll(start);
 afterAll(() => server.close());
@@ -79,6 +79,8 @@ test("pins, postcodes and tokens leave no trace", async () => {
   const crash = JSON.stringify([{ op: "panic", message: `${PIN.lat},${PIN.lon} ${POSTCODE} ${token}` }]);
   expect((await send("POST", "/probe", crash)).status).toBe(500);
   await jobs().scheduled({ cron: "*/5 * * * *" });
+  // To somebody no test has a stub for, as a call that nobody thought of would be.
+  await run("http", { url: "https://nobody.example/", timeout_ms: 1_000, max_bytes: 1_000 }).catch(() => {});
 
   const lines: string[] = [];
   await eventually(() => {
@@ -88,12 +90,14 @@ test("pins, postcodes and tokens leave no trace", async () => {
   await sleep(300);
   const logs = [...lines, ...logged()].join("\n");
   const store = await kept();
+  const sent = JSON.stringify(seen);
 
   // The search finds what is allowed to be there, so it would find the rest.
   expect(logs).toContain("/v1/patches/preview");
   expect(store).toContain(JSON.parse(moment.text).id);
   expect(store).toContain("42.50,-35.50");
-  for (const [where, text] of Object.entries({ logs, store, sent: JSON.stringify(seen) })) {
+  expect(sent).toContain("https://nobody.example/");
+  for (const [where, text] of Object.entries({ logs, store, sent })) {
     for (const secret of [...FORBIDDEN, new RegExp(token), new RegExp(token.slice(0, 16))]) {
       expect(text, where).not.toMatch(secret);
     }

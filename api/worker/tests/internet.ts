@@ -8,7 +8,7 @@ type Reply = (request: Request) => Response | Promise<Response>;
 
 const stubs = new Map<string, Reply>();
 let strays: string[] = [];
-/** Every request that reached a stub, with its body. */
+/** Every request, with its body, whether or not it has a stub. */
 export const seen: { url: string; method: string; headers: Record<string, string>; body: string }[] = [];
 
 /** Answers calls to `url`, compared without its query. The latest stub wins. */
@@ -26,12 +26,12 @@ export function strayCalls(): string[] {
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   const { origin, pathname } = new URL(request.url);
+  const headers = Object.fromEntries(request.headers);
+  seen.push({ url: request.url, method: request.method, headers, body: await request.clone().text() });
   const reply = stubs.get(origin + pathname);
   if (!reply) {
     strays.push(request.url);
     throw new TypeError("no stub for this call");
   }
-  const headers = Object.fromEntries(request.headers);
-  seen.push({ url: request.url, method: request.method, headers, body: await request.clone().text() });
   return reply(request);
 };
