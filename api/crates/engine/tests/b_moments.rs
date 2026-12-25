@@ -207,7 +207,7 @@ fn a_published_chance_for_the_very_window_wins() {
     let mut watch = Watch::new();
     assert_eq!(watch.look(run.plus(3 * HOUR), evidence).odds_at, Some(run));
     let dry = 80.try_into().unwrap();
-    assert_eq!(watch.says(), [Say::MomentChance { dry }, Say::Missing { input: Input::Versions }]);
+    assert_eq!(watch.says(), [Say::MomentChance { dry }, Say::MomentCollecting]);
 
     let mut wrong_window = published(0.2, run);
     wrong_window.windows[0].window.to = barbecue().to.plus(HOUR);
@@ -230,7 +230,7 @@ fn hourly_chances_are_never_made_into_one() {
     let mut watch = Watch::new();
     let found = watch.look(t("2027-01-08T00:00:00Z"), Evidence { near: Some(&near), ..Evidence::default() });
     assert_eq!((found.dry, found.sources.len()), (None, 0));
-    assert_eq!(watch.says(), [Say::Missing { input: Input::Versions }]);
+    assert_eq!(watch.says(), [Say::MomentCollecting]);
 }
 
 #[test]
@@ -471,7 +471,7 @@ fn the_last_word_can_do_without_versions() {
     let notice = watch.progress.notices[0];
     assert_eq!((notice.kind, notice.dry.percent(), notice.of), (NoticeKind::Final, 70, 0));
     let last_word = Say::MomentFinal { dry: notice.dry };
-    assert_eq!(watch.says(), [last_word, Say::Missing { input: Input::Versions }]);
+    assert_eq!(watch.says(), [last_word, Say::MomentCollecting]);
 }
 
 /// Whoever adds a moment is looking at the answer.
@@ -534,6 +534,29 @@ fn the_next_look_comes_sooner_as_the_moment_nears() {
     assert_eq!(wait("2027-01-09T10:00:00Z"), 3);
     // After the start there is nothing to add, so the next time is the end.
     assert_eq!(wait("2027-01-09T11:00:00Z"), 7);
+}
+
+/// Somebody is looking at the screen, and collecting the versions takes a few minutes.
+#[test]
+fn a_new_moment_is_looked_at_again_as_soon_as_its_versions_can_be_here() {
+    let now = t("2027-01-08T00:00:00Z");
+    let near = published(0.2, now);
+    let looks = |missing: &[Input]| {
+        let mut watch = Watch::new();
+        let evidence = Evidence { near: Some(&near), missing, ..Evidence::default() };
+        [now, now.plus(10 * MINUTE)].map(|at| {
+            watch.look(at, evidence);
+            watch.next.since(at) / MINUTE
+        })
+    };
+    assert_eq!(looks(&[]), [10, 180], "only once, or a source that never answers is asked all day");
+    assert_eq!(looks(&[Input::Versions]), [180, 180], "a source that failed is not on its way");
+
+    // The same when a moment comes within reach.
+    let mut watch = Watch::new();
+    watch.look(t("2026-12-26T09:00:00Z"), Evidence::default());
+    watch.look(t("2026-12-26T18:00:00Z"), Evidence::default());
+    assert_eq!(watch.next, t("2026-12-26T18:10:00Z"));
 }
 
 #[test]
@@ -676,7 +699,7 @@ proptest! {
             watch.progress = after;
 
             prop_assert!(next > now);
-            prop_assert!(next.since(now) >= HOUR || next == barbecue().to);
+            prop_assert!(next.since(now) >= 10 * MINUTE || next == barbecue().to);
             let kinds: Vec<_> = watch.progress.notices.iter().map(|n| n.kind).collect();
             prop_assert!(kinds.len() <= 3);
             prop_assert!(kinds.iter().enumerate().all(|(n, kind)| !kinds[..n].contains(kind)), "{:?}", kinds);

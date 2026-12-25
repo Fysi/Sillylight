@@ -142,6 +142,7 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
         },
         Say::MomentFinal { dry } => format!("This is our final answer: {} of staying dry.", chance(dry)),
         Say::MomentChance { dry } => format!("There is {} of staying dry.", chance(dry)),
+        Say::MomentCollecting => "We are still collecting the different versions of the forecast.".into(),
 
         Say::Score { right, of } => match calls(right, of) {
             Some(calls) => format!("We got {calls}."),

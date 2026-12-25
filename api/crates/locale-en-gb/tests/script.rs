@@ -91,6 +91,7 @@ fn examples() -> Vec<Say> {
         Say::MomentTossUp { dry_versions: 0, of: 0 },
         Say::MomentFinal { dry: pct(80) },
         Say::MomentChance { dry: pct(70) },
+        Say::MomentCollecting,
         Say::Score { right: 37, of: 41 },
         Say::Score { right: 0, of: 0 },
         Say::TooEarlyToScore { right: 3, of: 4 },

@@ -192,6 +192,12 @@ pub const fn asides(say: &Say) -> &'static [&'static str] {
             "We would show our working, but it has not arrived.",
         ],
 
+        Say::MomentCollecting => &[
+            "Like buses, they tend to turn up all at once.",
+            "Herding clouds takes a few minutes.",
+            "There is time to put the kettle on.",
+        ],
+
         Say::Score { .. } => &[
             "The sky has never once been wrong, which is irritating.",
             "It is going on the fridge either way.",

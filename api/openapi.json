@@ -3001,7 +3001,7 @@
       },
       "PreviewRequest": {
         "type": "object",
-        "description": "Sending this is the only time an exact position leaves the phone.",
+        "description": "This and `PatchRequest` are the only requests that hold an exact position.",
         "required": [
           "pin"
         ],

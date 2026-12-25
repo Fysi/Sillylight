@@ -6,7 +6,7 @@ use sl_core::{
     Between, Chance, Input, LocalClock, NearForecast, Probability, RainEvent, Say, Source, UnixTime,
     Versions,
     source::credit,
-    time::{DAY, HOUR},
+    time::{DAY, HOUR, MINUTE},
 };
 
 /// Everything remembered about one watched moment. Stored as JSON, so new fields need `#[serde(default)]`.
@@ -130,6 +130,8 @@ const EVENING_SECS: i64 = 4 * HOUR;
 const REACH_SECS: i64 = 14 * DAY;
 /// The UK ensemble starts a run every hour, so nothing changes sooner.
 const NEW_RUN_SECS: i64 = HOUR;
+/// Collecting the versions for a new moment takes a few minutes.
+const COLLECTING_SECS: i64 = 10 * MINUTE;
 /// How long before the start to look how often. The UK ensemble joins in at about 5 days. Our judgement.
 const FAR_SECS: i64 = 5 * DAY;
 const NEAR_SECS: i64 = 2 * DAY;
@@ -156,7 +158,9 @@ pub fn look(
     let time_for_last_word = now >= last_word_at && !before.looks.is_empty();
     let mut progress = before;
     let look = Look::at(now, window, evidence);
-    let wait = wait_after(&look, window);
+    // Whatever a later look still lacks can wait for the look after it.
+    let is_new = progress.looks.last().is_none_or(|before| before.answer_from.is_some());
+    let wait = if is_new && look.is_collecting() { COLLECTING_SECS } else { wait_after(&look, window) };
     // Straight to the last word when there is no room for another look before it, so that it is not late.
     let until_last_word = last_word_at.since(now);
     let last_word_is_next = (LOOKS_APART_SECS..LOOKS_APART_SECS + wait).contains(&until_last_word);
@@ -264,6 +268,11 @@ impl Look {
         let of = self.versions();
         let twice = self.dry_versions.saturating_mul(2);
         self.is_on_side(dry) && (of == 0 || if dry { twice > of } else { twice < of })
+    }
+
+    /// The versions were asked for and are on their way.
+    fn is_collecting(&self) -> bool {
+        self.skies.is_empty() && self.answer_from.is_none() && !self.missing.contains(&Input::Versions)
     }
 
     fn versions(&self) -> u32 {
@@ -403,7 +412,12 @@ pub fn describe(scene: Scene<'_>, window: Between, progress: &Progress) -> Vec<S
     }
     if of == 0 {
         says.extend(look.dry.filter(|_| says.is_empty()).map(|dry| Say::MomentChance { dry }));
-        says.push(Say::Missing { input: Input::Versions });
+        let is_collecting = look.is_collecting();
+        says.push(if is_collecting {
+            Say::MomentCollecting
+        } else {
+            Say::Missing { input: Input::Versions }
+        });
     }
     if look.dry.is_none() && look.missing.contains(&Input::Rain) {
         says.push(Say::Missing { input: Input::Rain });

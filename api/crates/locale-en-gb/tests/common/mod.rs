@@ -60,7 +60,7 @@ kinds! {
     WarningInForce NoForecast Temperatures TrackRecord Disagreement OldForecast Uncalibrated Missing
     WarningsUnchecked WashingOut WashingSlow WashingIndoors WindscreenMaybe WindscreenIcy DriestHour NoDryHour
     RainbowNow RainbowUnlikely SunsetGood SunsetFair SunsetGrey FirstFrost MomentTooFar MomentCount
-    MomentSettled MomentFlipped MomentTossUp MomentFinal MomentChance Score TooEarlyToScore WorstMiss NoMisses
+    MomentSettled MomentFlipped MomentTossUp MomentFinal MomentChance MomentCollecting Score TooEarlyToScore WorstMiss NoMisses
     SunToday NoSunOn SunReturns SunLeaves SunNeverLeaves NoDirectSun BestSeat ScanHasGaps Overhead
 }
 
@@ -128,6 +128,7 @@ pub fn one_of_each(m: &Material) -> Vec<Say> {
         Say::MomentTossUp { dry_versions: n, of },
         Say::MomentFinal { dry: c },
         Say::MomentChance { dry: c },
+        Say::MomentCollecting,
         Say::Score { right: n, of },
         Say::TooEarlyToScore { right: n, of },
         Say::WorstMiss { day: t, chance: c, rained: yes, replayed: n % 2 == 1 },

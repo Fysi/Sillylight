@@ -25,7 +25,7 @@ use sl_engine::{
 };
 use utoipa::ToSchema;
 
-/// Sending this is the only time an exact position leaves the phone.
+/// This and `PatchRequest` are the only requests that hold an exact position.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PreviewRequest {

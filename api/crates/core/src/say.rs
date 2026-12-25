@@ -218,6 +218,8 @@ pub enum Say {
     MomentChance {
         dry: Chance,
     },
+    /// The versions were asked for and are not all here yet.
+    MomentCollecting,
 
     // Receipts.
     Score {
