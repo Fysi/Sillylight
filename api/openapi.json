@@ -1604,7 +1604,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance of rain that day, when the source publishes one.",
+            "description": "Chance of 0.2 mm or more that day, when the source publishes one. Snow counts, as the water in it.",
             "minimum": 0
           },
           "snow_pct": {
