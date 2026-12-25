@@ -5,7 +5,7 @@ use crate::{
     answers::{Answer, AnswerKind, Inputs},
     near_frost::{Air, GLASS, chance_below_zero},
     near_hours::{Slot, ahead},
-    near_rain::Rain,
+    near_rain::{Rain, shown},
 };
 use sl_core::{Chance, Input, Patch, Probability, Say};
 use std::{collections::BTreeSet, ops::Range};
@@ -23,12 +23,13 @@ pub fn windscreen(scene: Scene<'_>, inputs: Inputs<'_>) -> Answer {
     let rain = Rain::new(inputs.near, &slots);
     let morning = next_morning(scene, &slots);
     let worst = |sky_view| {
-        let chances = morning.clone().filter_map(|hour| icy_glass(&slots, &rain, hour, sky_view).ok());
+        let chances =
+            morning.clone().filter_map(|hour| Some(icy_glass(&slots, &rain, hour, sky_view).ok()?.0));
         chances.reduce(f64::max).and_then(Probability::clamped).map(Chance::from)
     };
     let open = worst(LEAN);
     let own = inputs.patch.and_then(open_sky).and_then(|sky_view| worst(LEAN * sky_view)).or(open);
-    let missing: BTreeSet<Input> = morning.clone().flat_map(|hour| lacks(&slots, &rain, hour)).collect();
+    let missing: BTreeSet<Input> = morning.clone().filter_map(|hour| lacks(&slots, &rain, hour)).collect();
     let say = own.map(|chance| match chance.percent() {
         LIKELY_PCT.. => Say::WindscreenIcy { chance },
         _ => Say::WindscreenMaybe { chance },
@@ -52,14 +53,17 @@ fn next_morning(scene: Scene<'_>, slots: &[Slot<'_>]) -> Range<usize> {
     first..first + length
 }
 
-/// Chance of ice on the glass at the start of an hour: frost from the air, or rain that was there and froze.
-fn icy_glass(slots: &[Slot<'_>], rain: &Rain, hour: usize, sky_view: f64) -> Result<f64, Input> {
+/// Chance of ice on the glass at the start of an hour: frost from the air, or rain that was there and froze. With
+/// it, whether the number rests on rain that nobody could tell us about, which counts as fallen.
+fn icy_glass(slots: &[Slot<'_>], rain: &Rain, hour: usize, sky_view: f64) -> Result<(f64, bool), Input> {
     let slot = slots.get(hour).ok_or(Input::Temperature)?;
     let air = Air::of(slot)?;
     let glass = if slot.no_sun { air.surface_c(GLASS, sky_view) } else { air.temp_c };
+    let (frost, wet) = (air.chance_of_frost(glass), was_wet(rain, hour));
     // Both have to be true, so it is at most as likely as the less likely one.
-    let frozen_rain = chance_below_zero(glass).min(was_wet(rain, hour).unwrap_or(1.0));
-    Ok(air.chance_of_frost(glass).max(frozen_rain))
+    let frozen_rain = chance_below_zero(glass).min(wet.unwrap_or(1.0));
+    let percent = |chance| Probability::clamped(chance).map(shown);
+    Ok((frost.max(frozen_rain), wet.is_none() && percent(frozen_rain) > percent(frost)))
 }
 
 /// Chance that rain fell just before. `None` when nobody said, or it is before the forecast starts.
@@ -68,10 +72,11 @@ fn was_wet(rain: &Rain, hour: usize) -> Option<f64> {
     if before.is_empty() { None } else { rain.at_most(&before).map(|odds| odds.chance.get()) }
 }
 
-fn lacks(slots: &[Slot<'_>], rain: &Rain, hour: usize) -> impl Iterator<Item = Input> {
-    let air = slots.get(hour).and_then(|slot| Air::of(slot).err());
-    let no_rain = hour > 0 && was_wet(rain, hour).is_none();
-    air.into_iter().chain(no_rain.then_some(Input::Rain))
+fn lacks(slots: &[Slot<'_>], rain: &Rain, hour: usize) -> Option<Input> {
+    match icy_glass(slots, rain, hour, LEAN) {
+        Ok((_, is_rain_unknown)) => is_rain_unknown.then_some(Input::Rain),
+        Err(input) => Some(input),
+    }
 }
 
 /// How open the sky is around the pin, on average, because a car stands somewhere near it.

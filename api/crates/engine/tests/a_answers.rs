@@ -271,6 +271,24 @@ fn dry_air_leaves_no_frost_unless_rain_wet_the_glass() {
 }
 
 #[test]
+fn a_guess_that_it_rained_before_now_is_named() {
+    let early = "2026-12-10T05:20:00Z";
+    let ask = |temp_c| {
+        let mut near = calm(at(early));
+        change(&mut near, 0..6, |h| {
+            (h.temp_c, h.humidity, h.wind_ms) = (exactly(temp_c), exactly(0.5), exactly(1.0));
+            (h.cloud, h.low_cloud) = (exactly(0.0), exactly(0.0));
+        });
+        ask(early, &near, None, None).remove(1)
+    };
+    // Dry air, so only water that is already on the glass can freeze. Nobody said whether there is any.
+    let cold = ask(3.0);
+    assert!(matches!(cold.say, Some(Say::WindscreenIcy { .. })));
+    assert_eq!(cold.missing, [Input::Rain]);
+    assert_eq!(ask(12.0).missing, [], "it makes no difference");
+}
+
+#[test]
 fn a_windscreen_answer_needs_the_whole_balance() {
     let gone: [(Input, Edit); 4] = [
         (Input::Temperature, |h| h.temp_c = None),
