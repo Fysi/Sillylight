@@ -29,8 +29,8 @@
 
     <!-- The hours ahead -->
     <string name="now_ribbon">The hours ahead.</string>
-    <string name="now_ribbon_degrees">%1$d to %2$d degrees.</string>
-    <string name="now_ribbon_rain">Rain is likeliest at %2$s, %1$d%%.</string>
+    <string name="now_ribbon_degrees">Between %1$s and %2$s.</string>
+    <string name="now_ribbon_rain">Most likely to rain: %2$s, %1$d%%.</string>
     <string name="now_ribbon_peak">%1$d%% rain</string>
     <string name="now_ribbon_hint">Drag the day</string>
     <string name="now_earlier">An hour earlier</string>

@@ -239,15 +239,16 @@ internal fun About(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
     Credits(sources.distinctBy { it.id })
 }
 
+/** The server has a sentence of its own for a missing check, and one is enough. If it words it differently one day, there are two. */
+internal val Screen.Shown<Forecast>.saysToLook get() = stillSaid && value.beside.any { "official weather warnings" in it.plain }
+
 /** When there is nothing to shout about, or nobody could look. */
 @Composable
 private fun WarningsQuietly(shown: Screen.Shown<Forecast>) {
     val warnings = shown.value.warnings
     if (warnings.inForce(shown.now).isNotEmpty()) return
-    // The server has a sentence of its own for this, and one is enough. If it words it differently one day, there are two.
-    val said = shown.stillSaid && shown.value.beside.any { "official weather warnings" in it.plain }
     val status = if (warnings.statusIn(shown) == WarningStatus.Clear) R.string.now_warnings_clear else R.string.now_warnings_unknown
-    if (!said) Text(stringResource(status), style = MaterialTheme.typography.bodyMedium)
+    if (!shown.saysToLook) Text(stringResource(status), style = MaterialTheme.typography.bodyMedium)
     OutlinedButton(opensWebsite(warnings.url), ButtonDefaults.shapes()) { WarningsLink() }
 }
 

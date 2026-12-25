@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -111,13 +112,14 @@ fun PlaceScreen(
 @Composable
 private fun SearchBox(text: TextFieldState, busy: Boolean) {
     val focus = remember { FocusRequester() }
+    val searching = stringResource(R.string.place_searching)
     LaunchedEffect(focus) { focus.requestFocus() }
     TextField(
         text, Modifier.fillMaxWidth().focusRequester(focus),
         label = { Text(stringResource(R.string.place_hint)) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_place_search), contentDescription = null) },
         trailingIcon = {
-            if (busy) LoadingIndicator(Modifier.size(32.dp))
+            if (busy) LoadingIndicator(Modifier.size(32.dp).semantics { contentDescription = searching })
             else if (text.text.isNotEmpty()) IconButton({ text.clearText() }) { Icon(painterResource(R.drawable.ic_place_clear), stringResource(R.string.place_clear)) }
         },
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Search),

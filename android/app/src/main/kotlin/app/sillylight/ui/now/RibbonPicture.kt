@@ -237,8 +237,11 @@ private class Words(
             coldest?.let { add(measurer.measure("${it.tempC.middle}°", style).centredOn(lanes.x(it.at), lanes.y(it.tempC!!.p10))) }
         }
         line.hours.filter { it.rainPct != null }.maxByOrNull { it.rainPct!! }?.let {
-            add(measurer.measure(resources.getString(R.string.now_ribbon_peak, it.rainPct), style)
-                .centredOn(lanes.x(it.at + 30.minutes), lanes.rain(it.rainPct!!) - lanes.numberHeight))
+            val text = measurer.measure(resources.getString(R.string.now_ribbon_peak, it.rainPct), style)
+            // A gap has a word of its own, so this one keeps to its side of it.
+            val gap = missing { hour -> hour.rainPct != null }.lastOrNull { (_, end) -> end <= it.at }?.let { (_, end) -> lanes.x(end) } ?: 0f
+            val middle = lanes.x(it.at + 30.minutes).coerceAtLeast(gap + text.size.width / 2)
+            add(text.centredOn(middle, lanes.rain(it.rainPct!!) - lanes.numberHeight))
         }
     }
 

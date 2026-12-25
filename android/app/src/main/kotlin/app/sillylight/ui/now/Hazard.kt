@@ -98,7 +98,7 @@ private fun OfficialFirst(shown: Screen.Shown<Forecast>) {
     val status = warnings.statusIn(shown)
     Column(Modifier.padding(end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
         Button(opensWebsite(warnings.url), ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), colors = onSkyColours()) { WarningsLink() }
-        Text(
+        if (titles.isNotEmpty() || !shown.saysToLook) Text(
             stringResource(
                 when {
                     titles.isNotEmpty() -> if (status == WarningStatus.Active) R.string.now_warnings_active else R.string.now_warnings_stale

@@ -169,7 +169,7 @@ private fun summary(hand: DayHand): String {
     return remember(line, resources) {
         listOfNotNull(
             resources.getString(R.string.now_ribbon),
-            if (degrees.isEmpty()) null else resources.getString(R.string.now_ribbon_degrees, degrees.min(), degrees.max()),
+            if (degrees.isEmpty()) null else resources.getString(R.string.now_ribbon_degrees, resources.degrees(degrees.min()), resources.degrees(degrees.max())),
             peak,
         ).joinToString(" ")
     }

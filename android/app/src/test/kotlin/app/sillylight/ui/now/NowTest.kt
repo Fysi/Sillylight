@@ -46,6 +46,7 @@ import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Place
 import app.sillylight.core.api.PlaceKind
 import app.sillylight.core.api.Receipts
+import app.sillylight.core.api.Sentence
 import app.sillylight.core.api.Sky
 import app.sillylight.core.api.WarningStatus
 import app.sillylight.core.load.Screen
@@ -97,13 +98,14 @@ class NowTest {
         ) { Now(state, lookUp, knocks = knocks) }
     }
 
-    private fun texts(): List<String> {
-        compose.onNode(hasScrollAction()).performScrollToIndex(1)
+    /** A list only has what is near. From its second item on that is everything but the hero. */
+    private fun texts(from: Int = 1): List<String> {
+        compose.onNode(hasScrollAction()).performScrollToIndex(from)
         return compose.texts()
     }
 
     private fun reads(text: String) = texts().let { all -> assertTrue("$text is not in\n$all", all.any { text in it }) }
-    private fun doesNotRead(text: String) = texts().let { all -> assertTrue("$text is in\n$all", all.none { text in it }) }
+    private fun doesNotRead(text: String) = (texts(from = 0) + texts()).let { all -> assertTrue("$text is in\n$all", all.none { text in it }) }
 
     private val ribbon: SemanticsNodeInteraction get() = compose.onNode(isRibbon)
     private val spoken get() = ribbon.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
@@ -305,7 +307,7 @@ class NowTest {
     @Test fun `the same with TalkBack, over midnight, and it says what the picture shows`() {
         show(everything)
         val said = ribbon.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
-        assertEquals("The hours ahead. 1 to 9 degrees. Rain is likeliest at Today, 7pm, 85%.", said)
+        assertEquals("The hours ahead. Between 1° and 9°. Most likely to rain: Today, 7pm, 85%.", said)
         turnTo(15)
         assertTrue(spoken, spoken.startsWith("Tomorrow, 12am: "))
         assertEquals("only a finger feels ticks", emptyList<HapticFeedbackType>(), felt)
@@ -361,6 +363,26 @@ class NowTest {
     @Test fun `not being able to check for warnings is not the same as none`() {
         show(everything.copy(forecast = fresh(forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.Unknown)))))
         reads("We have no recent check of the official warnings")
+    }
+
+    @Test fun `the server's sentence about that is enough, on a day like any other and in a hazard`() {
+        val line = "We could not check for official weather warnings, so please look for yourself."
+        val unchecked = forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.NotConfigured), beside = listOf(Sentence(line, line)))
+        var mood by mutableStateOf(Mood.Plain)
+        compose.setContent { Now(everything.copy(forecast = fresh(unchecked.copy(mood = mood)))) }
+        for (next in listOf(Mood.Plain, Mood.Hazard)) {
+            mood = next
+            reads(line)
+            doesNotRead("We have no recent check")
+        }
+    }
+
+    @Test fun `titles from an earlier check never stand there as if they were in force`() {
+        val line = "We could not check for official weather warnings, so please look for yourself."
+        val earlier = warned.copy(status = WarningStatus.Stale)
+        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, warnings = earlier, beside = listOf(Sentence(line, line))))))
+        compose.onNodeWithText("Yellow warning of wind").assertIsDisplayed()
+        compose.onNodeWithText("Official warnings that were in force when we last managed to check").assertIsDisplayed()
     }
 
     @Test fun `an old copy does not promise that there are no warnings`() {

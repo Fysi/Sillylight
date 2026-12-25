@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Paints the sky edge to edge. [textBottom] is the fraction of the height that bare white text covers, and [visible]
- * the fraction that nothing lies on top of. All three are read while drawing, so dragging the day, measuring the text
+ * the fraction that nothing lies on top of. The weather is [moving] while there is enough of it to see. All are read while drawing, so dragging the day, measuring the text
  * and scrolling never recompose anything.
  *
  * Android 13 and up get the shader. Android 12, and any phone whose driver rejects the shader, get a gradient made from
@@ -52,13 +52,14 @@ fun SkyBackground(
     textBottom: () -> Float,
     modifier: Modifier = Modifier,
     visible: () -> Float = { 1f },
+    moving: () -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val shader = remember(context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) loadSkyShader(context) else null
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {
-        ShaderSky(shader, state, textBottom, visible, modifier)
+        ShaderSky(shader, state, textBottom, visible, moving, modifier)
     } else {
         GradientSky(state, textBottom, modifier)
     }
@@ -71,9 +72,10 @@ private fun ShaderSky(
     state: () -> SkyState,
     textBottom: () -> Float,
     visible: () -> Float,
+    moving: () -> Boolean,
     modifier: Modifier,
 ) {
-    val seconds = rememberSkySeconds(running = { visible() > 0f })
+    val seconds = rememberSkySeconds(moving)
     val brush = remember(shader) { ShaderBrush(shader) }
     Spacer(
         modifier.fillMaxSize().drawBehind {
@@ -98,8 +100,8 @@ internal fun rememberSkySeconds(running: () -> Boolean): FloatState {
     val currentRunning by rememberUpdatedState(running)
     LaunchedEffect(Unit) {
         // "Remove animations" in the accessibility settings arrives here as a scale of zero.
-        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-        snapshotFlow { currentRunning() }.collectLatest { run ->
+        val motion = currentCoroutineContext()[MotionDurationScale]
+        snapshotFlow { currentRunning() && motion?.scaleFactor != 0f }.collectLatest { run ->
             var last = -1L
             while (run) withInfiniteAnimationFrameMillis { now ->
                 if (last < 0) last = now

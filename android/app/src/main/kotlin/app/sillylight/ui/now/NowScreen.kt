@@ -190,7 +190,12 @@ private fun BoxWithConstraintsScope.SkyAndSheet(
     val list = rememberLazyListState()
     val corner = with(density) { 28.dp.toPx() }
     val heroGone by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > textHeight / 2 } }
-    SkyBackground(sky, { textBottom.toFloat() / screenHeight }, visible = { (clock + list.sheetTop(screenHeight) + corner) / screenHeight })
+    SkyBackground(
+        sky, { textBottom.toFloat() / screenHeight },
+        visible = { (clock + list.sheetTop(screenHeight) + corner) / screenHeight },
+        // With the sheet at the top only the strip behind the clock is left.
+        moving = { list.sheetTop(screenHeight) > 0 },
+    )
     LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)), list) {
         item { Hero(state, hand, doors, Modifier.onSizeChanged { textHeight = it.height }) }
         // The strip where the sun lives: from the end of the text down to the horizon.
