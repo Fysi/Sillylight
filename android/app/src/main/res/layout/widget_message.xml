@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before the first drawing, and if one ever fails. It lies on a home screen, so there is no window behind it to overdraw. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:gravity="center"
+    android:padding="12dp"
+    android:text="@string/widget_refresh"
+    android:textColor="?android:attr/textColorPrimary"
+    android:theme="@android:style/Theme.DeviceDefault.DayNight"
+    tools:ignore="Overdraw" />

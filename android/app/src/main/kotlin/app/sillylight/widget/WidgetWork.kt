@@ -1,0 +1,76 @@
+package app.sillylight.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import app.sillylight.container
+import app.sillylight.core.api.Reply
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.toJavaDuration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Android calls it when a widget is put on a home screen, after a restart, and when the last widget is taken off. */
+class ForecastWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = ForecastWidget()
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        val hourly = PeriodicWorkRequestBuilder<WidgetWork>(1, TimeUnit.HOURS)
+            .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(HOURLY, ExistingPeriodicWorkPolicy.KEEP, hourly)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        with(WorkManager.getInstance(context)) {
+            cancelUniqueWork(HOURLY)
+            cancelUniqueWork(NEXT_CHANGE)
+        }
+    }
+}
+
+/** Runs about once an hour while there is a widget, and when what it shows stops being true. */
+class WidgetWork(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        applicationContext.askForForecast()
+        applicationContext.redrawWidgets()
+        // Without a new forecast the next hour tries again.
+        return Result.success()
+    }
+}
+
+/** This may replace the very work that asked for the drawing, which has nothing left to do by then. */
+internal fun Context.redrawWidgetsIn(time: Duration) {
+    val next = OneTimeWorkRequestBuilder<WidgetWork>().setInitialDelay(time.toJavaDuration()).build()
+    WorkManager.getInstance(this).enqueueUniqueWork(NEXT_CHANGE, ExistingWorkPolicy.REPLACE, next)
+}
+
+/** Into the copy that the app keeps, unless that one is new enough. */
+internal suspend fun Context.askForForecast(): Unit = with(container) {
+    val cell = whereabouts.value.value.place?.cell ?: return
+    val question = api.forecast(cell)
+    val copy = withContext(Dispatchers.IO) { replies.load(question.key, question.serializer, clock.now()) }
+    if (copy != null && clock.now() - copy.at < NEW_ENOUGH) return
+    val reply = question.ask() as? Reply.Ok ?: return
+    // Somebody may have deleted their data or gone elsewhere while we waited.
+    if (whereabouts.value.value.place?.cell == cell) withContext(Dispatchers.IO) { replies.save(question.key, reply.text, clock.now()) }
+}
+
+/** Two of these can run within an hour, and one question is enough. */
+private val NEW_ENOUGH = 50.minutes
+
+private const val HOURLY = "widget hourly"
+private const val NEXT_CHANGE = "widget next change"
