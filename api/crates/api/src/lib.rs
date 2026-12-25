@@ -10,6 +10,7 @@ mod dto;
 mod extract;
 mod gather;
 pub mod jobs;
+mod mistake;
 pub mod problem;
 mod routes;
 

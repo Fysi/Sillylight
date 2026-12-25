@@ -185,6 +185,51 @@ async fn what_the_caller_can_fix_comes_with_its_fix() {
 }
 
 #[tokio::test]
+async fn a_missing_field_is_named() {
+    let api = Api::new();
+    let token = api.install().await;
+    let mut endless = afternoon();
+    endless["window"].as_object_mut().unwrap().remove("to");
+    for (reply, status, name) in [
+        (api.get("/v1/forecast?lat=42.5").await, 400, "lon"),
+        (api.post("/v1/places/search", json!({"text": "Greenwich"})).await, 422, "region"),
+        (api.post("/v1/patches/preview", json!({"pin": {"lat": 42.5}})).await, 422, "lon"),
+        (api.call("POST", "/v1/moments", Some(&token), Some(endless)).await, 422, "to"),
+    ] {
+        let said = (reply.status.as_u16(), reply.json["detail"].as_str().unwrap());
+        assert_eq!(said, (status, format!("`{name}` is missing").as_str()));
+    }
+}
+
+/// It can be a pin or a postcode, and clients log problems. Some of these imitate serde's own words, so that nobody
+/// takes those apart to find a name.
+#[tokio::test]
+async fn an_unknown_field_or_value_is_not_repeated() {
+    let api = Api::new();
+    for sent in ["SE108XJ", "missing field `SE108XJ`", "x: missing field `SE108XJ`", "`, expected `SE108XJ`"]
+    {
+        let in_url: String = sent.bytes().map(|byte| format!("%{byte:02X}")).collect();
+        let forecast = async |more: &str| api.get(&format!("/v1/forecast?{HERE}&{more}")).await;
+        let search = json!({"region": "xx", "text": "Greenwich", sent: 1});
+        let nested = json!({"pin": {"lat": 42.5, "lon": -35.5, sent: 1}});
+        let roof = json!({"pin": {"lat": 42.5, "lon": -35.5}, "standing_on": sent});
+        for (reply, instead) in [
+            (forecast(&format!("{in_url}=1")).await, "`lat`, `lon`, `voice`, `locale`"),
+            (forecast(&format!("voice={in_url}")).await, "`witty`, `plain`"),
+            (api.post("/v1/places/search", search).await, "`text`, `region`"),
+            (api.post("/v1/patches/preview", nested).await, "`lat`, `lon`"),
+            (api.post("/v1/patches", roof).await, "`ground`, `roof`"),
+            (api.post("/v1/patches", json!({"pin": sent})).await, "documented fields"),
+            (api.post("/v1/patches", json!({"pin": {"lat": sent, "lon": 0}})).await, "documented fields"),
+        ] {
+            let detail = reply.json["detail"].as_str().unwrap();
+            assert!(reply.status.is_client_error() && detail.contains(instead), "{instead}: {detail}");
+            assert!(!reply.json.to_string().contains("SE10"), "{detail}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn the_outlook_can_fail_without_taking_the_answers_with_it() {
     let api = Api::made_of(Testland::default(), TestOutlook { down: true }, Limits::default());
     assert_eq!(api.get(&format!("/v1/outlook?{HERE}")).await.status, StatusCode::BAD_GATEWAY);
