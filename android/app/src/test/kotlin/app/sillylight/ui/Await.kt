@@ -1,8 +1,10 @@
 package app.sillylight.ui
 
 import android.os.Looper
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlin.time.toJavaDuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,7 +21,8 @@ fun <T> StateFlow<T>.await(what: String, wanted: (T) -> Boolean): T {
     CoroutineScope(Dispatchers.Main + watching).launch { collect {} }
     val started = TimeSource.Monotonic.markNow()
     while (true) {
-        shadowOf(Looper.getMainLooper()).idle()
+        // Time passes there only when it is told to, and a view model may wait on purpose.
+        shadowOf(Looper.getMainLooper()).idleFor(5.milliseconds.toJavaDuration())
         value.takeIf(wanted)?.let { found ->
             watching.cancel()
             return found

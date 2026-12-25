@@ -57,10 +57,9 @@ import app.sillylight.ui.common.words
  */
 @Composable
 internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
-    // The same in both themes, because the clock and the battery are white on this screen.
     val dark = seriousColour()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        LazyColumn(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+        LazyColumn(Modifier.behindTheClock { dark }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             item {
                 Surface(color = dark, contentColor = Color.White) {
                     OnSky {
@@ -72,7 +71,7 @@ internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
             }
             item {
                 Box(Modifier.fillMaxWidth(), Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = 640.dp).padding(20.dp), Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.widthIn(max = 640.dp).padding(sheetPadding()), Arrangement.spacedBy(12.dp)) {
                         ScreenState(state.forecast, doors.refresh) { shown ->
                             if (shown.stillSaid) Beside(shown.value)
                             HoursWrittenOut(shown)

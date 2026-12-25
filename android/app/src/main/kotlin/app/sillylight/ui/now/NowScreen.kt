@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -134,7 +139,7 @@ private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpa
     // Not the sky itself but the colour that grows from it, which changes a few times a day.
     val seed by remember(hand, drawn) { derivedStateOf { skyPalette(skyNow()).seed.toArgb() } }
     SillylightTheme(seed, wallpaperColours) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().behindTheClock { skyPalette(skyNow()).zenith.toColor() }) {
             if (maxWidth >= 800.dp && maxHeight >= 480.dp) {
                 // Behind both, so that the clock and the battery lie on the sky across the whole width.
                 Row(Modifier.fillMaxSize().drawBehind { drawRect(skyPalette(skyNow()).zenith.toColor()) }) {
@@ -146,7 +151,7 @@ private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpa
                             .padding(top = 8.dp),
                         shape = SHEET, color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        LazyColumn(contentPadding = PaddingValues(20.dp)) { item { Rest(state, sky, hand, doors) } }
+                        LazyColumn(contentPadding = sheetPadding()) { item { Rest(state, sky, hand, doors) } }
                     }
                 }
             } else {
@@ -157,6 +162,16 @@ private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpa
             }
         }
     }
+}
+
+/**
+ * The clock and the battery are white on this screen. On a wide one the clock lies on the shell's rail, to the left of
+ * where this screen begins, and has to be readable there too.
+ */
+@Composable
+internal fun Modifier.behindTheClock(colour: () -> Color): Modifier {
+    val clock = WindowInsets.safeDrawing.getTop(LocalDensity.current).toFloat()
+    return drawBehind { drawRect(colour(), Offset(-size.width, 0f), Size(2 * size.width, clock)) }
 }
 
 private val SHEET = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -184,11 +199,18 @@ private fun BoxWithConstraintsScope.SkyAndSheet(
             val rest = with(density) { (screenHeight - textBottom / TEXT_BAND).toInt().coerceAtLeast(0).toDp() }
             Surface(Modifier.fillParentMaxWidth().heightIn(min = rest), shape = SHEET, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Box(contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(20.dp)) { sheet(heroGone) }
+                    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(sheetPadding())) { sheet(heroGone) }
                 }
             }
         }
     }
+}
+
+/** Clear of a cutout at the side, and of the bar at the bottom where the shell has no bar of its own. */
+@Composable
+internal fun sheetPadding(): PaddingValues {
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    return sides.add(WindowInsets(20.dp, 20.dp, 20.dp, 20.dp)).asPaddingValues()
 }
 
 /** How far down the list the sheet begins. It is the third item. */

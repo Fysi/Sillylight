@@ -114,7 +114,7 @@ private fun SearchBox(text: TextFieldState, busy: Boolean) {
     LaunchedEffect(focus) { focus.requestFocus() }
     TextField(
         text, Modifier.fillMaxWidth().focusRequester(focus),
-        placeholder = { Text(stringResource(R.string.place_hint)) },
+        label = { Text(stringResource(R.string.place_hint)) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_place_search), contentDescription = null) },
         trailingIcon = {
             if (busy) LoadingIndicator(Modifier.size(32.dp))
@@ -136,6 +136,7 @@ private fun Say(words: String) =
 private fun HereRow(phone: MyLocation) = SegmentedListItem(
     onClick = phone.find,
     shapes = ListItemDefaults.segmentedShapes(0, 1),
+    colors = rowColours(),
     enabled = !phone.looking,
     leadingContent = {
         if (phone.looking) LoadingIndicator(Modifier.size(24.dp))
@@ -167,6 +168,7 @@ private fun PlaceRows(places: List<Place>, onChoose: (Place) -> Unit, onForget: 
             SegmentedListItem(
                 onClick = { onChoose(place) },
                 shapes = ListItemDefaults.segmentedShapes(n, places.size),
+                colors = rowColours(),
                 supportingContent = kind?.takeIf { onForget == null }?.let { { Text(stringResource(it)) } },
                 trailingContent = onForget?.let {
                     {
@@ -179,6 +181,9 @@ private fun PlaceRows(places: List<Place>, onChoose: (Place) -> Unit, onForget: 
         }
     }
 }
+
+@Composable
+private fun rowColours() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
 
 private val PlaceKind.words: Int?
     get() = when (this) {
