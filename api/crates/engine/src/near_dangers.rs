@@ -35,7 +35,7 @@ pub enum Danger {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Met {
     pub danger: Danger,
-    /// The first stretch of hours that meet it.
+    /// A stretch of hours that meet it.
     pub window: Between,
     /// The hour it is at its worst.
     pub peak: UnixTime,
@@ -46,7 +46,7 @@ pub struct Met {
 /// What the next 24 hours hold.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dangers {
-    /// Worst first.
+    /// By kind, and the worst stretch of each kind first.
     pub met: Vec<Met>,
     /// Inputs without which a hazard cannot be ruled out, each once.
     pub unknown: Vec<Input>,
@@ -195,22 +195,27 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
                 Err(input) => found.lacks(*input),
             }
         }
-        found.met.extend(stretch_that_meets(check, &slots, &values));
+        found.met.extend(stretches_that_meet(check, &slots, &values));
     }
     found.add_day_rain(near, &slots);
     found.met.sort_by_key(|met| met.danger);
     found
 }
 
-fn stretch_that_meets(check: &Check, slots: &[&Slot<'_>], values: &[Result<f64, Input>]) -> Option<Met> {
+/// Worst first: a small chance of snow tonight must not hide a big one in the morning.
+fn stretches_that_meet(check: &Check, slots: &[&Slot<'_>], values: &[Result<f64, Input>]) -> Vec<Met> {
     let meets = |value: &Result<f64, Input>| value.as_ref().is_ok_and(|v| check.meets(*v));
-    let run = runs(values, GAP_H, meets).into_iter().next()?;
-    let window = Between::new(slots.get(run.start)?.at, slots.get(run.end.checked_sub(1)?)?.end());
-    let known = slots.iter().zip(values).filter_map(|(slot, value)| Some((slot.at, (*value).ok()?)));
-    let (peak, worst) = known
-        .filter(|(at, _)| window.contains(*at))
-        .reduce(|a, b| if check.badness(b.1) > check.badness(a.1) { b } else { a })?;
-    Some(Met { danger: check.danger, window, peak, worst })
+    let known = || slots.iter().zip(values).filter_map(|(slot, value)| Some((slot.at, (*value).ok()?)));
+    let stretch = |run: std::ops::Range<usize>| {
+        let window = Between::new(slots.get(run.start)?.at, slots.get(run.end.checked_sub(1)?)?.end());
+        let (peak, worst) = known()
+            .filter(|(at, _)| window.contains(*at))
+            .reduce(|a, b| if check.badness(b.1) > check.badness(a.1) { b } else { a })?;
+        Some(Met { danger: check.danger, window, peak, worst })
+    };
+    let mut met: Vec<Met> = runs(values, GAP_H, meets).into_iter().filter_map(stretch).collect();
+    met.sort_by(|a, b| check.badness(b.worst).total_cmp(&check.badness(a.worst)));
+    met
 }
 
 impl Dangers {

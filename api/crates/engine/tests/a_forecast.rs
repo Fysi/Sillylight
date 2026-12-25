@@ -144,6 +144,19 @@ fn unlikely_rain_is_possible_and_vague_rain_is_showers() {
 }
 
 #[test]
+fn a_likely_night_is_never_called_possible() {
+    // As at 57.05, -3.04 on 25 December 2026: no waking hour is likely to be wet, but the night they follow is.
+    let noon = "2026-12-10T12:00:00Z";
+    let brief = brief_with(noon, |near| {
+        change(near, 11..12, |h| h.rain = hourly(0.30));
+        change(near, 12..19, |h| h.rain = hourly(0.35));
+        change(near, 19..20, |h| h.rain = hourly(0.40));
+        near.windows.push(window(at(noon).plus(12 * HOUR), 6, 0.80));
+    });
+    assert_eq!(brief.headline, Say::RainLikely { starts: hours(noon, 11, 13), chance: pct(80) });
+}
+
+#[test]
 fn a_chance_that_reads_the_same_is_called_the_same() {
     let say = |p| brief_with(NOON, |near| odds(near, &[0.0, 0.0, 0.0, p])).headline;
     let starts = hours(NOON, 2, 4);
@@ -284,6 +297,52 @@ fn a_danger_with_a_short_break_is_one_stretch() {
     };
     assert_eq!(foggy([3, 6]), Say::Fog { window: hours(NOON, 3, 7) });
     assert_eq!(foggy([3, 7]), Say::Fog { window: hours(NOON, 3, 4) });
+}
+
+#[test]
+fn a_small_danger_soon_does_not_hide_a_big_one_later() {
+    // The Met Office gave 11% and then up to 94% for snow at 56.34, -4.63 on 25 December 2026.
+    let snow = brief_with(NOON, |near| {
+        change(near, 3..4, |h| h.snow = chance(0.11));
+        change(near, 18..21, |h| h.snow = chance(0.94));
+    });
+    let snows = |from, to, percent| Say::Snow { window: hours(NOON, from, to), chance: pct(percent) };
+    assert_eq!((snow.headline, snow.chance), (snows(18, 21, 95), Some(pct(95))));
+    assert_eq!(snow.beside[0], snows(3, 4, 10), "the first one is still told");
+
+    let wind = brief_with(NOON, |near| {
+        change(near, 2..3, |h| h.gust_ms = exactly(21.0));
+        change(near, 20..21, |h| h.gust_ms = exactly(30.0));
+    });
+    let gusts = |gust_ms, hour| Say::StrongWind { gust_ms, peak: at(NOON).plus(hour * HOUR) };
+    assert_eq!((wind.headline, &wind.beside[0]), (gusts(30.0, 20), &gusts(21.0, 2)));
+}
+
+#[test]
+fn one_night_of_ice_is_told_once() {
+    let ice = |now: &str, first: usize, second: usize| {
+        let brief = brief_with(now, |near| {
+            change(near, first..first + 1, |h| h.temp_c = exactly(-1.0));
+            change(near, second..second + 1, |h| h.temp_c = exactly(-3.0));
+        });
+        let told = std::iter::once(brief.headline).chain(brief.beside);
+        told.filter(|say| matches!(say, Say::Ice { .. })).collect::<Vec<_>>()
+    };
+    let night = |t| Say::Ice { night: at(t) };
+    // 6pm, and worse at 1am.
+    assert_eq!(ice("2026-12-10T16:00:00Z", 2, 9), [night("2026-12-10T23:59:59Z")]);
+    // At 1am, and worse at 11pm: that is another night.
+    let both = [night("2026-12-10T23:00:00Z"), night("2026-12-10T01:00:00Z")];
+    assert_eq!(ice("2026-12-10T01:00:00Z", 0, 22), both);
+}
+
+#[test]
+fn a_gale_leads_over_a_slim_chance_of_thunder() {
+    let brief = brief_with(NOON, |near| {
+        change(near, 3..4, |h| (h.lightning, h.gust_ms) = (chance(0.06), exactly(31.0)));
+    });
+    assert_eq!(brief.headline, Say::StrongWind { gust_ms: 31.0, peak: at(NOON).plus(3 * HOUR) });
+    assert_eq!(brief.beside[0], Say::Thunder { window: hours(NOON, 3, 4), chance: pct(5) });
 }
 
 #[test]

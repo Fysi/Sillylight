@@ -8,10 +8,12 @@ use crate::{
     near_rain::{Odds, Rain, shown},
     voice::warning_in_force,
 };
-use sl_core::{
-    Between, Chance, Hour, Input, Mood, NearForecast, Probability, Say, UnixTime, Warnings, time::HOUR,
+use sl_core::{Between, Hour, Input, Mood, NearForecast, Probability, Say, UnixTime, Warnings, time::HOUR};
+use std::{
+    collections::HashSet,
+    mem::{Discriminant, discriminant},
+    ops::Range,
 };
-use std::ops::Range;
 
 /// The sentence covers this many waking hours. A dry one may reach further.
 const LOOK_AWAKE_H: usize = 12;
@@ -27,7 +29,7 @@ const LIKELY: u8 = 50;
 const LONG_H: usize = 6;
 /// Fewer waking hours than this are not "all day".
 const ALL_DAY_H: usize = 6;
-/// A danger less likely than this gives way to rain that is likely, and stands beside it.
+/// A danger less likely than this gives way to other dangers and to rain that is likely, and stands beside them.
 const SLIM: f64 = 0.30;
 
 /// A fact fit to lead, with the odds behind it and the moment it stops being true.
@@ -50,19 +52,39 @@ pub fn leads(
     let rain = RainLead::new(scene, near, &slots).choose(mood != Mood::Hazard);
     let is_likely =
         rain.as_ref().is_some_and(|lead| lead.odds.is_some_and(|odds| shown(odds.chance) > LIKELY));
-    let gives_way = |met: &&Met| is_likely && met.is_slim();
+    let (slim, grave): (Vec<&Met>, Vec<&Met>) = found.met.iter().partition(|met| met.is_slim());
     let danger = |met: &Met| danger_lead(scene, near, met);
 
     let mut leads: Vec<Lead> = Vec::new();
     if warning_in_force(warnings) {
         leads.push(Lead { say: Say::WarningInForce, odds: None, until: warnings.active_until });
     }
-    leads.extend(found.met.iter().filter(|met| !gives_way(met)).filter_map(danger));
-    leads.extend(rain);
-    leads.extend(found.met.iter().filter(gives_way).filter_map(danger));
+    leads.extend(grave.into_iter().filter_map(danger));
+    let slim = slim.into_iter().filter_map(danger);
+    if is_likely {
+        leads.extend(rain.into_iter().chain(slim));
+    } else {
+        leads.extend(slim.chain(rain));
+    }
+    let mut told = HashSet::new();
+    leads.retain(|lead| lead.day(scene).is_none_or(|day| told.insert(day)));
     let mut leads = leads.into_iter();
     let first = leads.next().unwrap_or_else(|| nothing_to_say(&slots, found));
     (first, leads.collect())
+}
+
+impl Lead {
+    /// The kind of danger and the day, or night, that it names. Its worst hour stands for all the others then, so
+    /// a second line would only repeat it. `None` for what names its hours.
+    fn day(&self, scene: Scene<'_>) -> Option<(Discriminant<Say>, i64)> {
+        let day = match self.say {
+            Say::StrongWind { peak: t, .. } | Say::Heat { day: t, .. } | Say::Cold { day: t, .. } => t,
+            // From noon to noon.
+            Say::Ice { night } => night.plus(NOON * HOUR),
+            _ => return None,
+        };
+        Some((discriminant(&self.say), scene.clock.local_day(day)))
+    }
 }
 
 /// Nothing is wrong that anyone can see, but it cannot be called dry either.
@@ -155,7 +177,7 @@ impl<'a> RainLead<'a> {
             return self
                 .all_day(&run)
                 .or_else(|| self.easing(&run).filter(|_| may_comfort))
-                .or_else(|| self.starting(&run, |starts, chance| Say::RainLikely { starts, chance }));
+                .or_else(|| self.starting(&run));
         }
         if let Some(showers) = window(LIKELY) {
             return Some(showers);
@@ -163,9 +185,7 @@ impl<'a> RainLead<'a> {
         let possible = above(POSSIBLE);
         let (first, last) = (possible.first(), possible.last());
         match first.zip(last).map(|(first, last)| first.start..last.end) {
-            Some(run) if run.len() <= LONG_H => {
-                self.starting(&run, |starts, chance| Say::RainPossible { starts, chance })
-            }
+            Some(run) if run.len() <= LONG_H => self.starting(&run),
             Some(run) => self.showers(&run),
             None => window(POSSIBLE),
         }
@@ -210,7 +230,7 @@ impl<'a> RainLead<'a> {
 
     /// Rain with a start. It is as wide as the hourly odds are unsure: from the first hour that has a fifth of the
     /// peak chance to the first that has four fifths.
-    fn starting(&self, run: &Range<usize>, say: fn(Between, Chance) -> Say) -> Option<Lead> {
+    fn starting(&self, run: &Range<usize>) -> Option<Lead> {
         let (peak, highest) = self.peak(run)?;
         let reaches = |share: f64| {
             let is_below = |hour: &usize| self.rain.in_hour(*hour).is_none_or(|p| p.get() < share * highest);
@@ -224,8 +244,12 @@ impl<'a> RainLead<'a> {
             return self.showers(&(starts.start..run.end));
         }
         let odds = self.rain.at_least(&(starts.start..run.end.max(starts.end)))?;
-        let starts = self.rain.between(&starts);
-        Some(Lead { say: say(starts, odds.chance.into()), odds: Some(odds), until: Some(starts.to) })
+        let (starts, chance) = (self.rain.between(&starts), odds.chance.into());
+        // A window published for the night before can be likelier than any hour that people are awake.
+        let is_likely = shown(odds.chance) > LIKELY;
+        let say =
+            if is_likely { Say::RainLikely { starts, chance } } else { Say::RainPossible { starts, chance } };
+        Some(Lead { say, odds: Some(odds), until: Some(starts.to) })
     }
 
     fn showers(&self, hours: &Range<usize>) -> Option<Lead> {
@@ -261,7 +285,7 @@ impl<'a> RainLead<'a> {
     /// Nothing is likely, yet nobody can promise three dry hours: the wettest hour, with its small chance.
     fn least(&self) -> Option<Lead> {
         let (peak, _) = self.peak(&self.look)?;
-        self.starting(&(peak..peak + 1), |starts, chance| Say::RainPossible { starts, chance })
+        self.starting(&(peak..peak + 1))
     }
 
     fn is_above(&self, limit: u8, hour: usize) -> bool {
