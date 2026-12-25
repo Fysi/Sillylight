@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "worker"]
 
 [workspace.package]
 version = "0.1.0"
@@ -39,7 +39,8 @@ tower = { version = "0.5.3", default-features = false, features = ["util"] }
 tower-service = "0.3"
 utoipa = { version = "6.0.0", default-features = false, features = ["macros"] }
 utoipa-axum = "0.3.0"
-# Must equal the installed worker-build. 0.10.0 ends the whole process on a panic, so stay here until that is settled.
+# The only place that names this version: worker/scripts/build.mjs reads it and installs the worker-build to match.
+# 0.10.0 ends the whole process on a panic, so stay here until that is settled.
 worker = { version = "=0.9.0", features = ["http", "axum", "d1", "queue"] }
 
 [workspace.lints.rust]

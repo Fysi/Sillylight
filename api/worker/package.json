@@ -1,0 +1,25 @@
+{
+  "name": "sillylight-weather-worker",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs ship",
+    "dev": "node scripts/build.mjs ship && wrangler d1 migrations apply DB --local --env staging -c wrangler.api.jsonc && wrangler dev --env staging -c wrangler.api.jsonc -c wrangler.jobs.jsonc",
+    "deploy": "node scripts/deploy.mjs",
+    "openapi": "node scripts/openapi.mjs",
+    "test": "tsc -p . && node scripts/build.mjs test ship && vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@seriousme/openapi-schema-validator": "2.12.0",
+    "@types/node": "22.20.8",
+    "ajv": "8.20.0",
+    "miniflare": "5.20261217.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

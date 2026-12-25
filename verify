@@ -48,13 +48,15 @@ api() {
   run test cargo test --locked --quiet
   if [[ -n $bless ]]; then run openapi openapi_bless; else run openapi openapi_check; fi
   run migrations migrations_unchanged
-  if [[ ! -d worker ]]; then
-    skip worker "no Worker yet"
-  elif [[ -n $quick ]]; then
+  local clippy_wasm=(cargo clippy --locked -p sl-worker --target wasm32-unknown-unknown --message-format short)
+  if [[ -d worker/node_modules ]]; then run openapi-valid npm --prefix worker run --silent openapi
+  else skip openapi-valid "run: npm --prefix api/worker ci"; fi
+  if [[ -n $quick ]]; then
     skip wasm "--quick"
     skip worker "--quick"
   elif rustup target list --installed | grep -qx wasm32-unknown-unknown; then
-    run wasm cargo clippy --locked -p sl-worker --target wasm32-unknown-unknown --message-format short -- -D warnings
+    run wasm "${clippy_wasm[@]}" -- -D warnings
+    run wasm-made-up "${clippy_wasm[@]}" --features made-up -- -D warnings
     if [[ -d worker/node_modules ]]; then run worker npm --prefix worker test --silent
     else skip worker "run: npm --prefix api/worker ci"; fi
   else

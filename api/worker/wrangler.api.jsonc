@@ -1,0 +1,40 @@
+// The Worker that answers requests. Deploy with `npm run deploy`, which checks the names below first.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sillylight-weather-api",
+  "main": "build/ship/index.js",
+  "compatibility_date": "2026-12-17",
+  "observability": {
+    // Queries hold somebody's cell. Invocation logs hold URLs, and the address and town of the caller.
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    // Spans hold outbound URLs and storage keys, which name places too.
+    "traces": { "enabled": false }
+  },
+  "env": {
+    "staging": {
+      "name": "sillylight-weather-api-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sillylight-weather-staging",
+          "database_id": "not-created-yet",
+          "migrations_dir": "migrations"
+        }
+      ],
+      // Its title must be sillylight-weather-cache-staging.
+      "kv_namespaces": [{ "binding": "CACHE", "id": "not-created-yet" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "sillylight-weather-staging" }],
+      "queues": { "producers": [{ "binding": "JOBS", "queue": "sillylight-weather-jobs-staging" }] },
+      // Requests per minute and caller. Cloudflare counts in each of its locations apart. The namespaces are any
+      // numbers that nothing else in the account uses.
+      "ratelimits": [
+        { "name": "ORDINARY_LIMIT", "namespace_id": "7455901", "simple": { "limit": 60, "period": 60 } },
+        { "name": "COSTLY_LIMIT", "namespace_id": "7455902", "simple": { "limit": 10, "period": 60 } }
+      ],
+      "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "sillylight-weather-staging" }]
+    }
+  }
+}
