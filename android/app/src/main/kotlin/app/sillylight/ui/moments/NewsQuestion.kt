@@ -34,12 +34,15 @@ import app.sillylight.R
 import app.sillylight.work.makeMomentsChannel
 import app.sillylight.work.mayNotifyAboutMoments
 
+/** Once, and before Android 13 there is nothing to ask for: they switched it off themselves. */
+fun mayAskAboutNews(answered: Boolean) = !answered && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
 /**
- * Asks once whether they want notifications, and says why before Android asks its own question. Afterwards, as long as
- * there are none, a quiet line and the way to the phone's settings.
+ * Nothing at all when notifications are on. When [asking], whether they want them, with the reason before Android asks
+ * its own question. Otherwise a quiet line and the way to the phone's settings.
  */
 @Composable
-fun NewsQuestion(answered: Boolean, onAnswered: () -> Unit) {
+fun News(asking: Boolean, onAnswered: () -> Unit) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(context.mayNotifyAboutMoments()) }
     // They may be coming back from the settings.
@@ -52,8 +55,7 @@ fun NewsQuestion(answered: Boolean, onAnswered: () -> Unit) {
         onAnswered()
     }
     if (allowed) return
-    // Before Android 13 there is nothing to ask for: they switched it off themselves.
-    if (!answered && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    if (asking) {
         Card(
             Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,

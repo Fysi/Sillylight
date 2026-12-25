@@ -103,10 +103,11 @@ private fun DrawScope.drawRain(rain: Rain, look: StepLook, area: Rect, seed: Int
         // Each comes out of the cloud at its own height, or the rain would hang from a straight line.
         val top = area.top - apart * (drop * 0.3819660f).mod(1f) * 1.5f
         val y = top + (area.bottom - top + length) * (seed * 0.61f + drop * 0.5698403f + fallen).mod(1f) - length
-        lines[drop * 4] = x + length * SLANT
-        lines[drop * 4 + 1] = y.coerceAtLeast(top)
+        val hidden = (top - y).coerceAtLeast(0f) // Still in the cloud.
+        lines[drop * 4] = x + (length - hidden) * SLANT
+        lines[drop * 4 + 1] = y + hidden
         lines[drop * 4 + 2] = x
-        lines[drop * 4 + 3] = (y + length).coerceAtLeast(top)
+        lines[drop * 4 + 3] = y + length
     }
     val colour = look.rain.toColor()
     if (rain.standing > 0f) {

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -45,6 +47,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -121,6 +124,8 @@ fun SkyWall(
     val focused by interactions.collectIsFocusedAsState()
     val count = versions.skies.size
     val choose by rememberUpdatedState(onChoose)
+    val current by rememberUpdatedState(chosen)
+    val haptics = LocalHapticFeedback.current
     val frame = MaterialTheme.colorScheme.primary
     val ring = MaterialTheme.colorScheme.onSurface
     val ground = MaterialTheme.colorScheme.surface
@@ -139,6 +144,18 @@ fun SkyWall(
             .then(if (hung == null) Modifier else Modifier
                 .pointerInput(grid, count) {
                     detectTapGestures { choose(grid.nearest(it.x.toDp().value, it.y.toDp().value, count)) }
+                }
+                // It begins sideways, because up and down moves the page, and may then go anywhere on the wall.
+                .pointerInput(grid, count) {
+                    var under: Int? = null // Not `current`, because a finger can cross two skies between two frames.
+                    detectHorizontalDragGestures(onDragStart = { under = current }) { finger, _ ->
+                        finger.consume()
+                        val place = grid.nearest(finger.position.x.toDp().value, finger.position.y.toDp().value, count)
+                        if (place == under) return@detectHorizontalDragGestures
+                        under = place
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        choose(place)
+                    }
                 }
                 .onKeyEvent { event ->
                     val move = grid.move(event.key) ?: return@onKeyEvent false

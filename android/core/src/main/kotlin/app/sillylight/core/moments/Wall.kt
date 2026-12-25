@@ -20,13 +20,11 @@ val SmallSky.worst: SkyStep
 val Versions.steps: Int? get() = skies.map { it.size }.distinct().singleOrNull()?.takeIf { it > 0 }
 
 /**
- * How much of a sentence about these versions is the count it opens with, like "13 of 18" or "None of the 18", so that
- * it can be set larger. 0 when it opens with something else.
+ * Where a sentence about these versions has their count, like "13 of 18" or "none of the 18", so that it can be set
+ * larger. It opens the sentence or follows a colon. Null when there is none.
  */
-fun Versions.countAtTheStart(sentence: String): Int {
-    val end = Regex("""\b$of\b""").find(sentence)?.range?.endInclusive ?: return 0
-    return if (end < LONGEST_COUNT) end + 1 else 0
-}
+fun Versions.countIn(sentence: String): IntRange? =
+    Regex("""(^|(?<=: ))(\d+ of|none of the|all) $of\b""", RegexOption.IGNORE_CASE).find(sentence)?.range
 
 /** How many versions there are of each kind, glorious first and those we know too little about last. */
 fun Versions.tally(): List<Pair<SkyStep, Int>> = skies.groupingBy { it.worst }.eachCount().toList().sortedBy { it.first }
@@ -86,7 +84,7 @@ data class WallGrid(val columns: Int, val rows: Int, val skyWidth: Float, val sk
 fun wallGrid(count: Int, steps: Int, width: Float, tallest: Float): WallGrid {
     val gap = if (count > 60) 3f else 6f
     val narrowest = maxOf(NARROWEST, steps * NARROWEST_STEP)
-    val shape = 0.95f + (steps - 1) * 0.05f // Width over height.
+    val shape = 0.78f + (steps - 1) * 0.04f // Width over height. A window is taller than it is wide.
     fun grid(columns: Int): WallGrid {
         val skyWidth = (width - gap * (columns - 1)) / columns
         return WallGrid(columns, ceil(count / columns.toFloat()).toInt(), skyWidth, skyWidth / shape, gap)
@@ -96,9 +94,6 @@ fun wallGrid(count: Int, steps: Int, width: Float, tallest: Float): WallGrid {
     // A last row that is full, or nearly, looks meant, so see if one of the next two gives that.
     return grid((first..minOf(first + 2, most)).maxBy { columns -> (count - 1).mod(columns) / (columns - 1f).coerceAtLeast(1f) })
 }
-
-/** "None of the 133" */
-private const val LONGEST_COUNT = 15
 
 private const val NARROWEST = 22f
 private const val NARROWEST_STEP = 4.5f

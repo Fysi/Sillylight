@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,10 +38,13 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextLayoutResult
 import app.sillylight.Fixtures
 import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.core.api.ApiError
+import app.sillylight.core.api.Input
 import app.sillylight.core.api.Moment
 import app.sillylight.core.api.MomentState as MomentStateOnServer
 import app.sillylight.core.api.Moments
@@ -237,6 +243,17 @@ class MomentTest {
         compose.photograph("moment-changed")
     }
 
+    @Test fun `a finger that slides over the wall picks sky after sky, and feels every one`() {
+        val hand = Hand()
+        compose.setContent { CompositionLocalProvider(LocalHapticFeedback provides hand) { Screen(state(watched)) } }
+        waitForTheWall()
+        wall.performTouchInput { swipe(topLeft + Offset(20f, 20f), topRight + Offset(-20f, 20f)) }
+        assertChosen(6)
+        assertEquals(6, hand.ticks)
+        wall.performTouchInput { swipe(topRight + Offset(-20f, 20f), topRight + Offset(-20f, 200f)) }
+        assertChosen(6)
+    }
+
     @Test fun `since their last visit it was`() {
         val before = invented(18, 2, watched.versions!!.covers.from, gloom = 0.6, stepH = 6)
         compose.setContent { Screen(state(watched).copy(before = before)) }
@@ -276,6 +293,24 @@ class MomentTest {
         texts.has("The wall of versions goes up here when we have them.")
         texts.has("We look again at 1pm.")
         texts.hasNo("chance")
+    }
+
+    @Test fun `a chance without the rain forecast says what it is made from`() {
+        val missing = watched.copy(missing = listOf(Input.Rain))
+        texts(state(missing)).has("That comes from these versions alone")
+    }
+
+    /** As the server says it once the versions agree. */
+    @Test fun `the count is as large in every headline`() {
+        val sentence = "The forecast has settled on dry: 13 of 18 versions agree."
+        compose.setContent { Screen(state(watched.copy(lines = listOf(line(sentence))))) }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText("13 of 18", substring = true)).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        val text = layouts.single()
+        val count = text.layoutInput.text.text.indexOf("13 of 18")
+        fun height(at: Int) = text.getBoundingBox(at).height
+        assertTrue("${text.layoutInput.text}", height(count) > 1.8f * height(0))
+        assertEquals("on a line of its own", text.getLineForOffset(count), text.getLineForOffset(count - 1) + 1)
     }
 
     @Test fun `a chance that nobody can work out is not there`() = texts(state(watched.copy(dryPct = null))).hasNo("chance")
@@ -343,6 +378,7 @@ class MomentTest {
         compose.setContent { Screen(state(watched).copy(answeredAboutNews = answered), onAnsweredAboutNews = { answered = true }) }
         val texts = compose.texts()
         texts.has("At most three notifications for each moment")
+        assertTrue("in sight under the wall: $texts", texts.indexOf("Shall we tell you?") < texts.indexOf("13 dry"))
         texts.hasNo("Notifications are off")
         compose.onNodeWithText("Not now").performScrollTo().performClick()
         compose.waitForIdle()

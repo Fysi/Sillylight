@@ -47,14 +47,18 @@ class WallTest {
         assertNull(versions(listOf(Dry)).copy(of = 0, skies = emptyList()).steps)
     }
 
-    @Test fun `the count that a sentence opens with can be set larger`() {
-        fun large(of: Int, sentence: String) = versions(listOf(Dry)).copy(of = of).let { sentence.take(it.countAtTheStart(sentence)) }
+    /** The sentences are the server's, from `locale-en-gb`. */
+    @Test fun `the count is found wherever the server puts it, so that it can be set larger`() {
+        fun large(of: Int, sentence: String) = versions(listOf(Dry)).copy(of = of).countIn(sentence)?.let(sentence::substring)
         assertEquals("13 of 18", large(18, "13 of 18 versions stay dry."))
         assertEquals("None of the 133", large(133, "None of the 133 versions stay dry from midday to 6pm on Saturday."))
         assertEquals("All 18", large(18, "All 18 versions stay dry from midday to 6pm on Saturday."))
-        assertEquals("", large(18, "Too close to call: 9 of 18 versions stay dry."))
-        assertEquals("", large(2, "Both versions stay dry from midday to 6pm on Saturday."))
-        assertEquals("not part of another number", "", large(18, "In 2018 it rained."))
+        assertEquals("9 of 18", large(18, "Too close to call: 9 of 18 versions stay dry."))
+        assertEquals("17 of 18", large(18, "The forecast has settled on dry: 17 of 18 versions agree. We have stopped pacing."))
+        assertEquals("all 18", large(18, "The forecast has settled on rain: all 18 versions agree."))
+        assertNull(large(2, "Both versions stay dry from midday to 6pm on Saturday."))
+        assertNull("not part of another number", large(18, "In 2018 it rained."))
+        assertNull("a date is not a count", large(18, "On 18 January it could be dry or wet."))
     }
 
     @Test fun `hours with the same weather are one spell`() {

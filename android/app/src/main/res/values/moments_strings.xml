@@ -58,6 +58,7 @@
     <string name="moments_tally_washout" tools:ignore="PluralsCandidate">%1$d washed out</string>
     <string name="moments_tally_unknown" tools:ignore="PluralsCandidate">%1$d with hours missing</string>
     <string name="moments_chance">Our own chance of it staying dry: %1$d%%.</string>
+    <string name="moments_chance_counted">That comes from these versions alone, because the rest of our rain forecast is not available.</string>
     <string name="moments_before" tools:ignore="PluralsCandidate">It was %1$d of %2$d when you last looked.</string>
     <string name="moments_no_wall">The wall of versions goes up here when we have them.</string>
     <string name="moments_look_again">We look again at %1$s.</string>

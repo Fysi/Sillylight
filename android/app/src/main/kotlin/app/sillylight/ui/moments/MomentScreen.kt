@@ -56,7 +56,7 @@ import app.sillylight.core.api.SkyStep
 import app.sillylight.core.api.Versions
 import app.sillylight.core.api.Window
 import app.sillylight.core.load.Screen
-import app.sillylight.core.moments.countAtTheStart
+import app.sillylight.core.moments.countIn
 import app.sillylight.core.moments.isOver
 import app.sillylight.core.moments.moonsUntil
 import app.sillylight.core.moments.shouldAskAgain
@@ -105,16 +105,12 @@ private fun About(
     val now = shown.now
     val versions = moment.versions?.takeIf { it.steps != null }
     val lines = if (times.stillToday(shown.at, now)) moment.lines.map { it.words } else emptyList()
-    val whereabouts = placeName(state.label, moment.cell, state.place)
-    Text(
-        // The title says when it is if they did not call it anything.
-        if (state.label?.name == null) whereabouts else span(times, moment.window, now) + "\n" + whereabouts,
-        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    // With large letters it would fill the screen, and the wall would be out of sight.
+    if (!isLarge()) WhenAndWhere(moment, state, times, now)
     when {
-        moment.isOver(now) -> Headline(stringResource(R.string.moments_over), 0)
+        moment.isOver(now) -> Headline(stringResource(R.string.moments_over))
         lines.isEmpty() -> Text(stringResource(R.string.yesterdays_words))
-        else -> Headline(lines.first(), versions?.countAtTheStart(lines.first()) ?: 0)
+        else -> Headline(lines.first(), versions?.countIn(lines.first()))
     }
     val answerFrom = moment.answerFrom
     when {
@@ -126,16 +122,23 @@ private fun About(
         }
         else -> NoWall()
     }
+    if (isLarge()) WhenAndWhere(moment, state, times, now)
+    val ahead = moment.window.from > now
+    val asking = mayAskAboutNews(state.answeredAboutNews)
+    // Where they see it: without an answer there will be no news.
+    if (ahead && asking) News(asking, onAnsweredAboutNews)
+    versions?.let { Key(it, state.before, moment.cell, times) }
     for (line in lines.drop(1)) Text(line, style = MaterialTheme.typography.bodyLarge)
-    if (moment.window.from > now) {
+    if (ahead) {
         moment.dryPct?.takeIf { pct -> lines.none { "$pct%" in it } }?.let {
             Text(stringResource(R.string.moments_chance, it), style = MaterialTheme.typography.bodyLarge)
         }
-        // What the server has said about these two already is among its lines.
+        // The server has a line about these two only when that leaves it without an answer.
+        if (Input.Rain in moment.missing && moment.dryPct != null) Text(stringResource(R.string.moments_chance_counted), style = MaterialTheme.typography.bodyLarge)
         Missing(moment.missing - setOf(Input.Versions, Input.Rain))
         // The wait has its own picture, and the server's line has the day.
         if (moment.state != State.TooFar) NextLook(moment, times, shown)
-        NewsQuestion(state.answeredAboutNews, onAnsweredAboutNews)
+        if (!asking) News(asking, onAnsweredAboutNews)
     }
     if (moment.notices.isNotEmpty()) Story(moment, times, now)
     state.problem?.let { Text(LocalResources.current.error(it), color = MaterialTheme.colorScheme.error) }
@@ -143,20 +146,35 @@ private fun About(
     Credits(moment.sources)
 }
 
-/** The server's sentence. The count it opens with, [large] letters long, is what this screen is about. */
 @Composable
-private fun Headline(sentence: String, large: Int) {
-    val huge = if (LocalDensity.current.fontScale < 1.5f) MaterialTheme.typography.displayLargeEmphasized else MaterialTheme.typography.displaySmallEmphasized
+private fun WhenAndWhere(moment: Moment, state: MomentState, times: LocalTimes, now: Instant) {
+    val whereabouts = placeName(state.label, moment.cell, state.place)
+    Text(
+        // The title says when it is if they did not call it anything.
+        if (state.label?.name == null) whereabouts else span(times, moment.window, now) + "\n" + whereabouts,
+        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The server's sentence, and in it the [count] that this screen is about. What leads up to that gets a line of its own. */
+@Composable
+private fun Headline(sentence: String, count: IntRange? = null) {
+    val huge = if (isLarge()) MaterialTheme.typography.displaySmallEmphasized else MaterialTheme.typography.displayLargeEmphasized
     val rest = MaterialTheme.typography.headlineSmall
     Text(
         buildAnnotatedString {
-            withStyle(SpanStyle(fontSize = huge.fontSize, fontWeight = huge.fontWeight, letterSpacing = huge.letterSpacing)) { append(sentence.take(large)) }
-            append(sentence.drop(large))
+            if (count == null) return@buildAnnotatedString append(sentence)
+            if (count.first > 0) appendLine(sentence.take(count.first).trimEnd())
+            withStyle(SpanStyle(fontSize = huge.fontSize, fontWeight = huge.fontWeight, letterSpacing = huge.letterSpacing)) { append(sentence.substring(count)) }
+            append(sentence.drop(count.last + 1))
         },
         Modifier.semantics { heading() },
         style = rest.copy(lineHeight = TextUnit.Unspecified),
     )
 }
+
+@Composable
+private fun isLarge() = LocalDensity.current.fontScale >= 1.5f
 
 @Composable
 private fun Wall(versions: Versions, before: Versions?, cell: CellPoint, times: LocalTimes, summary: String) {
@@ -184,6 +202,11 @@ private fun Wall(versions: Versions, before: Versions?, cell: CellPoint, times: 
             Step(R.drawable.ic_moments_chevron_right, R.string.moments_version_next, enabled = (place ?: -1) < count - 1) { chosen = (place ?: -1) + 1 }
         }
     }
+}
+
+/** What the wall shows, in words. */
+@Composable
+private fun Key(versions: Versions, before: Versions?, cell: CellPoint, times: LocalTimes) {
     Tally(versions, cell)
     if (before != null && (before.dry != versions.dry || before.of != versions.of)) {
         Text(stringResource(R.string.moments_before, before.dry, before.of), style = MaterialTheme.typography.bodyLarge)
@@ -203,14 +226,14 @@ private fun Step(icon: Int, name: Int, enabled: Boolean, onClick: () -> Unit) =
         Icon(painterResource(icon), stringResource(name))
     }
 
-/** How many skies there are of each kind, each with a sample, which makes it the key to the wall as well. */
+/** How many skies there are of each kind, each with a sample in the light of the wall, which makes it the key as well. */
 @Composable
 private fun Tally(versions: Versions, cell: CellPoint) {
-    val middle = versions.covers.from + (versions.covers.to - versions.covers.from) / 2
     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for ((step, count) in versions.tally()) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                StillSky(listOf(step), Window(middle, middle), cell, RoundedCornerShape(if (step == SkyStep.Dry) 14.dp else 6.dp), Modifier.size(36.dp))
+                val sky = List(versions.steps!!) { step }
+                StillSky(sky, versions.covers, cell, RoundedCornerShape(if (step == SkyStep.Dry) 14.dp else 6.dp), Modifier.size(36.dp))
                 val words = when (step) {
                     SkyStep.Dry -> R.string.moments_tally_dry
                     SkyStep.Damp -> R.string.moments_tally_damp
