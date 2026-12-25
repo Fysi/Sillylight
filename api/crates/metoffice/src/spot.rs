@@ -4,13 +4,10 @@ use crate::hdf5::{File, Object, Values};
 use crate::site::{Site, SiteId, SiteTable};
 use crate::time::UnixTime;
 use crate::{Error, Result, grid::LatLon};
-use serde::{Deserialize, Serialize};
 
 /// Which side of the threshold a probability refers to. It differs between parameters: rain and wind
 /// give the chance of being above, visibility and cloud base the chance of being below.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[allow(missing_docs)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
     Above,
     AtOrAbove,
@@ -40,11 +37,11 @@ impl Axis {
     /// Row that holds a percentile or threshold.
     pub fn row(&self, level: f32) -> Result<usize> {
         let (Self::Percentiles(values) | Self::Thresholds { values, .. }) = self else {
-            return Err(Error::Missing(format!("level {level}")));
+            return Err(Error::Missing("level"));
         };
         // Tight enough to tell 0.09 mm from 0.1 mm, loose enough for 32-bit rounding.
         let near = |v: &f32| (v - level).abs() <= level.abs() * 1e-4;
-        values.iter().position(near).ok_or_else(|| Error::Missing(format!("level {level}")))
+        values.iter().position(near).ok_or(Error::Missing("level"))
     }
 
     /// Unit to check against: of the thresholds if there are any, since probabilities have none.
@@ -81,7 +78,7 @@ impl<'a> SpotFile<'a> {
         let file = File::open(bytes)?;
         let children = file.root()?.children()?;
         let find = |name: &str| children.iter().find(|(n, _)| n == name).map(|(_, a)| *a);
-        let get = |name: &str| file.at(find(name).ok_or_else(|| Error::Missing(name.to_owned()))?);
+        let get = |name: &'static str| file.at(find(name).ok_or(Error::Missing(name))?);
 
         let sites = site_ids(&get("met_office_site_id")?)?;
 
@@ -99,7 +96,7 @@ impl<'a> SpotFile<'a> {
                 return Err(Error::Unsupported { what: "several data variables" });
             }
         }
-        let main = main.ok_or_else(|| Error::Missing("data variable".to_owned()))?;
+        let main = main.ok_or(Error::Missing("data variable"))?;
         if main.chunk_dims() != Some(main.dims()) {
             return Err(Error::Unsupported { what: "chunking of spot data" });
         }
@@ -130,12 +127,12 @@ impl<'a> SpotFile<'a> {
             return Err(Error::Corrupt { what: "spot data shape" });
         }
 
-        let time = |name: &str| -> Result<UnixTime> {
+        let time = |name: &'static str| -> Result<UnixTime> {
             let t = get(name)?;
             if !t.text("units")?.starts_with("seconds since 1970-01-01 00:00:00") {
                 return Err(Error::Unsupported { what: "time unit" });
             }
-            t.i64s()?.first().copied().map(UnixTime).ok_or_else(|| Error::Missing(name.to_owned()))
+            t.i64s()?.first().copied().map(UnixTime).ok_or(Error::Missing(name))
         };
         let units = match axis.units() {
             Some(u) => u.to_owned(),
@@ -143,7 +140,7 @@ impl<'a> SpotFile<'a> {
         };
         let (valid, blend) = (time("time")?, time("blend_time")?);
         let first = vec![0; main.dims().len()];
-        let chunk = main.chunk(&first)?.ok_or_else(|| Error::Missing("spot values".to_owned()))?;
+        let chunk = main.chunk(&first)?.ok_or(Error::Missing("spot values"))?;
         let values = main.read_chunk(&chunk, scratch)?;
         Ok(Self { valid, blend, units, axis, ids: sites, chunk: scratch, values, bytes })
     }
@@ -180,7 +177,7 @@ impl<'a> SpotFile<'a> {
     /// One value.
     pub fn value(&self, row: usize, site: usize) -> Result<Option<f32>> {
         if site >= self.ids.len() {
-            return Err(Error::Missing(format!("site row {site}")));
+            return Err(Error::Missing("site row"));
         }
         self.values.at(self.chunk, row * self.ids.len() + site)
     }
@@ -192,11 +189,11 @@ fn direction(text: &str) -> Result<Direction> {
         "greater_than_or_equal_to" => Direction::AtOrAbove,
         "less_than" => Direction::Below,
         "less_than_or_equal_to" => Direction::AtOrBelow,
-        _ => return Err(Error::parse("threshold direction", text)),
+        _ => return Err(Error::Corrupt { what: "threshold direction" }),
     })
 }
 
-fn site_ids(object: &Object<'_, [u8]>) -> Result<Vec<[u8; 8]>> {
+fn site_ids(object: &Object<'_>) -> Result<Vec<[u8; 8]>> {
     let (ids, rest) = object.raw()?.as_chunks::<8>();
     match object.dims() {
         [n, 8] if *n == ids.len() as u64 && rest.is_empty() => Ok(ids.to_vec()),

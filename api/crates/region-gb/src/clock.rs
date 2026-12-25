@@ -12,6 +12,17 @@ pub fn offset_secs(t: UnixTime) -> i64 {
     if summer.is_some_and(|(from, to)| from <= t && t < to) { HOUR } else { 0 }
 }
 
+/// The local calendar day, as midnight UTC of the same date.
+pub fn local_date(t: UnixTime) -> UnixTime {
+    t.plus(offset_secs(t)).day_floor()
+}
+
+/// The moment when clocks show `hour` on a day from [`local_date`]. For hours from 2 on, when no change is under way.
+pub fn at(date: UnixTime, hour: i64) -> UnixTime {
+    let t = date.plus(hour * HOUR);
+    t.plus(-offset_secs(t))
+}
+
 /// 01:00 UTC on the last Sunday of a month with 31 days.
 fn last_sunday(year: i64, month: i64) -> Option<UnixTime> {
     let last = UnixTime::from_civil(Civil { year, month, day: 31, hour: 1, minute: 0, second: 0 })?;
@@ -23,6 +34,18 @@ fn last_sunday(year: i64, month: i64) -> Option<UnixTime> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_hours_follow_the_clock() {
+        let day = |text| UnixTime::parse_date(text).unwrap();
+        assert_eq!(at(day("2026-07-01"), 18).rfc3339(), "2026-07-01T17:00:00Z");
+        assert_eq!(at(day("2026-12-25"), 18).rfc3339(), "2026-12-25T18:00:00Z");
+        // The days on which the clocks change.
+        assert_eq!(at(day("2026-03-29"), 6).rfc3339(), "2026-03-29T05:00:00Z");
+        assert_eq!(at(day("2026-10-25"), 6).rfc3339(), "2026-10-25T06:00:00Z");
+        let late = UnixTime::parse("2026-07-01T23:30:00Z").unwrap();
+        assert_eq!(local_date(late), day("2026-07-02"));
+    }
 
     #[test]
     fn the_clocks_change_when_the_government_says() {

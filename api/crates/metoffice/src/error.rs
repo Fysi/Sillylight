@@ -1,70 +1,42 @@
-/// Everything that can go wrong while reading Met Office data.
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+use sl_core::Fault;
+
+/// Everything that can go wrong while reading Met Office data. Texts are fixed, so any of them may be logged.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum Error {
-    /// A partially downloaded file does not hold these bytes yet. Drivers fetch them and try again.
-    #[error("bytes {offset}+{len} are not loaded")]
-    NeedBytes {
-        /// Offset of the first missing byte.
-        offset: u64,
-        /// Number of bytes wanted.
-        len: usize,
-    },
     /// The data ends before the structure it describes.
     #[error("{what} is truncated")]
-    Truncated {
-        /// What was being read.
-        what: &'static str,
-    },
+    Truncated { what: &'static str },
     /// The bytes contradict the format.
     #[error("corrupt {what}")]
-    Corrupt {
-        /// What was being read.
-        what: &'static str,
-    },
+    Corrupt { what: &'static str },
     /// Valid data that uses a feature this reader does not implement.
     #[error("unsupported: {what}")]
-    Unsupported {
-        /// The feature.
-        what: &'static str,
-    },
-    /// An object, dataset or attribute that must be there is not.
+    Unsupported { what: &'static str },
+    /// An object, dataset, attribute or level that must be there is not.
     #[error("missing {0}")]
-    Missing(String),
-    /// A text value could not be parsed.
-    #[error("cannot parse {what} from {value:?}")]
-    Parse {
-        /// What was expected.
-        what: &'static str,
-        /// The offending text, shortened.
-        value: String,
-    },
-    /// The server answered with a status we cannot use.
-    #[error("HTTP {status} for {url}")]
-    Http {
-        /// Status code.
-        status: u16,
-        /// Requested address.
-        url: String,
-    },
-    /// The request never completed.
-    #[error("transport: {0}")]
-    Transport(String),
+    Missing(&'static str),
+    /// It can be read, but no real measurement looks like this.
+    #[error("implausible {0}")]
+    Implausible(&'static str),
     /// The place is outside the data's coverage.
     #[error("outside the grid")]
     OutsideGrid,
-    /// A stored row belongs to a different site than the one asked for.
-    #[error("row belongs to site {found}, wanted {wanted}")]
-    SiteMismatch {
-        /// Site asked for.
-        wanted: String,
-        /// Site found in the row.
-        found: String,
-    },
+    /// The download failed.
+    #[error(transparent)]
+    Download(#[from] Fault),
 }
 
-impl Error {
-    pub(crate) fn parse(what: &'static str, value: &str) -> Self {
-        Self::Parse { what, value: value.chars().take(80).collect() }
+impl From<Error> for Fault {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Truncated { what }
+            | Error::Corrupt { what }
+            | Error::Unsupported { what }
+            | Error::Missing(what) => Self::Unreadable(what),
+            Error::Implausible(what) => Self::Implausible(what),
+            Error::OutsideGrid => Self::Unreadable("place outside the grid"),
+            Error::Download(fault) => fault,
+        }
     }
 }
 

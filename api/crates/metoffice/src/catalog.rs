@@ -1,18 +1,16 @@
 //! Choosing files. The blended product is a rolling stream, so the rule is: for each parameter and
 //! valid time, take the file with the newest base time. The Met Office gives the same advice.
 
-use crate::http::{Fetch, Origin};
+use crate::bucket::{self, Query};
 use crate::param::Product;
-use crate::s3::{self, Query};
 use crate::time::UnixTime;
 use crate::{Error, Result};
-use serde::{Deserialize, Serialize};
+use sl_core::ports::HttpClient;
 use std::collections::BTreeMap;
 
 /// Identifies one spot file.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpotKey {
-    /// Source product.
     pub product: Product,
     /// Parameter name as spelled in the key.
     pub param: String,
@@ -36,10 +34,10 @@ impl SpotKey {
 
     /// Reads a key back.
     pub fn parse(product: Product, path: &str) -> Result<Self> {
-        let bad = || Error::parse("spot file key", path);
-        let name = path.rsplit('/').next().and_then(|n| n.strip_suffix(".nc")).ok_or_else(bad)?;
-        let (valid, rest) = name.split_once("-B").ok_or_else(bad)?;
-        let (base, param) = rest.split_once('-').ok_or_else(bad)?;
+        const BAD: Error = Error::Corrupt { what: "spot file key" };
+        let name = path.rsplit('/').next().and_then(|n| n.strip_suffix(".nc")).ok_or(BAD)?;
+        let (valid, rest) = name.split_once("-B").ok_or(BAD)?;
+        let (base, param) = rest.split_once('-').ok_or(BAD)?;
         Ok(Self {
             product,
             param: param.to_owned(),
@@ -62,41 +60,44 @@ pub fn base_times(now: UnixTime, hours: i64) -> impl Iterator<Item = UnixTime> {
     (0..=hours * 4).map(move |i| UnixTime((newest - i) * STEP))
 }
 
-/// Lists every file of one base time.
-pub async fn list_base<F: Fetch>(
-    fetch: &F,
-    origin: &Origin,
+/// Every file of one base time, with when it was published.
+///
+/// Files with names we do not understand are left out: new parameters must not break old ones.
+pub async fn list_base(
+    http: &dyn HttpClient,
     product: Product,
     base: UnixTime,
-) -> Result<Vec<SpotKey>> {
+) -> Result<Vec<(SpotKey, UnixTime)>> {
+    /// The busiest base time needs 5.
+    const MAX_PAGES: usize = 10;
     let prefix = base_prefix(product, base);
-    let page = s3::list(fetch, origin, &Query { prefix: &prefix, ..Query::default() }, 10).await?;
-    // Files with names we do not understand are skipped: new parameters must not break old ones.
-    Ok(page.objects.iter().filter_map(|o| SpotKey::parse(product, &o.key).ok()).collect())
+    let query = Query { prefix: &prefix, ..Query::default() };
+    let page = bucket::list(http, product.bucket(), &query, MAX_PAGES).await?;
+    let key = |o: bucket::Object| Some((SpotKey::parse(product, &o.key).ok()?, o.published));
+    Ok(page.objects.into_iter().filter_map(key).collect())
 }
 
-/// The newest file per parameter and valid time.
+/// The newest base time per parameter and valid time. A name alone would be ambiguous: hourly rain is in both
+/// products.
 #[derive(Debug, Clone, Default)]
 pub struct Newest(BTreeMap<(Product, String), BTreeMap<UnixTime, UnixTime>>);
 
 impl Newest {
-    /// Offers files; older bases never replace newer ones, whatever the order.
-    pub fn extend(&mut self, keys: impl IntoIterator<Item = SpotKey>) {
-        for k in keys {
-            let base = self.0.entry((k.product, k.param)).or_default().entry(k.valid).or_insert(k.base);
-            *base = (*base).max(k.base);
-        }
+    /// Offers a file. Older bases never replace newer ones, whatever the order.
+    pub fn offer(&mut self, key: SpotKey) {
+        let base = self.0.entry((key.product, key.param)).or_default().entry(key.valid).or_insert(key.base);
+        *base = (*base).max(key.base);
     }
 
-    /// Files for whole-hour valid times in `from..=to`, in time order.
-    pub fn hourly(&self, product: Product, param: &str, from: UnixTime, to: UnixTime) -> Vec<SpotKey> {
-        self.0
-            .get(&(product, param.to_owned()))
-            .into_iter()
-            .flat_map(|times| times.range(from..=to))
-            .filter(|(valid, _)| valid.hour_floor() == **valid)
-            .map(|(valid, base)| SpotKey { product, param: param.to_owned(), valid: *valid, base: *base })
-            .collect()
+    /// Valid and base time of the files there are for `wanted`, in that order.
+    pub fn files(
+        &self,
+        product: Product,
+        param: &str,
+        wanted: impl Iterator<Item = UnixTime>,
+    ) -> Vec<(UnixTime, UnixTime)> {
+        let known = self.0.get(&(product, param.to_owned()));
+        wanted.filter_map(|valid| Some((valid, *known?.get(&valid)?))).collect()
     }
 }
 
@@ -117,25 +118,16 @@ mod tests {
 
     #[test]
     fn newest_base_wins_in_any_order() {
-        let k = |base: &str| SpotKey {
-            base: UnixTime::parse(base).unwrap(),
-            ..SpotKey::parse(Product::Percentiles, KEY).unwrap()
-        };
-        let mut n = Newest::default();
-        n.extend([k("20261225T0830Z"), k("20261225T0845Z"), k("20261225T0800Z")]);
-        let t = UnixTime::parse("20261229T0600Z").unwrap();
-        let got = n.hourly(Product::Percentiles, "wind_gust_at_10m_max-PT01H", t, t);
-        assert_eq!(got, [k("20261225T0845Z")]);
-        assert!(n.hourly(Product::Probabilities, "wind_gust_at_10m_max-PT01H", t, t).is_empty());
-    }
-
-    #[test]
-    fn quarter_hour_times_are_left_out() {
-        let mut k = SpotKey::parse(Product::Percentiles, KEY).unwrap();
-        k.valid = k.valid.plus(900);
-        let mut n = Newest::default();
-        n.extend([k.clone()]);
-        assert!(n.hourly(Product::Percentiles, &k.param, UnixTime(0), UnixTime(i64::MAX)).is_empty());
+        let t = |text| UnixTime::parse(text).unwrap();
+        let mut newest = Newest::default();
+        for base in ["20261225T0830Z", "20261225T0845Z", "20261225T0800Z"] {
+            let key = SpotKey::parse(Product::Percentiles, KEY).unwrap();
+            newest.offer(SpotKey { base: t(base), ..key });
+        }
+        let valid = t("20261229T0600Z");
+        let files = |product, param| newest.files(product, param, [valid, valid.plus(3600)].into_iter());
+        assert_eq!(files(Product::Percentiles, "wind_gust_at_10m_max-PT01H"), [(valid, t("20261225T0845Z"))]);
+        assert!(files(Product::Probabilities, "wind_gust_at_10m_max-PT01H").is_empty());
     }
 
     #[test]
