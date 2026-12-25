@@ -741,12 +741,13 @@ name = "sl-providers"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "bytes",
+ "futures-util",
  "proptest",
  "serde",
  "serde_json",
  "sl-core",
  "sl-testkit",
- "thiserror",
  "tokio",
 ]
 

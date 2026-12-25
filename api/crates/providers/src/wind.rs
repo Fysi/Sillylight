@@ -1,18 +1,14 @@
+//! Average wind speed from what the open models publish.
+
 use core::f64::consts::PI;
 
-use crate::model::Model;
-
-/// Most ensemble-mean models report the speed of the *averaged arrow*, not the average speed. When
-/// members disagree about direction the arrows cancel and the wind looks too light: at Greenwich
-/// on 2026-12-25 it was 16 to 27 percent low from day six on. The Met Office global mean and
-/// WeatherNext 3 report the true average.
-pub(crate) fn speed_is_of_mean_arrow(model: Model) -> bool {
-    matches!(model, Model::EcmwfIfsMean | Model::EcmwfAifsMean | Model::NcepGefsMean)
-}
-
-/// Average speed from the speed of the mean arrow and the reported spread, which for these models
-/// matches the scatter of one wind component. This is the mean of a Rice distribution. Against
-/// real members it was 0.05 to 0.2 m/s out, where the uncorrected value was up to 1.2 m/s low.
+/// Average speed from the speed of the averaged arrow and the reported spread.
+///
+/// The ECMWF and NCEP means give the speed of the *averaged arrow*, not the average speed. When members disagree
+/// about direction the arrows cancel and the wind looks too light: at Greenwich on 25 December 2026 it was 16 to 27
+/// percent low from day six on. Their spread matches the scatter of one wind component, so the average speed is the
+/// mean of a Rice distribution. Against real members that was 0.05 to 0.2 m/s out, where the uncorrected value was
+/// up to 1.2 m/s low. The Met Office and WeatherNext 3 publish the true average and need none of this.
 pub(crate) fn average_speed(arrow: f64, spread: f64) -> Option<f64> {
     if !(arrow.is_finite() && spread.is_finite()) || arrow < 0.0 || spread < 0.0 {
         return None;
@@ -48,6 +44,22 @@ mod tests {
         assert_eq!(average_speed(0.0, 0.0), Some(0.0));
         assert_eq!(average_speed(-1.0, 1.0), None);
         assert_eq!(average_speed(1.0, f64::NAN), None);
+    }
+
+    /// 51 real members of ECMWF's AIFS, hour by hour. The correction brings the average error under a third.
+    #[test]
+    fn closer_to_the_real_members_than_the_arrow() {
+        let recorded: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/aifs_wind.json")).unwrap();
+        let (mut before, mut after) = (0.0, 0.0);
+        for hour in recorded["hours"].as_array().unwrap() {
+            let members: Vec<f64> = serde_json::from_value(hour["members"].clone()).unwrap();
+            let truth = members.iter().sum::<f64>() / members.len() as f64;
+            let arrow = hour["arrow"].as_f64().unwrap();
+            before += (arrow - truth).abs();
+            after += (average_speed(arrow, hour["spread"].as_f64().unwrap()).unwrap() - truth).abs();
+        }
+        assert!(after < before / 3.0, "{after} {before}");
     }
 
     proptest! {
