@@ -61,16 +61,16 @@ fn a_wet_verdict_counts_the_wet_versions() {
 #[test]
 fn track_records() {
     for (happened, of, words) in [
-        (34, 50, "When we said 70%, it rained 34 times in 50."),
-        (1204, 1730, "When we said 70%, it rained 1,204 times in 1,730."),
-        (2, 12, "When we said 70%, it rained twice in 12."),
-        (1, 12, "When we said 70%, it rained once in 12."),
-        (0, 12, "When we said 70%, it stayed dry all 12 times."),
-        (12, 12, "When we said 70%, it rained all 12 times."),
-        (2, 2, "When we said 70%, it rained both times."),
-        (1, 1, "When we said 70%, it rained that one time."),
-        (0, 1, "When we said 70%, it stayed dry that one time."),
-        (0, 0, "We have not said 70% before, so there is no record to show."),
+        (34, 50, "When we said about 70%, it rained 34 times in 50."),
+        (1204, 1730, "When we said about 70%, it rained 1,204 times in 1,730."),
+        (2, 12, "When we said about 70%, it rained twice in 12."),
+        (1, 12, "When we said about 70%, it rained once in 12."),
+        (0, 12, "When we said about 70%, it stayed dry all 12 times."),
+        (12, 12, "When we said about 70%, it rained all 12 times."),
+        (2, 2, "When we said about 70%, it rained both times."),
+        (1, 1, "When we said about 70%, it rained that one time."),
+        (0, 1, "When we said about 70%, it stayed dry that one time."),
+        (0, 0, "We have not checked any calls of about 70% yet."),
     ] {
         assert_eq!(say(Say::TrackRecord { chance: pct(70), happened, of }), words);
     }
@@ -78,21 +78,22 @@ fn track_records() {
 
 #[test]
 fn scores() {
+    // Only firm calls are scored (`Chance::is_firm`), so the words may not claim the rest.
     for (right, of, words) in [
-        (37, 41, "We got 37 of our 41 calls right."),
-        (1, 41, "We got 1 of our 41 calls right."),
-        (41, 41, "We got all 41 of our calls right."),
-        (0, 41, "We got all 41 of our calls wrong."),
-        (2, 2, "We got both our calls right."),
-        (1, 1, "We got our only call right."),
-        (0, 1, "We got our only call wrong."),
-        (0, 0, "We have not checked any calls here yet."),
+        (37, 41, "We got 37 of our 41 firm calls right."),
+        (1, 41, "We got 1 of our 41 firm calls right."),
+        (41, 41, "We got all 41 of our firm calls right."),
+        (0, 41, "We got all 41 of our firm calls wrong."),
+        (2, 2, "We got both our firm calls right."),
+        (1, 1, "We got our only firm call right."),
+        (0, 1, "We got our only firm call wrong."),
+        (0, 0, "We have not checked any firm calls here yet."),
     ] {
         assert_eq!(say(Say::Score { right, of }), words);
     }
     let early = |right, of| say(Say::TooEarlyToScore { right, of });
-    assert_eq!(early(3, 4), "Too early to score us: so far we have got 3 of our 4 calls right.");
-    assert_eq!(early(0, 0), "Too early to score us: no calls have been checked yet.");
+    assert_eq!(early(3, 4), "Too early to score us: so far we have got 3 of our 4 firm calls right.");
+    assert_eq!(early(0, 0), "Too early to score us: no firm calls have been checked yet.");
     let clean = |days| say(Say::NoMisses { days });
     assert_eq!(clean(14), "No misses in the 14 days we have checked.");
     assert_eq!(clean(1), "No misses in the one day we have checked.");
@@ -122,9 +123,15 @@ fn units() {
     let peak = utc("2026-11-10T15:00:00Z");
     let gusts = |gust_ms| say(Say::StrongWind { gust_ms, peak });
     // 20 m/s is 44.7 mph and 25 m/s is 55.9 mph (Met Office Beaufort scale: 21 m/s is 47 mph).
-    assert_eq!(gusts(20.0), "Strong gusts of around 45mph, at their worst at about 3pm today.");
-    assert_eq!(gusts(25.0), "Strong gusts of around 55mph, at their worst at about 3pm today.");
-    assert_eq!(gusts(f32::NAN), "Strong gusts, at their worst at about 3pm today.");
+    assert_eq!(
+        gusts(20.0),
+        "There could be strong gusts of around 45mph, at their worst at about 3pm today."
+    );
+    assert_eq!(
+        gusts(25.0),
+        "There could be strong gusts of around 55mph, at their worst at about 3pm today."
+    );
+    assert_eq!(gusts(f32::NAN), "There could be strong gusts, at their worst at about 3pm today.");
     let range = |low_c, high_c| say(Say::Temperatures { low_c, high_c, day: peak });
     assert_eq!(range(3, 9), "Between 3 and 9°C today.");
     assert_eq!(range(-3, -1), "Between minus 3 and minus 1°C today.");
@@ -177,6 +184,8 @@ fn a_missing_hazard_is_not_a_quiet_one() {
         (Input::Wind, "wind"),
         (Input::Visibility, "fog"),
         (Input::Rain, "rain"),
+        (Input::Temperature, "ice or heat"),
+        (Input::FeelsLike, "harsh cold or heat"),
     ] {
         let line = say(Say::Missing { input });
         assert!(line.contains("cannot rule") && line.contains(&format!("{hazard} out")), "{line}");
@@ -184,6 +193,25 @@ fn a_missing_hazard_is_not_a_quiet_one() {
     lines.sort();
     lines.dedup();
     assert_eq!(lines.len(), INPUTS.len(), "each input has its own words");
+}
+
+/// The engine raises these at a cautious limit, as low as a 1 in 10 chance, and the facts do not say how likely.
+#[test]
+fn a_hazard_that_comes_without_its_chance_is_not_called_likely() {
+    let window = span("2026-11-10T14:00:00Z", "2026-11-10T17:00:00Z");
+    let peak = utc("2026-11-10T15:00:00Z");
+    for (hazard, words) in [
+        (Say::HeavyRain { window }, "There is a risk of heavy rain between 2 and 5pm today."),
+        (Say::Fog { window }, "There is a risk of fog between 2 and 5pm today."),
+        (Say::Ice { night: peak }, "There is a risk of ice tonight, including on roads and pavements."),
+        (
+            Say::StrongWind { gust_ms: 23.0, peak },
+            "There could be strong gusts of around 50mph, at their worst at about 3pm today.",
+        ),
+        (Say::Cold { feels_c: -9, day: peak }, "It could feel as cold as minus 9°C today."),
+    ] {
+        assert_eq!(say(hazard), words);
+    }
 }
 
 #[test]

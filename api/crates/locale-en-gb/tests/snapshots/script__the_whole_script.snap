@@ -54,7 +54,7 @@ RainEasing
     + We will believe it when we hear it stop.
 
 HeavyRain
-  Heavy rain is likely between 2 and 5pm today.
+  There is a risk of heavy rain between 2 and 5pm today.
 
 Snow
   Snow is likely tomorrow morning, with a 60% chance.
@@ -63,23 +63,23 @@ Thunder
   Thunder and lightning are possible between 2 and 5pm today, with a 30% chance.
 
 StrongWind
-  Strong gusts of around 50mph, at their worst at about 3pm today.
+  There could be strong gusts of around 50mph, at their worst at about 3pm today.
 
 Fog
-  Fog is likely until about 11am today.
+  There is a risk of fog until about 11am today.
 
 Ice
-  Ice is likely tonight, including on roads and pavements.
+  There is a risk of ice tonight, including on roads and pavements.
 
 Heat
   Hot today, reaching 31°C.
 
 Cold
-  It will feel as cold as 4°C today.
+  It could feel as cold as 4°C today.
     + Any sun is there for decoration.
     + The weather has run out of warm and is checking the back.
     + Warmth is available in other months.
-  It will feel as cold as minus 6°C on Saturday.
+  It could feel as cold as minus 6°C on Saturday.
 
 WarningInForce
   There is an official weather warning here, so read that first.
@@ -99,11 +99,11 @@ Temperatures
     + We checked, and it is not our fault.
 
 TrackRecord
-  When we said 70%, it rained 34 times in 50.
+  When we said about 70%, it rained 34 times in 50.
     + We mark our own homework, and we use the red pen.
     + The clouds keep no records, so it falls to us.
     + Nobody asked us to count, which is how you know we mean it.
-  We have not said 70% before, so there is no record to show.
+  We have not checked any calls of about 70% yet.
 
 Disagreement
   We give rain a 70% chance from midday to 6pm on Saturday, but a second opinion says 30%.
@@ -237,18 +237,18 @@ MomentFinal
     + The rest is up to the sky, which does not read these.
 
 Score
-  We got 37 of our 41 calls right.
+  We got 37 of our 41 firm calls right.
     + The sky has never once been wrong, which is irritating.
     + It is going on the fridge either way.
     + In our defence, the clouds never show their working.
-  We have not checked any calls here yet.
+  We have not checked any firm calls here yet.
 
 TooEarlyToScore
-  Too early to score us: so far we have got 3 of our 4 calls right.
+  Too early to score us: so far we have got 3 of our 4 firm calls right.
     + Ask again when there is enough to be embarrassed about.
     + A small sample makes a poor boast.
     + We are trying not to read anything into it.
-  Too early to score us: no calls have been checked yet.
+  Too early to score us: no firm calls have been checked yet.
     + as above
 
 WorstMiss
@@ -276,7 +276,7 @@ NoSunToday
   This spot gets no direct sun today.
     + The sun has sent its apologies.
     + The sun will pass by without stopping.
-    + The shade, on the other hand, is excellent.
+    + The sun is taking the scenic route.
 
 SunReturns
   Direct sun should come back to this spot between 3 and 9 February.
@@ -298,7 +298,7 @@ SunNeverLeaves
 
 NoDirectSun
   This spot gets no direct sun on any day of the year.
-    + Ferns would call it perfect.
+    + The sun gets 365 chances a year and has taken none of them.
     + The sun has been told, and regrets nothing.
     + We checked every day of the year, in case one slipped through.
 
@@ -318,8 +318,8 @@ Overhead
     + We would check, but the aeroplane has gone home.
 
 Missing
-  We do not have the temperature right now.
-  We do not have the feels-like temperature right now.
+  We do not have the temperature right now, so we cannot rule ice or heat out.
+  We do not have the feels-like temperature right now, so we cannot rule harsh cold or heat out.
   We do not have the rain forecast right now, so we cannot rule rain out.
   We do not have the snow forecast right now, so we cannot rule snow out.
   We do not have the lightning forecast right now, so we cannot rule lightning out.

@@ -7,6 +7,9 @@ use crate::{
 use sl_core::{Input, Say, say::Context};
 
 /// One short sentence for each fact.
+///
+/// Heavy rain, wind, fog, ice and cold come without their chance, and are raised long before they are likely. Their
+/// words speak of a risk, which is true of any chance.
 pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
     let when = When::new(ctx);
     match *say {
@@ -24,7 +27,7 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Wet all day {}, with {} of rain.", when.day(day), chance(c))
         }
         Say::RainEasing { ends } => format!("The rain should ease off {}.", when.loosely(ends)),
-        Say::HeavyRain { window } => format!("Heavy rain is likely {}.", when.during(window)),
+        Say::HeavyRain { window } => format!("There is a risk of heavy rain {}.", when.during(window)),
         Say::Snow { window, chance: c } => {
             format!("Snow is {} {}, with {}.", likely(c), when.during(window), chance(c))
         }
@@ -33,15 +36,15 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
         }
         Say::StrongWind { gust_ms, peak } => {
             let speed = mph(gust_ms).map(|mph| format!(" of around {mph}mph")).unwrap_or_default();
-            format!("Strong gusts{speed}, at their worst at {}.", when.about(peak))
+            format!("There could be strong gusts{speed}, at their worst at {}.", when.about(peak))
         }
-        Say::Fog { window } => format!("Fog is likely {}.", when.during(window)),
+        Say::Fog { window } => format!("There is a risk of fog {}.", when.during(window)),
         Say::Ice { night } => {
-            format!("Ice is likely {}, including on roads and pavements.", when.night(night))
+            format!("There is a risk of ice {}, including on roads and pavements.", when.night(night))
         }
         Say::Heat { high_c, day } => format!("Hot {}, reaching {}°C.", when.day(day), degrees(high_c)),
         Say::Cold { feels_c, day } => {
-            format!("It will feel as cold as {}°C {}.", degrees(feels_c), when.day(day))
+            format!("It could feel as cold as {}°C {}.", degrees(feels_c), when.day(day))
         }
         Say::WarningInForce => "There is an official weather warning here, so read that first.".into(),
         Say::NoForecast => "We have no forecast for here right now.".into(),
@@ -53,8 +56,8 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Between {} and {}°C {}.", degrees(low_c), degrees(high_c), when.day(day))
         }
         Say::TrackRecord { chance: c, happened, of } => match rained(happened, of) {
-            Some(rained) => format!("When we said {}%, it {rained}.", c.percent()),
-            None => format!("We have not said {}% before, so there is no record to show.", c.percent()),
+            Some(rained) => format!("When we said about {}%, it {rained}.", c.percent()),
+            None => format!("We have not checked any calls of about {}% yet.", c.percent()),
         },
         Say::Disagreement { forecast, outlook, window } => format!(
             "We give rain {} {}, but a second opinion says {}%.",
@@ -137,11 +140,11 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
 
         Say::Score { right, of } => match calls(right, of) {
             Some(calls) => format!("We got {calls}."),
-            None => "We have not checked any calls here yet.".into(),
+            None => "We have not checked any firm calls here yet.".into(),
         },
         Say::TooEarlyToScore { right, of } => match calls(right, of) {
             Some(calls) => format!("Too early to score us: so far we have got {calls}."),
-            None => "Too early to score us: no calls have been checked yet.".into(),
+            None => "Too early to score us: no firm calls have been checked yet.".into(),
         },
         Say::WorstMiss { day, chance: c, rained } => format!(
             "Our worst miss: {} we gave rain {}, and it {}.",
@@ -184,8 +187,10 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
 /// Where the input is what would show a hazard, the words say that nobody can rule it out.
 const fn missing(input: Input) -> &'static str {
     match input {
-        Input::Temperature => "We do not have the temperature right now.",
-        Input::FeelsLike => "We do not have the feels-like temperature right now.",
+        Input::Temperature => "We do not have the temperature right now, so we cannot rule ice or heat out.",
+        Input::FeelsLike => {
+            "We do not have the feels-like temperature right now, so we cannot rule harsh cold or heat out."
+        }
         Input::Rain => "We do not have the rain forecast right now, so we cannot rule rain out.",
         Input::Snow => "We do not have the snow forecast right now, so we cannot rule snow out.",
         Input::Lightning => {

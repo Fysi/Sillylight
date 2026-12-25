@@ -103,7 +103,8 @@ impl<'a> When<'a> {
         if (from.minute, to.minute) == (0, MIDNIGHT) {
             return self.day_name(from.day);
         }
-        if from.minute == 0 && to.minute <= 60 {
+        // Today's midnight is over: "just after midnight last night" cannot be said of rain to come.
+        if from.minute == 0 && to.minute <= 60 && from.day != self.wall(self.now).day {
             return format!("just after {}", self.at(b.from));
         }
         match DAY_PARTS.iter().find(|(_, start, end)| (from.minute, to.minute) == (*start, *end)) {

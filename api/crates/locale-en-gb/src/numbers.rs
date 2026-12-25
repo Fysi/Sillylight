@@ -84,18 +84,19 @@ pub fn versions(n: u32, of: u32, one: &str, many: &str) -> Option<String> {
     })
 }
 
-/// "37 of our 41 calls right". `None` when there are none to count.
+/// "37 of our 41 firm calls right". Only firm ones are scored, see [`Chance::is_firm`]. `None` when there are none
+/// to count.
 pub fn calls(right: u32, of: u32) -> Option<String> {
     let all = |verdict: &str| match of {
-        1 => format!("our only call {verdict}"),
-        2 => format!("both our calls {verdict}"),
-        _ => format!("all {} of our calls {verdict}", count(of)),
+        1 => format!("our only firm call {verdict}"),
+        2 => format!("both our firm calls {verdict}"),
+        _ => format!("all {} of our firm calls {verdict}", count(of)),
     };
     Some(match right {
         _ if of == 0 => return None,
         0 => all("wrong"),
         right if right >= of => all("right"),
-        right => format!("{} of our {} calls right", count(right), count(of)),
+        right => format!("{} of our {} firm calls right", count(right), count(of)),
     })
 }
 

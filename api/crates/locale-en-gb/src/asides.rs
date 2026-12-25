@@ -215,7 +215,7 @@ pub const fn asides(say: &Say) -> &'static [&'static str] {
         Say::NoSunToday => &[
             "The sun has sent its apologies.",
             "The sun will pass by without stopping.",
-            "The shade, on the other hand, is excellent.",
+            "The sun is taking the scenic route.",
         ],
         Say::SunReturns { .. } => &[
             "It has not forgotten. It just does not write.",
@@ -233,7 +233,7 @@ pub const fn asides(say: &Say) -> &'static [&'static str] {
             "The sun rarely commits to anything like this.",
         ],
         Say::NoDirectSun => &[
-            "Ferns would call it perfect.",
+            "The sun gets 365 chances a year and has taken none of them.",
             "The sun has been told, and regrets nothing.",
             "We checked every day of the year, in case one slipped through.",
         ],

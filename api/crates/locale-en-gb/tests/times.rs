@@ -32,7 +32,7 @@ fn easing(now: &str, b: Between) -> String {
 
 fn frost(now: &str, night: &str) -> String {
     let text = plain(now, Say::Ice { night: utc(night) });
-    let night = text.strip_prefix("Ice is likely ").unwrap();
+    let night = text.strip_prefix("There is a risk of ice ").unwrap();
     night.strip_suffix(", including on roads and pavements.").unwrap().to_owned()
 }
 
@@ -101,9 +101,9 @@ fn short_words_only_when_they_fit_exactly() {
 fn something_under_way_is_said_by_its_end() {
     let window = span("2026-11-10T07:00:00Z", "2026-11-10T11:00:00Z");
     let fog = |now| plain(now, Say::Fog { window });
-    assert_eq!(fog("2026-11-10T06:59:59Z"), "Fog is likely between 7 and 11am today.");
-    assert_eq!(fog("2026-11-10T07:00:00Z"), "Fog is likely until about 11am today.");
-    assert_eq!(fog("2026-11-10T11:00:00Z"), "Fog is likely between 7 and 11am today.");
+    assert_eq!(fog("2026-11-10T06:59:59Z"), "There is a risk of fog between 7 and 11am today.");
+    assert_eq!(fog("2026-11-10T07:00:00Z"), "There is a risk of fog until about 11am today.");
+    assert_eq!(fog("2026-11-10T11:00:00Z"), "There is a risk of fog between 7 and 11am today.");
 }
 
 #[test]
@@ -136,6 +136,13 @@ fn around_midnight_the_day_changes_with_the_clock_on_the_wall() {
     let window = span("2026-07-02T01:00:00Z", "2026-07-02T04:00:00Z");
     assert_eq!(stretch("2026-07-01T22:59:59Z", window), "from 2 to 5am tomorrow");
     assert_eq!(stretch("2026-07-01T23:00:00Z", window), "from 2 to 5am today");
+}
+
+#[test]
+fn what_is_still_to_come_is_never_last_night() {
+    let first_hour = span("2026-11-11T00:00:00Z", "2026-11-11T01:00:00Z");
+    assert_eq!(easing("2026-11-10T23:59:59Z", first_hour), "just after midnight tonight");
+    assert_eq!(easing("2026-11-11T00:10:00Z", first_hour), "between midnight and 1am today");
 }
 
 #[test]
