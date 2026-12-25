@@ -16,10 +16,10 @@ import kotlinx.serialization.Serializable
 class MomentLabels(file: File) {
     private val kept = Kept(file, Labels.serializer(), Labels())
 
-    val all: Flow<Map<NewMoment, String>> = kept.value.map { labels -> labels.names.associate { it.moment to it.name } }
+    val all: Flow<Map<NewMoment, MomentLabel>> = kept.value.map { labels -> labels.names.associate { it.moment to it.label } }
 
-    suspend fun name(moment: NewMoment, name: String) = kept.update { labels ->
-        Labels(labels.names.filter { it.moment != moment } + Label(moment, name))
+    suspend fun name(moment: NewMoment, label: MomentLabel) = kept.update { labels ->
+        Labels(labels.names.filter { it.moment != moment } + Named(moment, label))
     }
 
     /** Drops the names of days that are over. */
@@ -28,10 +28,20 @@ class MomentLabels(file: File) {
     suspend fun forget() = kept.forget()
 
     @Serializable
-    private class Labels(val names: List<Label> = emptyList())
+    private class Labels(val names: List<Named> = emptyList())
 
     @Serializable
-    private class Label(val moment: NewMoment, val name: String)
+    private class Named(val moment: NewMoment, val label: MomentLabel)
+}
+
+/** [name] is null when they did not give it one. [place] is what their place was called, because the server has only a cell. */
+@Serializable
+class MomentLabel(val name: String?, val place: String?) {
+    override fun equals(other: Any?) = other is MomentLabel && other.name == name && other.place == place
+    override fun hashCode() = 31 * name.hashCode() + place.hashCode()
+
+    /** A place can be a postcode. */
+    override fun toString() = "MomentLabel(hidden)"
 }
 
 /** What was asked for when this was made. */
