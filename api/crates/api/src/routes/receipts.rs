@@ -47,7 +47,7 @@ pub(crate) struct CheckDto {
     replayed: bool,
 }
 
-/// What counts as rain in this check.
+/// What counts as rain in this check. It depends on who measured it: a gauge notices less than the radar can.
 #[derive(Serialize, ToSchema)]
 #[schema(as = RainEvent)]
 pub(crate) struct RainEventDto {
@@ -64,7 +64,11 @@ impl From<RainEvent> for RainEventDto {
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum MeasuredBy {
-    Gauge { name: String, distance_km: f64 },
+    Gauge {
+        name: String,
+        /// From the place asked about.
+        distance_km: f64,
+    },
     Radar,
 }
 
@@ -78,6 +82,8 @@ pub(crate) struct ReliabilityDto {
     bins: Vec<BinDto>,
     /// Share of the error removed compared with always saying the average, in percent. Null below 30 days.
     skill_pct: Option<f64>,
+    /// Gauge readings left out because the gauge missed too many minutes.
+    undecided: u32,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -123,6 +129,7 @@ impl From<Reliability> for ReliabilityDto {
             days: r.days,
             bins: bins.collect(),
             skill_pct: r.skill.map(|s| round(s * 100.0, 1.0)),
+            undecided: r.undecided,
         }
     }
 }

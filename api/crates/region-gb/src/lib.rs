@@ -15,8 +15,8 @@ mod warnings;
 
 use async_trait::async_trait;
 use sl_core::{
-    Between, Bounds, Cell, Error, LocalClock, NearForecast, PatchMaker, Ports, RadarLook, Receipts, Region,
-    Result, UnixTime, Versions, Warnings,
+    Between, Bounds, Cell, Error, FrostRecord, LocalClock, NearForecast, PatchMaker, Ports, RadarLook,
+    Receipts, Region, Result, UnixTime, Versions, Warnings,
     region::{Credited, Place, RegionInfo, SpecialDay, Vital},
 };
 
@@ -27,6 +27,7 @@ static INFO: RegionInfo = RegionInfo {
     bounds: Bounds { south: 49.8, west: -8.7, north: 60.95, east: 1.8 },
     time_zone: "Europe/London",
     default_locale: "en-GB",
+    warnings_url: "https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings",
 };
 
 #[derive(Debug, Default)]
@@ -67,8 +68,8 @@ impl Region for Gb {
         truth::radar(ports, cell, now).await
     }
 
-    async fn frost_seen(&self, ports: &Ports, cell: Cell, now: UnixTime) -> Result<Option<bool>> {
-        truth::frost_seen(ports, cell, now).await
+    async fn frost(&self, ports: &Ports, cell: Cell, now: UnixTime) -> Result<Option<FrostRecord>> {
+        truth::frost(ports, cell, now).await
     }
 
     async fn gather_versions(&self, ports: &Ports, cell: Cell, window: Between, now: UnixTime) -> Result<()> {

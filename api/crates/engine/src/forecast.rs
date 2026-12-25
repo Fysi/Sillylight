@@ -4,14 +4,14 @@ use crate::{
     Scene,
     near_dangers::dangers,
     near_days::{days, temperatures},
-    near_headline::{Lead, leads},
+    near_headline::{Backing, Lead, leads},
     near_hours::local_day,
     receipts,
     voice::relied_on_until,
 };
 use sl_core::{
-    Chance, Input, Mood, NearForecast, Outlook, OutlookPart, RainEvent, Receipts, Say, UnixTime, Warnings,
-    time::HOUR,
+    Between, Chance, ChanceOf, Input, Mood, NearForecast, Outlook, OutlookPart, RainEvent, Receipts, Say,
+    UnixTime, Warnings, time::HOUR,
 };
 
 /// What leads the forecast screen.
@@ -22,7 +22,7 @@ pub struct Brief {
     /// [`Say::WarningInForce`].
     pub headline: Say,
     /// The chance behind the headline, when it has one.
-    pub chance: Option<Chance>,
+    pub chance: Option<HeadlineChance>,
     /// How calls like this one turned out. Only from enough days.
     pub track_record: Option<Say>,
     /// Shown under it, most useful first: what is missing, how old it is, that nobody could check for warnings.
@@ -31,6 +31,14 @@ pub struct Brief {
     /// When these words stop being true: the end of what the headline is about, the next local midnight or the
     /// moment the warnings check gets too old, whichever comes first.
     pub valid_until: UnixTime,
+}
+
+/// What a chance is of, and when. A dry headline still has the chance of rain in the hours it calls dry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeadlineChance {
+    pub chance: Chance,
+    pub of: ChanceOf,
+    pub window: Between,
 }
 
 /// One local calendar day. The numbers for today are for what is left of it, the current hour included. A number is
@@ -73,8 +81,14 @@ pub fn brief(
     beside.extend(temperatures(scene, near));
     beside.retain(|say| *say != headline.say);
     Brief {
-        chance: headline.odds.map(|odds| odds.chance.into()),
-        track_record: receipts.zip(headline.odds).and_then(|(r, odds)| receipts::track_record(r, odds)),
+        chance: headline.odds.map(|Backing { odds, of, window }| HeadlineChance {
+            chance: odds.chance.into(),
+            of,
+            window,
+        }),
+        track_record: receipts
+            .zip(headline.odds)
+            .and_then(|(r, behind)| receipts::track_record(r, behind.odds)),
         beside,
         days: days(scene, near),
         valid_until: valid_until(scene, &headline, warnings),

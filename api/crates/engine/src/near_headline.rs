@@ -8,7 +8,9 @@ use crate::{
     near_rain::{Odds, Rain, shown},
     voice::warning_in_force,
 };
-use sl_core::{Between, Chance, Hour, Input, Mood, NearForecast, Say, UnixTime, Warnings, time::HOUR};
+use sl_core::{
+    Between, Chance, ChanceOf, Hour, Input, Mood, NearForecast, Say, UnixTime, Warnings, time::HOUR,
+};
 use std::{
     collections::HashSet,
     mem::{Discriminant, discriminant},
@@ -36,8 +38,16 @@ const SLIM: f64 = 0.30;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lead {
     pub say: Say,
-    pub odds: Option<Odds>,
+    pub odds: Option<Backing>,
     pub until: Option<UnixTime>,
+}
+
+/// The odds behind a sentence, and what they are odds of.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Backing {
+    pub odds: Odds,
+    pub of: ChanceOf,
+    pub window: Between,
 }
 
 /// Everything fit to say about the hours ahead. The first leads, and the rest stand beside it.
@@ -51,7 +61,7 @@ pub fn leads(
     let slots = ahead(scene, near);
     let rain = RainLead::new(scene, near, &slots).choose(mood != Mood::Hazard);
     let is_likely =
-        rain.as_ref().is_some_and(|lead| lead.odds.is_some_and(|odds| shown(odds.chance) > LIKELY));
+        rain.as_ref().is_some_and(|lead| lead.odds.is_some_and(|odds| shown(odds.odds.chance) > LIKELY));
     let (slim, grave): (Vec<&Met>, Vec<&Met>) = found.met.iter().partition(|met| met.is_slim());
     let danger = |met: &Met| danger_lead(scene, near, met);
 
@@ -120,9 +130,16 @@ fn danger_lead(scene: Scene<'_>, near: &NearForecast, met: &Met) -> Option<Lead>
     };
     // Once the peak is over, "strongest around 3pm" is history.
     let until = if danger == Danger::StrongWind { peak.plus(HOUR) } else { window.to };
-    // The words for these name no chance, and one without words would be a riddle.
-    let is_said = !matches!(danger, Danger::StrongWind | Danger::Heat | Danger::Cold);
-    let odds = chance.filter(|_| is_said).map(|chance| Odds { chance, event: None });
+    let of = match danger {
+        Danger::Snow => Some(ChanceOf::Snow),
+        Danger::HeavyRain => Some(ChanceOf::HeavyRain),
+        Danger::Thunder => Some(ChanceOf::Thunder),
+        Danger::Ice => Some(ChanceOf::Ice),
+        Danger::Fog => Some(ChanceOf::Fog),
+        // Their words name no chance, and one without words would be a riddle.
+        Danger::StrongWind | Danger::Heat | Danger::Cold => None,
+    };
+    let odds = chance.zip(of).map(|(chance, of)| Backing { odds: Odds { chance, event: None }, of, window });
     Some(Lead { say, odds, until: Some(until) })
 }
 
@@ -204,7 +221,7 @@ impl<'a> RainLead<'a> {
         }
         let odds = self.rain.at_least(&hours)?;
         let say = Say::WetAllDay { day: first.at, chance: odds.chance.into() };
-        Some(Lead { say, odds: Some(odds), until: Some(day.to) })
+        Some(Lead { say, odds: Some(self.rain_in(&hours, odds)), until: Some(day.to) })
     }
 
     /// It is probably raining now, it stops within a few hours, and it stays dry for the rest of the look.
@@ -244,22 +261,28 @@ impl<'a> RainLead<'a> {
         if starts.len() > LONG_H {
             return self.showers(&(starts.start..run.end));
         }
-        let odds = self.rain.at_least(&(starts.start..run.end.max(starts.end)))?;
+        let wet = starts.start..run.end.max(starts.end);
+        let odds = self.rain.at_least(&wet)?;
         let (starts, chance) = (self.rain.between(&starts), odds.chance.into());
         // A window published for the night before can be likelier than any hour that people are awake.
         let is_likely = shown(odds.chance) > LIKELY;
         let say =
             if is_likely { Say::RainLikely { starts, chance } } else { Say::RainPossible { starts, chance } };
-        Some(Lead { say, odds: Some(odds), until: Some(starts.to) })
+        Some(Lead { say, odds: Some(self.rain_in(&wet, odds)), until: Some(starts.to) })
+    }
+
+    fn rain_in(&self, hours: &Range<usize>, odds: Odds) -> Backing {
+        Backing { odds, of: ChanceOf::Rain, window: self.rain.between(hours) }
     }
 
     fn showers(&self, hours: &Range<usize>) -> Option<Lead> {
-        self.rain.at_least(hours).map(|odds| self.showers_with(self.rain.between(hours), odds))
+        self.rain.at_least(hours).map(|odds| self.showers_with(hours, odds))
     }
 
-    fn showers_with(&self, window: Between, odds: Odds) -> Lead {
-        let say = Say::Showers { window, chance: odds.chance.into() };
-        Lead { say, odds: Some(odds), until: Some(window.to) }
+    fn showers_with(&self, hours: &Range<usize>, odds: Odds) -> Lead {
+        let backing = self.rain_in(hours, odds);
+        let say = Say::Showers { window: backing.window, chance: odds.chance.into() };
+        Lead { say, odds: Some(backing), until: Some(backing.window.to) }
     }
 
     /// The shortest published window that is this likely to be wet, and the wettest of those.
@@ -270,7 +293,7 @@ impl<'a> RainLead<'a> {
             let is_better = b.0.len() < a.0.len() || b.0.len() == a.0.len() && b.1.chance > a.1.chance;
             if is_better { b } else { a }
         });
-        best.map(|(hours, odds)| self.showers_with(self.rain.between(&hours), odds))
+        best.map(|(hours, odds)| self.showers_with(&hours, odds))
     }
 
     /// The longest stretch from now that the odds call dry.
@@ -279,8 +302,13 @@ impl<'a> RainLead<'a> {
         let is_dry = |odds: &Option<Odds>| odds.is_some_and(|odds| shown(odds.chance) <= POSSIBLE);
         let hours = most.iter().take_while(|odds| is_dry(odds)).count();
         let odds = most.get(hours.checked_sub(1)?).copied().flatten()?;
-        let until = self.rain.between(&(0..hours)).to;
-        (hours >= MIN_DRY_H).then_some(Lead { say: Say::Dry { until }, odds: Some(odds), until: Some(until) })
+        let backing = self.rain_in(&(0..hours), odds);
+        let until = backing.window.to;
+        (hours >= MIN_DRY_H).then_some(Lead {
+            say: Say::Dry { until },
+            odds: Some(backing),
+            until: Some(until),
+        })
     }
 
     /// Nothing is likely, yet nobody can promise three dry hours: the wettest hour, with its small chance.

@@ -1,8 +1,8 @@
 //! What a country has to provide. The rest of the code knows no country by name.
 
 use crate::{
-    Between, Bounds, Cell, ExactPin, LocalClock, NearForecast, PatchMaker, Ports, RadarLook, Receipts,
-    Result, Source, UnixTime, Versions, Warnings,
+    Between, Bounds, Cell, ExactPin, FrostRecord, LocalClock, NearForecast, PatchMaker, Ports, RadarLook,
+    Receipts, Result, Source, UnixTime, Versions, Warnings,
 };
 use async_trait::async_trait;
 use serde::Serialize;
@@ -17,6 +17,8 @@ pub struct RegionInfo {
     /// IANA name, for clients to show local times.
     pub time_zone: &'static str,
     pub default_locale: &'static str,
+    /// The official warnings page.
+    pub warnings_url: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -94,8 +96,8 @@ pub trait Region: LocalClock {
         Ok(None)
     }
 
-    /// Whether there has been an air frost here this season. `None` when nobody kept track.
-    async fn frost_seen(&self, _ports: &Ports, _cell: Cell, _now: UnixTime) -> Result<Option<bool>> {
+    /// `None` when nobody kept track.
+    async fn frost(&self, _ports: &Ports, _cell: Cell, _now: UnixTime) -> Result<Option<FrostRecord>> {
         Ok(None)
     }
 

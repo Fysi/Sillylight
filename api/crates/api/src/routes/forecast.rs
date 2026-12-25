@@ -1,14 +1,16 @@
 use crate::{
     App,
     client::RateLimited,
-    dto::{CellPoint, Here, Range, Sentence, Utc, pct, round},
+    dto::{CellPoint, Here, Range, Sentence, Utc, Window, pct, round},
     extract::{Json, Query},
     gather::{near_forecast, optional},
     problem::{Problem, ProblemBody},
 };
 use axum::extract::State;
 use serde::Serialize;
-use sl_core::{Error, Hour, Input, Mood, NearForecast, Source, WarningStatus, Warnings, source::credit};
+use sl_core::{
+    ChanceOf, Error, Hour, Input, Mood, NearForecast, Source, WarningStatus, Warnings, source::credit,
+};
 use sl_engine::{forecast::Day, voice};
 use utoipa::ToSchema;
 
@@ -30,9 +32,8 @@ pub(crate) struct Forecast {
     /// How the whole screen should speak. On `hazard`, show the warnings link first.
     mood: Mood,
     headline: Sentence,
-    /// The chance behind the headline, in 5% steps from 5 to 95.
-    #[schema(minimum = 5, maximum = 95, example = 70)]
-    chance_pct: Option<u8>,
+    /// The chance behind the headline. Null when it has none, or none worth showing.
+    chance: Option<ChanceDto>,
     /// How calls like this one turned out. Link it to the receipts. Null until there are enough days.
     track_record: Option<Sentence>,
     /// After this the sentences may be wrong. Show the hours and their age instead.
@@ -46,6 +47,17 @@ pub(crate) struct Forecast {
     /// Inputs we should have and do not. Say so rather than showing a gap or a zero.
     missing: Vec<Input>,
     sources: Vec<Source>,
+}
+
+/// A dry headline comes with the chance of rain in the hours it calls dry, so say which hours.
+#[derive(Serialize, ToSchema)]
+#[schema(as = HeadlineChance)]
+pub(crate) struct ChanceDto {
+    /// In 5% steps.
+    #[schema(minimum = 5, maximum = 95, example = 70)]
+    pct: u8,
+    of: ChanceOf,
+    window: Window,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -202,7 +214,7 @@ pub(crate) async fn forecast(
         calibrated,
         mood: speaker.mood(),
         headline,
-        chance_pct: brief.chance.map(pct),
+        chance: brief.chance.map(|c| ChanceDto { pct: pct(c.chance), of: c.of, window: c.window.into() }),
         track_record: brief.track_record.and_then(|say| speaker.line(&say)),
         valid_until: brief.valid_until.into(),
         beside: speaker.lines(&brief.beside),

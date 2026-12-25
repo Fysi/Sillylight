@@ -1,8 +1,8 @@
 //! From the recorded forecasts, stations and radar to the receipts of a place and the score of the region.
 //!
 //! The recorded forecast is for 25 December 2026. The stations are those of the 24th, moved by a day. What was said
-//! comes from h5py: the chance of 0.2 mm lies two thirds of the way from that of 0.1 to that of 0.25 mm. What fell
-//! comes from adding up the station files in Python.
+//! comes from h5py: the chance of 0.2 mm lies two thirds of the way from that of 0.1 to that of 0.25 mm, and that of
+//! 0.5 mm is published. What fell comes from adding up the station files, and the radar frame, in Python.
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
@@ -14,12 +14,14 @@ use sl_core::{
     time::{DAY, HOUR, MINUTE},
 };
 use sl_region_gb::Gb;
+use sl_testkit::reply;
 use truth_bucket::{DAY_ZERO, EVENING_BEFORE, Uk, cell, t};
 
 const EDINBURGH: (f64, f64) = (55.95, -3.19);
 const ST_JAMES: (f64, f64) = (51.50, -0.13);
 const MANCHESTER: (f64, f64) = (53.48, -2.25);
 const GREENWICH: (f64, f64) = (51.48, 0.0);
+const CARDIGAN: (f64, f64) = (52.0, -4.7);
 const EDINBURGH_SAID: f64 = 0.565_10;
 const EDINBURGH_GAUGE: &str = "edinburgh_royal_botanic_garden_no_2";
 
@@ -56,6 +58,11 @@ async fn uk() -> Uk {
     let uk = uk_with_radar().await;
     uk.no_radar.lock().unwrap().extend((1..48).map(|n| t("20261225T0800Z").plus(n * 15 * MINUTE)));
     uk
+}
+
+/// Leaves the wettest place in the recorded frame to the radar.
+fn without_the_gauge_in_cardigan(uk: &Uk) {
+    uk.files.lock().unwrap().retain(|file| !file.key.contains("whitechurch"));
 }
 
 /// How many gauges counted, and how many missed too much.
@@ -138,16 +145,19 @@ async fn one_tip_of_the_gauge_is_rain_and_none_is_not() {
 }
 
 #[tokio::test]
-async fn radar_can_say_that_it_rained_and_never_that_it_did_not() {
+async fn where_there_is_no_gauge_the_radar_judges_half_a_millimetre() {
     let uk = uk_with_radar().await;
+    without_the_gauge_in_cardigan(&uk);
     uk.catch_up(t(FIRST)).await;
-    // 0.048 mm/h all day at Manchester's site is 0.58 mm. There is no gauge within 5 km.
-    let manchester = check(&uk, MANCHESTER).await;
-    assert_eq!((manchester.happened, &manchester.truth), (Some(true), &Some(Truth::Radar)));
-    // At the Royal Observatory the radar saw nothing all day.
-    let greenwich = check(&uk, GREENWICH).await;
-    assert_eq!((greenwich.happened, &greenwich.truth), (None, &Some(Truth::Radar)));
-    assert!(!greenwich.pending, "nothing more will come in");
+    // The recorded frame repeated over 12 hours is 1.74 mm at the first, 0.58 mm at the second and nothing at the third.
+    for (place, said, happened) in
+        [(CARDIGAN, 0.239_26, Some(true)), (MANCHESTER, 0.660_16, None), (GREENWICH, 0.005_86, Some(false))]
+    {
+        let check = check(&uk, place).await;
+        assert_eq!((check.happened, &check.truth, check.pending), (happened, &Some(Truth::Radar), false));
+        assert_eq!(check.event, RainEvent { min_mm_e2: 50, period_h: 12 }, "a gauge judges 0.2 mm");
+        assert!((check.said.get() - said).abs() < 2e-4, "{:?} is not the chance of 0.5 mm", check.said);
+    }
     // Usk has a gauge, 5.12 km away, and it stayed dry.
     assert_eq!(check(&uk, (51.74, -2.98)).await.truth, Some(Truth::Radar));
     // A forecast site that no British radar can see.
@@ -157,19 +167,36 @@ async fn radar_can_say_that_it_rained_and_never_that_it_did_not() {
 
 #[tokio::test]
 async fn frames_that_came_out_late_count_at_the_next_look() {
-    // Half of the 48 frames are out at first, which makes 0.29 mm in Manchester.
+    // Half of the 48 frames are out at first, which makes 0.87 mm in Cardigan.
     let uk = uk_with_radar().await;
+    without_the_gauge_in_cardigan(&uk);
     uk.no_radar.lock().unwrap().extend((24..48).map(|n| t("20261225T0800Z").plus(n * 15 * MINUTE)));
     uk.catch_up(t(FIRST)).await;
-    assert_eq!(check(&uk, MANCHESTER).await.happened, None);
+    assert_eq!(check(&uk, CARDIGAN).await.happened, None);
+    let greenwich = check(&uk, GREENWICH).await;
+    assert_eq!(
+        (greenwich.happened, greenwich.pending),
+        (None, false),
+        "it can have rained in the other half"
+    );
     uk.no_radar.lock().unwrap().clear();
     uk.catch_up(t("20261226T0500Z")).await;
-    assert_eq!(check(&uk, MANCHESTER).await.happened, Some(true));
+    assert_eq!(check(&uk, CARDIGAN).await.happened, Some(true));
+    assert_eq!(check(&uk, GREENWICH).await.happened, Some(false));
 
     let late_frame = |url: &String| url.contains("radar/2026/12/25/202612251500");
     assert!(uk.requests().iter().any(late_frame));
     uk.catch_up(t(CLOSED)).await;
     assert!(!uk.requests().iter().any(late_frame), "a complete day is not downloaded again");
+}
+
+/// It could have been the one with the rain in it.
+#[tokio::test]
+async fn a_day_with_a_frame_that_nobody_can_read_was_not_dry() {
+    let uk = uk_with_radar().await;
+    uk.trouble(|url| url.contains("/202612251500_").then(|| Ok(reply(200, "not a frame"))));
+    uk.catch_up(t(FIRST)).await;
+    assert_eq!(check(&uk, GREENWICH).await.happened, None);
 }
 
 #[tokio::test]
@@ -316,7 +343,7 @@ async fn waiting_ends_after_a_day() {
     let edinburgh = check(&uk, EDINBURGH).await;
     assert_eq!((edinburgh.happened, edinburgh.pending, edinburgh.truth), (None, false, None));
 
-    // Then the radar speaks for the place, and it saw nothing there.
+    // Then the radar speaks for the place. It saw nothing there, but most of its frames are missing.
     uk.catch_up(t(CLOSED)).await;
     let edinburgh = check(&uk, EDINBURGH).await;
     assert_eq!((edinburgh.happened, edinburgh.pending), (None, false));
@@ -427,9 +454,9 @@ async fn a_new_score_replaces_the_old_one_and_drops_days_past_their_date() {
 async fn receipts_from_radar_alone_are_kept() {
     let uk = Uk::with_forecast(EVENING_BEFORE).await;
     uk.catch_up(t("20261226T2000Z")).await;
-    assert_eq!(check(&uk, MANCHESTER).await.happened, Some(true));
+    assert_eq!(check(&uk, GREENWICH).await.happened, Some(false));
     tidy(&uk).await;
-    assert_eq!(check(&uk, MANCHESTER).await.happened, Some(true));
+    assert_eq!(check(&uk, GREENWICH).await.happened, Some(false));
 }
 
 /// Everything this part writes, apart from what it notes about its own last run.

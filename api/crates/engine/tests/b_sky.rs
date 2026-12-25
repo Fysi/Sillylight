@@ -170,7 +170,7 @@ fn a_rainbow_stands_opposite_the_sun() {
     let Say::RainbowNow { bearing_deg, top_deg, radar_at } = found.say else { panic!("{found:?}") };
     assert!((bearing_deg - 27.8).abs() < 0.1 && (top_deg - 31.3).abs() < 0.1, "{found:?}");
     assert_eq!((radar_at, found.label), (at, Label::Experimental));
-    assert_eq!(found.window, Some(Between::new(t(SHOWERY), at.plus(20 * MINUTE))));
+    assert_eq!(found.window, Some(Between::new(t(SHOWERY), at.plus(22 * MINUTE))));
 }
 
 #[test]
@@ -233,8 +233,8 @@ fn an_old_radar_frame_is_not_used() {
         let sky = sky(at_greenwich(SHOWERY), Some(&near), Some(&radar), None);
         (sky.live.rain_mm_h, sky.moments.iter().any(|m| m.kind == SkyMomentKind::Rainbow))
     };
-    assert_eq!(aged(20 * MINUTE - 1), (Some(1.5), true));
-    assert_eq!(aged(20 * MINUTE), (None, false));
+    assert_eq!(aged(22 * MINUTE - 1), (Some(1.5), true));
+    assert_eq!(aged(22 * MINUTE), (None, false));
     assert_eq!(aged(-1), (None, false), "from the future");
 }
 
@@ -409,7 +409,7 @@ proptest! {
                 SkyMomentKind::FirstFrost => prop_assert_eq!(frost_seen, Some(false)),
                 SkyMomentKind::Rainbow => {
                     let age = now.since(radar.as_ref().unwrap().at);
-                    prop_assert!((0..20 * MINUTE).contains(&age));
+                    prop_assert!((0..22 * MINUTE).contains(&age));
                     prop_assert!((0.0..42.0).contains(&found.sun.altitude_deg));
                 }
                 SkyMomentKind::Sunset => {}

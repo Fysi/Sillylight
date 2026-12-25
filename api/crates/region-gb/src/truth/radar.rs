@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 pub const PROVIDER: &str = "met-office-radar";
 /// Holds the time of the frame that is stored.
-const ROW: &str = "gb.truth.radar";
+pub const ROW: &str = "gb.truth.radar";
 const NEWEST: &str = "gb/truth/radar/newest";
 const TOTALS: &str = "gb/truth/radar-days/";
 const KEEP_DAYS: i64 = 16;
@@ -103,31 +103,44 @@ fn grid_north(place: LatLon) -> f64 {
     (place.lon + 2.0) * place.lat.to_radians().sin()
 }
 
-/// How many millimetres the radar saw fall at each site in the window of a day, by site ID. A site that is out of sight
-/// in any frame is left out.
-pub async fn totals(
-    ports: &Ports,
-    date: &str,
-    window: Between,
-    sites: &SiteTable,
-) -> Result<BTreeMap<String, f32>> {
+/// What the radar saw fall at each site in the window of a day.
+pub struct Totals {
+    /// By site ID. A site that is out of sight in any frame is left out.
+    mm: BTreeMap<String, f32>,
+    /// False while frames are missing. The totals can be too low then.
+    is_all: bool,
+}
+
+/// What it saw at one site.
+pub struct Seen {
+    pub mm: f32,
+    pub is_all: bool,
+}
+
+impl Totals {
+    pub fn at(&self, site: &str) -> Option<Seen> {
+        self.mm.get(site).map(|mm| Seen { mm: *mm, is_all: self.is_all })
+    }
+}
+
+pub async fn totals(ports: &Ports, date: &str, window: Between, sites: &SiteTable) -> Result<Totals> {
     let key = format!("{TOTALS}{date}");
-    if let Some(stored) = load(ports, &key).await? {
-        return Ok(stored);
+    if let Some(mm) = load(ports, &key).await? {
+        return Ok(Totals { mm, is_all: true });
     }
     let places: Vec<LatLon> = sites.sites().iter().map(|site| site.place).collect();
     let (totals, frames) = add_up(ports, window, &places).await?;
     let ids = sites.sites().iter().map(|site| site.id.to_string());
-    let totals = ids.zip(totals).filter_map(|(id, mm)| Some((id, mm?))).collect();
+    let mm = ids.zip(totals).filter_map(|(id, mm)| Some((id, mm?))).collect();
+    let is_all = frames == window.seconds() / STEP;
     // Otherwise the next look at this day adds it up again, with the frames that came out since.
-    if frames == window.seconds() / STEP {
-        save(ports, &key, &totals).await?;
+    if is_all {
+        save(ports, &key, &mm).await?;
     }
-    Ok(totals)
+    Ok(Totals { mm, is_all })
 }
 
-/// The totals, and how many frames there were. Each counts for the quarter hour that starts with it. A frame that was
-/// never published adds nothing, so a total can be too low, which is why it is never used to say that a place stayed dry.
+/// The totals, and how many frames could be read. Each counts for the quarter hour that starts with it.
 async fn add_up(ports: &Ports, window: Between, places: &[LatLon]) -> Result<(Vec<Option<f32>>, i64)> {
     const HOURS: f32 = 0.25;
     let times = (0..window.seconds() / STEP).map(|n| window.from.plus(n * STEP));
@@ -135,9 +148,9 @@ async fn add_up(ports: &Ports, window: Between, places: &[LatLon]) -> Result<(Ve
     let (mut totals, mut count) = (None, 0);
     while let Some(bytes) = frames.next().await {
         let Some(bytes) = bytes? else { continue };
-        count += 1;
         match Frame::open(&bytes).and_then(|frame| frame.at(places)) {
             Ok(rates) => {
+                count += 1;
                 let totals = totals.get_or_insert_with(|| vec![Some(0.0); places.len()]);
                 for (total, rate) in totals.iter_mut().zip(rates) {
                     *total = total.zip(rate).map(|(total, rate)| total + rate * HOURS);

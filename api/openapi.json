@@ -1494,6 +1494,18 @@
         },
         "additionalProperties": false
       },
+      "ChanceOf": {
+        "type": "string",
+        "description": "What a chance is a chance of.",
+        "enum": [
+          "rain",
+          "heavy_rain",
+          "snow",
+          "thunder",
+          "ice",
+          "fog"
+        ]
+      },
       "Check": {
         "type": "object",
         "required": [
@@ -1657,16 +1669,16 @@
           "cell": {
             "$ref": "#/components/schemas/CellPoint"
           },
-          "chance_pct": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "description": "The chance behind the headline, in 5% steps from 5 to 95.",
-            "example": 70,
-            "maximum": 95,
-            "minimum": 5
+          "chance": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HeadlineChance",
+                "description": "The chance behind the headline. Null when it has none, or none worth showing."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "days": {
             "type": "array",
@@ -1870,6 +1882,31 @@
             "format": "int32",
             "description": "Minutes lit under a clear sky.",
             "minimum": 0
+          }
+        }
+      },
+      "HeadlineChance": {
+        "type": "object",
+        "description": "A dry headline comes with the chance of rain in the hours it calls dry, so say which hours.",
+        "required": [
+          "pct",
+          "of",
+          "window"
+        ],
+        "properties": {
+          "of": {
+            "$ref": "#/components/schemas/ChanceOf"
+          },
+          "pct": {
+            "type": "integer",
+            "format": "int32",
+            "description": "In 5% steps.",
+            "example": 70,
+            "maximum": 95,
+            "minimum": 5
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
           }
         }
       },
@@ -2169,7 +2206,8 @@
             "properties": {
               "distance_km": {
                 "type": "number",
-                "format": "double"
+                "format": "double",
+                "description": "From the place asked about."
               },
               "kind": {
                 "type": "string",
@@ -3066,7 +3104,7 @@
       },
       "RainEvent": {
         "type": "object",
-        "description": "What counts as rain in this check.",
+        "description": "What counts as rain in this check. It depends on who measured it: a gauge notices less than the radar can.",
         "required": [
           "min_mm",
           "period_h"
@@ -3184,6 +3222,7 @@
           "bounds",
           "time_zone",
           "default_locale",
+          "warnings_url",
           "patches"
         ],
         "properties": {
@@ -3209,6 +3248,10 @@
             "type": "string",
             "description": "IANA time zone, for showing local times.",
             "example": "Europe/London"
+          },
+          "warnings_url": {
+            "type": "string",
+            "description": "The official warnings page, for when a forecast that would link to it cannot be had."
           }
         }
       },
@@ -3232,7 +3275,8 @@
           "replayed",
           "event",
           "days",
-          "bins"
+          "bins",
+          "undecided"
         ],
         "properties": {
           "bins": {
@@ -3260,6 +3304,12 @@
             ],
             "format": "double",
             "description": "Share of the error removed compared with always saying the average, in percent. Null below 30 days."
+          },
+          "undecided": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Gauge readings left out because the gauge missed too many minutes.",
+            "minimum": 0
           }
         }
       },

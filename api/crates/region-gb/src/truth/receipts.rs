@@ -21,7 +21,9 @@ const PARALLEL: usize = 6;
 pub struct Day {
     pub window: Between,
     pub issued_at: UnixTime,
+    /// What a gauge counts as rain, and what the radar does.
     pub event: RainEvent,
+    pub radar_event: RainEvent,
     pub replayed: bool,
     pub sites: BTreeMap<String, Mark>,
 }
@@ -29,6 +31,7 @@ pub struct Day {
 /// One day at one site.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Mark {
+    /// The chance of what the witness counts as rain.
     pub said: Probability,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub happened: Option<bool>,
@@ -99,7 +102,7 @@ fn check(date: &str, day: &Day, mark: &Mark, cell: Cell, now: UnixTime) -> Check
         date: date.to_owned(),
         window: day.window,
         issued_at: day.issued_at,
-        event: day.event,
+        event: if matches!(mark.witness, Some(Witness::Radar)) { day.radar_event } else { day.event },
         said: mark.said,
         happened: mark.happened,
         pending: mark.waiting && now < day.window.to.plus(score::WAIT),

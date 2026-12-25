@@ -116,7 +116,11 @@ async fn every_read_works_for_a_country_that_only_has_a_forecast() {
         assert_eq!(reply.status, StatusCode::OK, "{path}: {}", reply.json);
         assert!(!reply.json.to_string().contains("gb"), "{path}");
     }
-    assert_eq!(api.get("/v1/regions").await.json["regions"][0]["id"], "xx");
+    let region = &api.get("/v1/regions").await.json["regions"][0];
+    assert_eq!(
+        (&region["id"], &region["warnings_url"]),
+        (&"xx".into(), &"https://example.org/warnings".into())
+    );
     assert_eq!(api.get("/healthz").await.json["status"], "ok");
     assert_eq!(api.get("/openapi.json").await.json["openapi"], "3.1.0");
     api.world.assert_no_strays();
@@ -132,6 +136,9 @@ async fn numbers_are_shown_the_way_the_design_says() {
     assert_eq!((&hours[0]["rain_pct"], &hours[6]["rain_pct"]), (&json!(5), &json!(80)));
     assert_eq!(hours[0]["temp_c"]["p50"], 10.0);
     assert_eq!(hours[0]["uv"], Value::Null, "not known is null, never zero");
+    // Wet from 18:00, and no start is given to the hour.
+    let window = json!({"from": "2026-12-25T17:00:00Z", "to": "2026-12-25T21:00:00Z"});
+    assert_eq!(forecast["chance"], json!({"pct": 80, "of": "rain", "window": window}));
     assert!(!forecast["sources"].as_array().unwrap().is_empty());
 }
 
@@ -211,8 +218,21 @@ async fn an_old_radar_frame_is_neither_used_nor_credited() {
         let missing = reply.json["missing"].as_array().unwrap().contains(&"radar".into());
         (reply.json["live"]["rain_mm_h"] == 1.5, !reply.json["radar_at"].is_null(), credited, missing)
     };
-    assert_eq!(sky(19).await, (true, true, true, false));
-    assert_eq!(sky(20).await, (false, false, false, true));
+    assert_eq!(sky(21).await, (true, true, true, false));
+    assert_eq!(sky(22).await, (false, false, false, true));
+}
+
+#[tokio::test]
+async fn whoever_kept_track_of_frost_is_credited_for_the_first_one() {
+    for first_frost in [false, true] {
+        let api = Api::with(Testland { first_frost, ..Testland::default() });
+        let sky = api.get(&format!("/v1/sky?{HERE}")).await.json;
+        let has = |list: &str, key: &str, value: &str| {
+            sky[list].as_array().unwrap().iter().any(|item| item[key] == value)
+        };
+        assert_eq!(has("moments", "kind", "first_frost"), first_frost);
+        assert_eq!(has("sources", "id", "testland-stations"), first_frost);
+    }
 }
 
 #[tokio::test]

@@ -31,7 +31,7 @@ Every resource is called `sillylight-weather-*`. The plain name `sillylight`, th
 | Sunshine, for drying washing | Open-Meteo ensemble host, open models only | `Open` |
 | Outlook: day parts to 14 days | WeatherNext 3 blended with ECMWF IFS and AIFS and NOAA GEFS | `WeatherNext` |
 | Versions of a moment | Individual ensemble members | as the model |
-| What happened: rain | 1 km radar at the place, or a station within 5 km | `ShareAlike` |
+| What happened: rain | A station's gauge within 5 km, or else the 1 km radar at the place | `ShareAlike` |
 | What happened: temperature, wind, frost | Met Office land stations | `ShareAlike` |
 | Skyline | National LiDAR | per survey |
 
@@ -49,6 +49,7 @@ The outlook starts at day 0, so WeatherNext 3 is visible from day 0. Up to day 5
 ## Definitions
 
 - **Rain** is 0.2 mm or more in a clock hour. Every probability and observation carries its `RainEvent { min_mm, period_h }`, and the scorer rejects a mismatched pair. BPF has no 0.2 mm threshold, so it is interpolated between 0.1 and 0.25 mm.
+- **What happened** is judged by a gauge for 0.2 mm in 12 hours. At about 9 in 10 places there is none within 5 km, and the radar judges 0.5 mm: under 0.2 mm is dry (right 96 times in 100), 1 mm or more is rain (92 in 100), and in between it cannot tell (16% of days). It misses drizzle, so asked about 0.2 mm, one in four of the days it calls dry would be wrong. The region's score uses gauges only.
 - **Chances** are never shown as 0% or 100%, and go in 5% steps from 5 to 95.
 - **Timing** is a range from the forecast's own spread, never tighter than an hour.
 - **Settled** is 90% or more, or 10% or less, on three looks at least 3 hours apart. **Flipped** is three runs in a row on the other side of 50%. Both came from nine December days, so they are config values and marked provisional.

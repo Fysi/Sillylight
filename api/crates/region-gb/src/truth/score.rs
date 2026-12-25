@@ -1,8 +1,8 @@
 //! Compares the forecast of the evening before with what fell.
 //!
-//! **What is compared.** The 12 hours from 08:00 local time, on every day and at every place. It counts as rain when at
-//! least 0.2 mm fell, which is one tip of a gauge. The forecast's chance for 0.2 mm lies on a line between its published
-//! ones for 0.1 and 0.25 mm.
+//! **What is compared.** The 12 hours from 08:00 local time, on every day and at every place. For a gauge it counts as
+//! rain when at least 0.2 mm fell, which is one tip. The forecast's chance for 0.2 mm lies on a line between its published
+//! ones for 0.1 and 0.25 mm. The radar misses such drizzle, so for the radar it takes 0.5 mm, which has a published chance.
 //!
 //! **One tip is not always rain.** On 18 to 24 December 2026, 56 of 1,618 gauge windows had a single tip where the radar
 //! saw nothing. Of those, 41 came between 08:00 and 12:00, as dew or melting frost would. They count as rain here, because
@@ -13,19 +13,20 @@
 //! ones among such days would make every forecast look too dry. The radar speaks for a site without a gauge, and after
 //! 24 hours for one whose gauge missed too much.
 //!
-//! **What the radar may say.** Only that it rained. In the same 1,618 windows:
-//! * where it saw nothing at all in 12 hours, the gauge had tipped in 68 of 441 windows, 15%;
-//! * where it saw at least [`RADAR_WET_MM`], the gauge had tipped in 752 of 786, 96%. That finds 74% of wet windows.
+//! **What the radar may say.** About 0.5 mm in 12 hours, compared with 1,624 windows of those days in which a gauge worked:
+//! * where it saw less than [`RADAR_DRY_MM`], the gauge had less than 0.5 mm in 670 of 701, 96%;
+//! * where it saw at least [`RADAR_WET_MM`], the gauge had 0.5 mm or more in 611 of 665, 92%;
+//! * in between, in 16% of the windows, it cannot tell.
 //!
-//! Only gauges count towards the region's score, because the radar would add wet days and no dry ones.
+//! Asked about 0.2 mm, one in four of the days it calls dry would be wrong. Only gauges count towards the region's score: that is
+//! about calls which the headline makes, and its event is 0.2 mm.
 
 use super::{
     Job, NEAR_KM, NOTHING_YET, Notes, count, hours, hours_in, is_due,
-    radar::totals,
+    radar::{Seen, totals},
     receipts::{self, Day, Mark, Witness},
 };
 use crate::{clock, places, spot};
-use serde::{Deserialize, Serialize};
 use sl_core::{
     Between, Bucket, Cell, DayTally, Error, LatLon, Ports, Probability, RainEvent, Result, UnixTime,
     distance_km,
@@ -41,19 +42,13 @@ pub const DAYS: i64 = 14;
 const START: i64 = 8;
 const PERIOD_H: u8 = 12;
 const EVENT: RainEvent = RainEvent::over(PERIOD_H);
+const RADAR_EVENT: RainEvent = RainEvent { min_mm_e2: 50, period_h: PERIOD_H };
 /// How long after a window its last measurements are waited for.
 pub const WAIT: i64 = DAY;
 /// Scored when the last hour is in, and again after the stations have been read again.
 const LOOKS: [i64; 3] = [2 * HOUR, 9 * HOUR, WAIT];
-const RADAR_WET_MM: f32 = 0.5;
-
-/// What the row of a day says once it was scored.
-#[derive(Serialize, Deserialize)]
-pub struct Scored {
-    pub tally: DayTally,
-    /// Gauges near a forecast site that missed too many minutes.
-    pub undecided: u32,
-}
+const RADAR_DRY_MM: f32 = 0.2;
+const RADAR_WET_MM: f32 = 1.0;
 
 /// One rain gauge over a whole window.
 struct Gauge {
@@ -111,28 +106,34 @@ pub async fn score(ports: &Ports, day: UnixTime, now: UnixTime) -> Result<()> {
     let gauges = gauges(ports, window).await?;
     let radar = totals(ports, &date, window, &forecast.sites).await?;
     let is_final = now >= window.to.plus(WAIT);
-    let mark = |(site, said): &(Site, Probability)| {
+    let mark = |(site, said): &(Site, Said)| {
         let id = site.id.to_string();
-        let mark = judge(*said, nearest_gauge(&gauges, site.place), radar.get(&id).copied(), is_final);
+        let mark = judge(*said, nearest_gauge(&gauges, site.place), radar.at(&id), is_final);
         (id, mark)
     };
     let sites: BTreeMap<String, Mark> = forecast.said.iter().map(mark).collect();
-    let scored = forecast.tally(date.clone(), &gauges);
+    let tally = forecast.tally(date.clone(), &gauges);
     let known = sites.values().filter(|mark| mark.happened.is_some()).count();
     ports.telemetry.event(
         "gb.truth.score",
         &[
-            ("gauges", scored.tally.buckets.iter().map(|bucket| i64::from(bucket.said)).sum()),
-            ("gauges_undecided", scored.undecided.into()),
+            ("gauges", tally.buckets.iter().map(|bucket| i64::from(bucket.said)).sum()),
+            ("gauges_undecided", tally.undecided.into()),
             ("sites", count(sites.len())),
             ("sites_known", count(known)),
         ],
     );
     let Forecast { issued_at, replayed, .. } = forecast;
-    receipts::add(ports, date, Day { window, issued_at, event: EVENT, replayed, sites }, now).await?;
+    receipts::add(
+        ports,
+        date,
+        Day { window, issued_at, event: EVENT, radar_event: RADAR_EVENT, replayed, sites },
+        now,
+    )
+    .await?;
     // While an hour is not out, the gauges are waited for and the region has no score.
     let value = if Notes::read(ports).await?.have_hours(hours_in(window)) {
-        serde_json::to_string(&scored).map_err(|_| Error::Internal("day row"))?
+        serde_json::to_string(&tally).map_err(|_| Error::Internal("day row"))?
     } else {
         NOTHING_YET.to_owned()
     };
@@ -145,7 +146,14 @@ struct Forecast {
     issued_at: UnixTime,
     /// The forecast was put together after the window had begun.
     replayed: bool,
-    said: Vec<(Site, Probability)>,
+    said: Vec<(Site, Said)>,
+}
+
+/// The chances of what each witness counts as rain.
+#[derive(Clone, Copy)]
+struct Said {
+    to_a_gauge: Probability,
+    to_the_radar: Probability,
 }
 
 impl Forecast {
@@ -156,7 +164,9 @@ impl Forecast {
         let about = |site: &Site| {
             let windows = archived.windows(site.id);
             let (issued_at, odds) = windows.into_iter().find(|(_, odds)| odds.window == window)?;
-            Some((*site, issued_at, odds.odds.chance_of(EVENT)?))
+            let chance = |event| odds.odds.chance_of(event);
+            let said = Said { to_a_gauge: chance(EVENT)?, to_the_radar: chance(RADAR_EVENT)? };
+            Some((*site, issued_at, said))
         };
         let found: Vec<_> = sites.sites().iter().filter_map(about).collect();
         // One file holds a window for all sites, so they were all issued at once.
@@ -167,13 +177,13 @@ impl Forecast {
 
     /// Every gauge against the forecast site nearest to it. A site with two gauges counts twice, and one without does
     /// not count.
-    fn tally(&self, date: String, gauges: &[Gauge]) -> Scored {
+    fn tally(&self, date: String, gauges: &[Gauge]) -> DayTally {
         let mut undecided = 0;
         let mut buckets = [Bucket::default(); 10];
         let mut squared_error = 0.0;
         for gauge in gauges {
             let by_distance =
-                |(site, said): &(Site, Probability)| (distance_km(site.place, gauge.place), *said);
+                |(site, said): &(Site, Said)| (distance_km(site.place, gauge.place), said.to_a_gauge);
             let nearest = self.said.iter().map(by_distance).min_by(|a, b| a.0.total_cmp(&b.0));
             let Some((_, said)) = nearest.filter(|(km, _)| *km <= NEAR_KM) else { continue };
             if !gauge.worked() {
@@ -189,8 +199,7 @@ impl Forecast {
             }
             squared_error += (said - f64::from(u8::from(happened))).powi(2);
         }
-        let tally = DayTally { date, replayed: self.replayed, event: EVENT, buckets, squared_error };
-        Scored { tally, undecided }
+        DayTally { date, replayed: self.replayed, event: EVENT, buckets, squared_error, undecided }
     }
 }
 
@@ -223,17 +232,21 @@ fn nearest_gauge(gauges: &[Gauge], place: LatLon) -> Option<&Gauge> {
 }
 
 /// Settles who says what happened first, and only then looks at how much fell.
-fn judge(said: Probability, gauge: Option<&Gauge>, radar_mm: Option<f32>, is_final: bool) -> Mark {
-    let unknown = Mark { said, happened: None, witness: None, waiting: false };
-    match (gauge, radar_mm) {
+fn judge(said: Said, gauge: Option<&Gauge>, radar: Option<Seen>, is_final: bool) -> Mark {
+    let unknown = Mark { said: said.to_a_gauge, happened: None, witness: None, waiting: false };
+    match (gauge, radar) {
         (Some(gauge), _) if gauge.worked() => {
             let witness = Witness::Gauge { name: gauge.name.clone(), place: gauge.place };
             Mark { happened: Some(gauge.rained()), witness: Some(witness), ..unknown }
         }
         (Some(_), _) if !is_final => Mark { waiting: true, ..unknown },
-        (_, Some(mm)) => {
-            let happened = (mm >= RADAR_WET_MM).then_some(true);
-            Mark { happened, witness: Some(Witness::Radar), ..unknown }
+        (_, Some(Seen { mm, is_all })) => {
+            let happened = match mm {
+                RADAR_WET_MM.. => Some(true),
+                ..RADAR_DRY_MM if is_all => Some(false),
+                _ => None,
+            };
+            Mark { said: said.to_the_radar, happened, witness: Some(Witness::Radar), waiting: false }
         }
         _ => unknown,
     }
@@ -244,8 +257,7 @@ pub async fn tallies(ports: &Ports, now: UnixTime, days: i64) -> Result<Vec<DayT
     let first = row(clock::local_date(now).plus(-days * DAY));
     let rows = ports.db.states(ROWS).await?;
     let recent = rows.iter().filter(|state| state.key >= first);
-    let scored = recent.filter_map(|state| serde_json::from_str::<Scored>(&state.value).ok());
-    Ok(scored.map(|scored| scored.tally).collect())
+    Ok(recent.filter_map(|state| serde_json::from_str(&state.value).ok()).collect())
 }
 
 pub async fn tidy(ports: &Ports, now: UnixTime, days: i64) -> Result<()> {

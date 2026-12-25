@@ -57,8 +57,9 @@ pub struct SkyMoment {
     pub window: Option<Between>,
 }
 
-/// Showers move about 10 km in this time, and with them the rainbow. Our judgement.
-const RADAR_FRESH_SECS: i64 = 20 * MINUTE;
+/// Showers move about 10 km in this time, and with them the rainbow. Our judgement. A new frame every quarter of an hour
+/// that is out 6 minutes later keeps us inside it.
+const RADAR_FRESH_SECS: i64 = 22 * MINUTE;
 
 /// Whether a radar frame still says something about now.
 pub fn is_fresh(radar: &RadarLook, now: UnixTime) -> bool {

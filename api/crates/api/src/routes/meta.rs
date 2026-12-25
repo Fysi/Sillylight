@@ -81,6 +81,8 @@ pub(crate) struct RegionDto {
     time_zone: String,
     #[schema(example = "en-GB")]
     default_locale: String,
+    /// The official warnings page, for when a forecast that would link to it cannot be had.
+    warnings_url: String,
     /// Whether patches can be made anywhere in this region.
     patches: bool,
 }
@@ -108,6 +110,7 @@ pub(crate) async fn regions(State(app): State<App>) -> Json<Regions> {
             bounds: BoundsDto { south: b.south, west: b.west, north: b.north, east: b.east },
             time_zone: info.time_zone.to_owned(),
             default_locale: info.default_locale.to_owned(),
+            warnings_url: info.warnings_url.to_owned(),
             patches: region.patch_maker().is_some(),
         }
     });

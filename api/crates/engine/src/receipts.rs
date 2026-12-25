@@ -28,6 +28,8 @@ pub struct Reliability {
     /// Share of the error removed compared with always saying the average: 1 is perfect, and below 0 is worse than
     /// the average. `None` below 30 days.
     pub skill: Option<f64>,
+    /// Gauges left out because they missed too many minutes.
+    pub undecided: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -87,7 +89,8 @@ fn missed_by(check: &Check) -> Option<(u8, Say)> {
     Some((by, Say::WorstMiss { day: check.window.from, chance, rained, replayed: check.replayed }))
 }
 
-/// Firm calls that came good, from our own live forecasts only.
+/// Firm calls that came good, from our own live forecasts only. Where the radar is the judge, it is wrong itself on about
+/// 6 days in 100.
 fn score(checks: &[Check]) -> Option<Say> {
     let live = checks.iter().filter(|check| !check.replayed);
     let firm = live.filter_map(|check| {
@@ -121,7 +124,15 @@ fn summary(tallies: Vec<&DayTally>) -> Option<Reliability> {
     let bins: Vec<Bin> = (0..first.buckets.len()).filter_map(|i| add_up(&tallies, i)).collect();
     let squared_error = tallies.iter().map(|tally| tally.squared_error).sum();
     let skill = if days < ENOUGH_DAYS { None } else { skill(&bins, squared_error) };
-    Some(Reliability { replayed: first.replayed, event: first.event, days: count(days), bins, skill })
+    let undecided = tallies.iter().fold(0_u32, |sum, tally| sum.saturating_add(tally.undecided));
+    Some(Reliability {
+        replayed: first.replayed,
+        event: first.event,
+        days: count(days),
+        bins,
+        skill,
+        undecided,
+    })
 }
 
 fn distinct_days(tallies: &[&DayTally]) -> usize {

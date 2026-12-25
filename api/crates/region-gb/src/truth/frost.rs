@@ -4,11 +4,11 @@
 //! yet" is only true when nearly all nights since 1 July were watched, so a service that starts in winter cannot say
 //! it until the next autumn. The open archive holds about a week of stations, too little to fill the gap.
 
-use super::{Job, NEAR_KM, Notes, delete_before, hours, hours_in, load, save};
+use super::{Job, NEAR_KM, Notes, delete_before, hours, hours_in, load, save, stations_source};
 use crate::spot;
 use serde::{Deserialize, Serialize};
 use sl_core::{
-    Between, Cell, LatLon, Ports, Result, UnixTime, distance_km,
+    Between, Cell, FrostRecord, LatLon, Ports, Result, UnixTime, distance_km,
     time::{Civil, DAY, HOUR},
 };
 use sl_metoffice::site::SiteTable;
@@ -117,7 +117,12 @@ fn height(sites: &SiteTable, station: LatLon) -> Option<f32> {
 
 /// Whether a station within 5 km and at about the same height has measured an air frost since 1 July. `None` when none
 /// has and none was watched closely enough to say so.
-pub async fn seen(ports: &Ports, cell: Cell, now: UnixTime) -> Result<Option<bool>> {
+pub async fn record(ports: &Ports, cell: Cell, now: UnixTime) -> Result<Option<FrostRecord>> {
+    let seen = seen(ports, cell, now).await?;
+    Ok(seen.map(|seen| FrostRecord { seen, sources: vec![stations_source()] }))
+}
+
+async fn seen(ports: &Ports, cell: Cell, now: UnixTime) -> Result<Option<bool>> {
     let start = season(now);
     let Some(season) = load::<Season>(ports, &key(start)).await? else { return Ok(None) };
     let Some(sites) = spot::sites(ports).await? else { return Ok(None) };

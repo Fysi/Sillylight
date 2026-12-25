@@ -13,8 +13,8 @@ mod radar;
 mod receipts;
 mod score;
 
-pub use frost::seen as frost_seen;
-pub use radar::look as radar;
+pub use frost::record as frost;
+pub use radar::{ROW as RADAR_ROW, look as radar};
 pub use receipts::receipts;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};

@@ -5,10 +5,10 @@ mod a_shared;
 
 use a_shared::{Edit, at, calm, chance, change, exactly, hourly, no_warnings, scene, warnings, window};
 use sl_core::{
-    Between, Input, Mood, NearForecast, RainOdds, Say, Spread, WarningStatus, Warnings, time::HOUR,
+    Between, ChanceOf, Input, Mood, NearForecast, RainOdds, Say, Spread, WarningStatus, Warnings, time::HOUR,
 };
 use sl_engine::{
-    forecast::{Brief, brief},
+    forecast::{Brief, HeadlineChance, brief},
     voice::mood,
 };
 
@@ -51,7 +51,7 @@ fn a_dry_day_says_so_for_18_waking_hours() {
     let brief = brief_with(NOON, |_| {});
     // Noon to 11pm is 11 hours, and 7am to 2pm tomorrow are the other 7.
     assert_eq!(brief.headline, Say::Dry { until: at("2026-10-11T13:00:00Z") });
-    assert_eq!(brief.chance, Some(pct(5)));
+    assert_eq!(brief.chance.map(|c| c.chance), Some(pct(5)));
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn a_published_window_beats_the_hours_in_it() {
     earlier.windows[1] = window(at(NOON).plus(5 * HOUR), 6, 0.35);
     let brief = brief_at(NOON, &earlier, &no_warnings(at(NOON)));
     assert_eq!(brief.headline, Say::Showers { window: hours(NOON, 5, 11), chance: pct(35) });
-    assert_eq!(brief.chance, Some(pct(35)));
+    assert_eq!(brief.chance.map(|c| c.chance), Some(pct(35)));
 }
 
 #[test]
@@ -79,7 +79,9 @@ fn small_chances_add_up_until_dry_is_no_longer_true() {
     // Without windows, 4% an hour is anything from 4% to 20% over five hours, and up to 24% over six.
     let brief = brief_with(NOON, |near| odds(near, &[0.04; 48]));
     assert_eq!(brief.headline, Say::Dry { until: at(NOON).plus(5 * HOUR) });
-    assert_eq!(brief.chance, Some(pct(20)));
+    // Of rain, in the hours that the sentence calls dry.
+    let chance = HeadlineChance { chance: pct(20), of: ChanceOf::Rain, window: hours(NOON, 0, 5) };
+    assert_eq!(brief.chance, Some(chance));
 }
 
 #[test]
@@ -110,7 +112,9 @@ fn rain_starts_within_a_range_that_the_hours_give() {
     // A fifth of the peak is 16%, and four fifths are 64%: between the fourth hour and the end of the sixth.
     let brief = brief_with(NOON, |near| odds(near, &[0.0, 0.0, 0.05, 0.10, 0.30, 0.55, 0.80, 0.70, 0.20]));
     assert_eq!(brief.headline, Say::RainLikely { starts: hours(NOON, 4, 7), chance: pct(80) });
-    assert_eq!(brief.chance, Some(pct(80)));
+    // Until the last hour that is likelier wet than not.
+    let chance = HeadlineChance { chance: pct(80), of: ChanceOf::Rain, window: hours(NOON, 4, 8) };
+    assert_eq!(brief.chance, Some(chance));
     assert_eq!(brief.valid_until, at("2026-10-10T11:10:00Z"), "the warnings check runs out first");
 }
 
@@ -311,7 +315,10 @@ fn a_small_danger_soon_does_not_hide_a_big_one_later() {
         change(near, 18..21, |h| h.snow = chance(0.94));
     });
     let snows = |from, to, percent| Say::Snow { window: hours(NOON, from, to), chance: pct(percent) };
-    assert_eq!((snow.headline, snow.chance), (snows(18, 21, 95), Some(pct(95))));
+    assert_eq!(
+        (snow.headline, snow.chance.map(|c| (c.of, c.chance))),
+        (snows(18, 21, 95), Some((ChanceOf::Snow, pct(95))))
+    );
     assert_eq!(snow.beside[0], snows(3, 4, 10), "the first one is still told");
 
     let wind = brief_with(NOON, |near| {
@@ -387,11 +394,11 @@ fn a_slim_danger_does_not_hide_likely_rain() {
     };
     let (rain, thunder) = (Say::RainLikely { starts: hours(NOON, 1, 3), chance: pct(90) }, hours(NOON, 3, 4));
     let slim = storm(0.10);
-    assert_eq!((&slim.headline, slim.chance), (&rain, Some(pct(90))));
+    assert_eq!((&slim.headline, slim.chance.map(|c| c.chance)), (&rain, Some(pct(90))));
     assert_eq!(slim.beside[0], Say::Thunder { window: thunder, chance: pct(10) });
     let fat = storm(0.40);
     assert_eq!(
-        (fat.headline, fat.chance),
+        (fat.headline, fat.chance.map(|c| c.chance)),
         (Say::Thunder { window: thunder, chance: pct(40) }, Some(pct(40)))
     );
     assert_eq!(fat.beside[0], rain);
@@ -540,7 +547,7 @@ fn a_real_christmas_morning_in_greenwich() {
     let brief = brief_at(now, &near, &clear);
     // The 24-hour window has 5.1% for 0.2 mm, and the two hours after it have none.
     assert_eq!(brief.headline, Say::Dry { until: at("2026-12-26T12:00:00Z") });
-    assert_eq!(brief.chance, Some(pct(5)));
+    assert_eq!(brief.chance.map(|c| c.chance), Some(pct(5)));
     let day = at(now);
     assert_eq!(brief.beside, [Say::Temperatures { low_c: 12, high_c: 13, day }]);
     let days: Vec<_> = brief.days.iter().map(|d| (d.date.as_str(), d.low_c, d.high_c, d.rain)).collect();

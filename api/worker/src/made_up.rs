@@ -401,6 +401,7 @@ static PROBE: RegionInfo = RegionInfo {
     bounds: sl_core::Bounds { south: 0.0, west: 0.0, north: 0.0, east: 0.0 },
     time_zone: "Etc/UTC",
     default_locale: "en-x-test",
+    warnings_url: "https://example.org/warnings",
 };
 
 #[derive(Deserialize)]

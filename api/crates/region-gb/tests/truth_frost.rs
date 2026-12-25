@@ -33,7 +33,9 @@ async fn uk() -> Uk {
 }
 
 async fn frost_seen(uk: &Uk, (lat, lon): (f64, f64)) -> Option<bool> {
-    Gb::default().frost_seen(&uk.world.ports(), cell(lat, lon), uk.now()).await.unwrap()
+    let record = Gb::default().frost(&uk.world.ports(), cell(lat, lon), uk.now()).await.unwrap()?;
+    assert_eq!(record.sources[0].licence, "CC BY-SA 4.0", "whoever says so wants credit");
+    Some(record.seen)
 }
 
 /// One station's readings from one noon to the next, then the jobs of that afternoon. `hours` is how many of the 24

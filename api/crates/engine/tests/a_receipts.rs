@@ -136,6 +136,7 @@ fn tally(day: i64, event: RainEvent, replayed: bool, said: f64, happened: u32) -
         event,
         buckets,
         squared_error: wet * (1.0 - said).powi(2) + dry * said * said,
+        undecided: 1,
     }
 }
 
@@ -156,6 +157,7 @@ fn live_and_replayed_and_each_event_stand_apart() {
     let shape: Vec<_> = marks.region.iter().map(|r| (r.replayed, r.event, r.days, r.bins.len())).collect();
     assert_eq!(shape, [(false, hourly, 1, 1), (false, day, 2, 3), (true, day, 1, 1)]);
     let ours = &marks.region[1];
+    assert_eq!((marks.region[0].undecided, ours.undecided), (1, 3), "each of these days left one gauge out");
     assert_eq!(ours.bins[0], Bin { said: 0.1, happened: 1, of: 10 });
     assert_eq!(ours.bins[1], Bin { said: 0.7, happened: 7, of: 10 });
     assert_eq!(ours.bins[2], Bin { said: 0.8, happened: 6, of: 10 });

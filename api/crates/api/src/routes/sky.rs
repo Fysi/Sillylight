@@ -108,11 +108,13 @@ pub(crate) async fn sky(
     let radar = optional(&app, "radar", region.radar(&app.ports, cell, now).await).flatten();
     // An older frame says nothing about now, so it is neither used nor credited.
     let radar = radar.filter(|frame| is_fresh(frame, now));
-    let frost_seen = optional(&app, "frost", region.frost_seen(&app.ports, cell, now).await).flatten();
+    let frost = optional(&app, "frost", region.frost(&app.ports, cell, now).await).flatten();
     let warnings = region.warnings(&app.ports, cell, now).await;
 
-    let sky = sl_engine::sky::sky(asked.scene(), near.as_ref(), radar.as_ref(), frost_seen);
+    let sky =
+        sl_engine::sky::sky(asked.scene(), near.as_ref(), radar.as_ref(), frost.as_ref().map(|f| f.seen));
     let speaker = asked.speaker(voice::mood(asked.scene(), near.as_ref(), &warnings, asked.plain));
+    let frost = frost.filter(|_| sky.moments.iter().any(|m| m.kind == SkyMomentKind::FirstFrost));
     let moments = sky.moments.into_iter().filter_map(|m| {
         Some(SkyMomentDto {
             kind: m.kind,
@@ -131,6 +133,7 @@ pub(crate) async fn sky(
     let mut sources = Vec::new();
     credit(&mut sources, near.into_iter().flat_map(|n| n.sources));
     credit(&mut sources, radar.into_iter().flat_map(|r| r.sources));
+    credit(&mut sources, frost.into_iter().flat_map(|f| f.sources));
     Ok(Json(SkyDto {
         time_zone: asked.time_zone(),
         mood: speaker.mood(),

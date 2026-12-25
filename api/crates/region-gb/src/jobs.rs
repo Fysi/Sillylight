@@ -18,6 +18,8 @@ pub const VITALS: &[Vital] = &[
     // Written whenever newer files arrive, normally every hour. Requests stop using values after 12 hours.
     Vital { state_key: spot::TEMPERATURE_ROW, max_age_secs: 6 * HOUR },
     Vital { state_key: spot::RAIN_ROW, max_age_secs: 6 * HOUR },
+    // A new frame comes every quarter of an hour.
+    Vital { state_key: truth::RADAR_ROW, max_age_secs: HOUR },
 ];
 
 /// One part failing to plan does not stop the others.

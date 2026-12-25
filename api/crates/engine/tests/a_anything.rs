@@ -211,7 +211,7 @@ proptest! {
         prop_assert!(brief.valid_until <= at("2026-10-24T23:00:00Z"), "past local midnight");
         prop_assert!(!brief.beside.contains(&brief.headline), "said twice");
         if let Say::Dry { until } = brief.headline {
-            prop_assert!(until > now && brief.chance.unwrap().percent() <= 20);
+            prop_assert!(until > now && brief.chance.unwrap().chance.percent() <= 20);
         }
         for day in &brief.days {
             prop_assert!(day.to > day.from && day.low_c <= day.high_c);
@@ -323,7 +323,7 @@ proptest! {
             for (bucket, (said, happened)) in buckets.iter_mut().zip(counts) {
                 *bucket = Bucket { said, happened, sum: squared_error };
             }
-            DayTally { date: at(NOW).plus(day * 24 * HOUR).date(), replayed, event: RainEvent::HOURLY, buckets, squared_error }
+            DayTally { date: at(NOW).plus(day * 24 * HOUR).date(), replayed, event: RainEvent::HOURLY, buckets, squared_error, undecided: 0 }
         };
         let receipts = Receipts {
             here: here.into_iter().map(check).collect(),

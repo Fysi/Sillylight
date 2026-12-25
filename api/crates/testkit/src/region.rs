@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use sl_core::{
-    Between, Bounds, Cell, Error, ExactPin, Hour, LicenceClass, LocalClock, NearForecast, Patch, PatchMaker,
-    Phrasebook, Ports, Preview, Probability, RadarLook, RainOdds, Region, Result, Say, Scan, Site, Source,
-    Spread, UnixTime, WarningStatus, Warnings,
+    Between, Bounds, Cell, Error, ExactPin, FrostRecord, Hour, LicenceClass, LocalClock, NearForecast, Patch,
+    PatchMaker, Phrasebook, Ports, Preview, Probability, RadarLook, RainOdds, Region, Result, Say, Scan,
+    Site, Source, Spread, UnixTime, WarningStatus, Warnings,
     region::{Credited, Place, PlaceKind, RegionInfo},
     say::Context,
     scan::{PatchPoint, StandingOn, Survey},
@@ -20,6 +20,8 @@ pub struct Testland {
     pub forecast_down: bool,
     /// Rain on the radar here, measured this many minutes ago.
     pub radar_minutes_ago: Option<i64>,
+    /// Below freezing for the first time this season.
+    pub first_frost: bool,
     pub scan: Option<TestScan>,
 }
 
@@ -36,6 +38,7 @@ static INFO: RegionInfo = RegionInfo {
     bounds: Bounds { south: 40.0, west: -40.0, north: 45.0, east: -30.0 },
     time_zone: "Etc/GMT+2",
     default_locale: "en-x-test",
+    warnings_url: "https://example.org/warnings",
 };
 
 pub fn testland_source() -> Source {
@@ -120,7 +123,19 @@ impl Region for Testland {
     }
 
     async fn forecast(&self, _: &Ports, _: Cell, now: UnixTime) -> Result<NearForecast> {
-        if self.forecast_down { Err(Error::Storage("no forecast files")) } else { Ok(mild_forecast(now)) }
+        if self.forecast_down {
+            return Err(Error::Storage("no forecast files"));
+        }
+        let mut forecast = mild_forecast(now);
+        for hour in forecast.hours.iter_mut().filter(|_| self.first_frost) {
+            hour.temp_c = around(-3.0, 1.0);
+        }
+        Ok(forecast)
+    }
+
+    async fn frost(&self, _: &Ports, _: Cell, _: UnixTime) -> Result<Option<FrostRecord>> {
+        let sources = vec![Source { id: "testland-stations".into(), ..testland_source() }];
+        Ok(Some(FrostRecord { seen: !self.first_frost, sources }))
     }
 
     async fn radar(&self, _: &Ports, _: Cell, now: UnixTime) -> Result<Option<RadarLook>> {

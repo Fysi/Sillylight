@@ -36,6 +36,19 @@ pub struct Spread {
     pub p90: f32,
 }
 
+/// What a chance is a chance of.
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChanceOf {
+    Rain,
+    HeavyRain,
+    Snow,
+    Thunder,
+    Ice,
+    Fog,
+}
+
 /// Something a feature may need. Responses list the ones that are missing.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -248,8 +261,19 @@ pub struct Check {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Truth {
-    Gauge { name: String, distance_km: f32 },
+    Gauge {
+        name: String,
+        /// From the place asked about.
+        distance_km: f32,
+    },
     Radar,
+}
+
+/// Whether there has been an air frost at a place this season.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FrostRecord {
+    pub seen: bool,
+    pub sources: Vec<Source>,
 }
 
 /// Forecast checks for a place, plus the whole region's tally, which is the one with enough days in it.
@@ -271,6 +295,8 @@ pub struct DayTally {
     pub buckets: [Bucket; 10],
     /// Sum over all pairs of (said - happened) squared.
     pub squared_error: f64,
+    /// Gauges that are in no bucket, because they missed too many minutes.
+    pub undecided: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
