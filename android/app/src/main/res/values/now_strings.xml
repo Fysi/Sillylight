@@ -1,20 +1,133 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Choosing where to look -->
+    <string name="now_first_line">The sky over Greenwich, right now. Where is yours?</string>
+    <string name="now_first_line_plain">This is for Greenwich. Where are you?</string>
+    <string name="now_change_place">Change place</string>
+
+    <!-- The sentence, and how sure we are -->
     <string name="now_too_old">This forecast is too old to sum up. Here are the hours as we last had them.</string>
-    <string name="now_site">For %1$s, %2$.1f km away.</string>
-    <string name="now_site_unnamed">the nearest forecast point</string>
-    <string name="now_warnings_active">Official warnings are in force. Read them here: %1$s</string>
-    <string name="now_warnings_clear">No official warnings at the last check: %1$s</string>
-    <string name="now_warnings_unknown">We have no recent check of the official warnings. Look here: %1$s</string>
-    <string name="now_warnings_stale">These official warnings were in force at the last check that worked, which was a while ago. Look here: %1$s</string>
-    <string name="now_no_hours">There are no hours left in this copy.</string>
+    <string name="now_none">There is no forecast to show.</string>
+    <string name="now_how_sure">How often are we right?</string>
+    <string name="now_no_record">We have not checked enough forecasts like this one to say.</string>
+    <string name="now_receipts">See the receipts</string>
+
+    <!-- One hour -->
     <string name="now_this_hour">Now</string>
-    <string name="now_hour">%1$s: %2$s, rain %3$s, wind %4$s</string>
-    <string name="now_days">Next days</string>
-    <string name="now_day">%1$s: %2$s to %3$s, rain %4$s</string>
-    <string name="now_answers">Shall I</string>
+    <string name="now_day_time">%1$s, %2$s</string>
+    <string name="now_spoken">%1$s: %2$s, %3$s</string>
+    <plurals name="now_degrees">
+        <item quantity="one">%d degree</item>
+        <item quantity="other">%d degrees</item>
+    </plurals>
+    <string name="now_temperature_unknown">temperature unknown</string>
+    <string name="now_rain_chance">%1$d%% chance of rain</string>
+    <string name="now_rain_unknown">chance of rain unknown</string>
+    <string name="now_snow_chance">%1$d%% chance of snow</string>
+    <string name="now_lightning_chance">%1$d%% chance of lightning</string>
+    <string name="now_likely_range">Probably %1$s to %2$s</string>
+
+    <!-- The hours ahead -->
+    <string name="now_ribbon">The hours ahead.</string>
+    <string name="now_ribbon_degrees">Between %1$s and %2$s.</string>
+    <string name="now_ribbon_rain">Most likely to rain: %2$s, %1$d%%.</string>
+    <string name="now_ribbon_peak">%1$d%% rain</string>
+    <string name="now_ribbon_hint">Drag the day</string>
+    <string name="now_earlier">An hour earlier</string>
+    <string name="now_later">An hour later</string>
+    <string name="now_back_to_now">Back to now</string>
+    <string name="now_no_hours">There are no hours left in this copy.</string>
+
+    <!-- Somebody new -->
+    <string name="now_fortnight">The last fortnight here</string>
+    <string name="now_fortnight_key">Bars are the chance of rain we gave the evening before. A filled drop means that it rained.</string>
+    <!-- One day of the picture, read aloud -->
+    <string name="now_fortnight_rained">%1$s: we said %2$d%%, and it rained.</string>
+    <string name="now_fortnight_dry">%1$s: we said %2$d%%, and it did not rain.</string>
+    <string name="now_fortnight_unmeasured">%1$s: we said %2$d%%, and it is not known what fell.</string>
+    <string name="now_fortnight_none">We have not checked any days here yet.</string>
+    <string name="now_find_garden">Find your garden</string>
+    <string name="now_not_now">Not now</string>
+
+    <!-- Official warnings -->
+    <string name="now_warnings_active">Official warnings in force</string>
+    <string name="now_warnings_stale">Official warnings that were in force when we last managed to check</string>
+    <string name="now_warnings_clear">No official warnings when we last checked.</string>
+    <string name="now_warnings_unknown">We have no recent check of the official warnings.</string>
+    <string name="now_warnings_read">Read the official warnings</string>
+
+    <!-- The rest -->
+    <string name="now_second_opinion">A second opinion</string>
+    <string name="now_answers">Worth knowing</string>
+    <string name="now_answer_washing">Washing</string>
+    <string name="now_answer_windscreen">Windscreen</string>
+    <string name="now_answer_driest">Driest hour</string>
+    <string name="now_from_to">%1$s to %2$s</string>
+    <string name="now_for_garden">for your garden</string>
     <string name="now_look_up">Look up</string>
-    <string name="now_sunset">Sunset at %1$s.</string>
-    <string name="now_outlook">Two weeks</string>
-    <string name="now_part">%1$s from %2$s: %3$s to %4$s, rain %5$s</string>
+    <string name="now_sunset">Sunset</string>
+    <string name="now_sunrise">Sunrise</string>
+    <string name="now_days">Next days</string>
+    <string name="now_hours">Next hours</string>
+    <string name="now_outlook">After that</string>
+    <string name="now_outlook_about">These chances are for six hours at a time.</string>
+    <string name="now_day_rain">%1$d%% rain</string>
+    <string name="now_day_rain_up_to">up to %1$d%% rain</string>
+    <string name="now_day_spoken">%1$s: %2$s to %3$s, %4$s</string>
+    <string name="now_day_likeliest">, likeliest around %1$s</string>
+    <string name="now_day_up_to">up to %1$d%% chance of rain, likeliest %2$s</string>
+    <string-array name="now_parts">
+        <item>in the early hours</item>
+        <item>in the morning</item>
+        <item>in the afternoon</item>
+        <item>in the evening</item>
+    </string-array>
+
+    <string name="now_details">This hour</string>
+    <string name="now_feels_like">Feels like</string>
+    <string name="now_wind">Wind</string>
+    <string name="now_wind_from">from the %1$s</string>
+    <string name="now_gusts">Gusts</string>
+    <string name="now_gusts_of">gusts %1$s</string>
+    <string name="now_rain_short">rain %1$s</string>
+    <string name="now_snow_short">snow %1$d%%</string>
+    <string name="now_lightning_short">lightning %1$d%%</string>
+    <string name="now_cloud">Cloud</string>
+    <string name="now_visibility">Visibility</string>
+    <string name="now_uv">UV</string>
+    <string name="now_humidity">Humidity</string>
+    <string name="now_pressure">Pressure</string>
+    <string name="now_snow">Snow</string>
+    <string name="now_lightning">Lightning</string>
+    <string name="now_metres">%1$d m</string>
+    <string name="now_kilometres">%1$d km</string>
+    <string name="now_hectopascals">%1$d hPa</string>
+    <string-array name="now_compass">
+        <item>north</item>
+        <item>north-east</item>
+        <item>east</item>
+        <item>south-east</item>
+        <item>south</item>
+        <item>south-west</item>
+        <item>west</item>
+        <item>north-west</item>
+    </string-array>
+
+    <!-- Where it comes from -->
+    <string name="now_about">About these numbers</string>
+    <string name="now_site">The forecast is for %1$s, %2$.1f km away.</string>
+    <string name="now_site_unnamed">the nearest forecast point</string>
+    <string name="now_oldest_recent">All of these numbers are less than an hour old.</string>
+    <plurals name="now_oldest_hours">
+        <item quantity="one">The oldest number here is %d hour old.</item>
+        <item quantity="other">The oldest number here is %d hours old.</item>
+    </plurals>
+    <plurals name="now_oldest_days">
+        <item quantity="one">The oldest number here is %d day old.</item>
+        <item quantity="other">The oldest number here is %d days old.</item>
+    </plurals>
+    <string name="now_not_loaded">We could not get %1$s.</string>
+    <string name="now_the_answers">the washing and windscreen answers</string>
+    <string name="now_the_sky">what to look up for</string>
+    <string name="now_the_outlook">the days after that</string>
 </resources>

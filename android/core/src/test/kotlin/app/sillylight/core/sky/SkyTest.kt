@@ -17,7 +17,9 @@ import org.junit.Test
 class SkyTest {
     private val everySky = sequence {
         for (altitude in -30..62) for (cloud in listOf(null) + (0..10)) for (rain in listOf(null, 0.0, 0.5, 2.0, 8.0)) {
-            yield(SkyState(SunPosition(altitude.toDouble(), 180.0), cloud?.div(10.0), rain, 5.0))
+            for (visibility in listOf(null, 100.0, 900.0, 4000.0)) {
+                yield(SkyState(SunPosition(altitude.toDouble(), 180.0), cloud?.div(10.0), rain, 5.0, visibilityM = visibility))
+            }
         }
     }
 
@@ -39,7 +41,7 @@ class SkyTest {
 
     @Test fun `every channel stays in range`() {
         for (state in everySky) with(skyPalette(state)) {
-            for (c in listOf(zenith, horizon, glow, seed)) {
+            for (c in listOf(zenith, horizon, glow, sun, seed)) {
                 assertTrue("$state $c", listOf(c.red, c.green, c.blue).all { it in 0.0..1.0 })
             }
         }
@@ -64,8 +66,10 @@ class SkyTest {
         val start = Instant.parse("2026-01-01T00:00:00Z")
         for (place in listOf(CellPoint(51.48, 0.0), CellPoint(60.15, -1.15))) for (hour in 0 until 365 * 24) {
             val sun = sunPosition(place.lat, place.lon, start + hour.hours)
+            val moon = moon(place.lat, place.lon, start + hour.hours)
             for (textBottom in listOf(0.15, 0.33, 0.6, 0.95)) {
-                val g = skyGeometry(SkyState(sun, 0.0, 0.0, 3.0), textBottom)
+                val g = skyGeometry(SkyState(sun, 0.0, 0.0, 3.0, moon = moon), textBottom)
+                g.moon?.let { assertTrue("$moon $textBottom", it.y - SUN_RADIUS > textBottom && it.x in 0.08..0.92) }
                 assertTrue("$sun $textBottom", g.sunY - SUN_RADIUS > textBottom)
                 assertTrue("$sun", g.sunX in 0.08..0.92)
                 assertTrue("$sun", if (sun.altitude > 0) g.sunY < g.horizonY else g.sunY >= g.horizonY)
@@ -89,10 +93,20 @@ class SkyTest {
         assertEquals(null, unknown.cloudCover)
         val drawn = skyGeometry(SkyState(noon), 0.33)
         assertEquals("no sun", 0.0, drawn.sunlight, 0.0)
-        assertEquals("no stars", 0.0, skyGeometry(SkyState(SunPosition(-40.0, 0.0)), 0.33).night, 0.0)
+        val night = skyGeometry(SkyState(SunPosition(-40.0, 0.0), moon = Moon(30.0, 180.0, 1.0, 0.0)), 0.33)
+        assertEquals("no stars", 0.0, night.night, 0.0)
+        assertEquals("no moon", null, night.moon)
         assertEquals("no clouds, rain or snow", listOf(0.0, 0.0, 0.0), listOf(drawn.cloud, drawn.rain, drawn.snow))
         fun blueness(state: SkyState) = skyPalette(state).zenith.let { it.blue / it.red }
         assertTrue("washed out", blueness(SkyState(noon)) < 0.5 * blueness(SkyState(noon, cloudCover = 0.0)))
+    }
+
+    @Test fun `by day the haze over the horizon swallows a low moon`() {
+        fun strength(sun: Double, moon: Double) =
+            skyGeometry(SkyState(SunPosition(sun, 120.0), cloudCover = 0.0, moon = Moon(moon, 240.0, 0.9, 0.0)), 0.33).moon?.strength ?: 0.0
+        assertTrue("${strength(8.0, 1.0)}", strength(8.0, 1.0) < 0.02)
+        assertTrue("high up it is pale", strength(8.0, 30.0) in 0.2..0.3)
+        assertEquals("at night it rises in full", 1.0, strength(-20.0, 1.0), 0.0)
     }
 
     @Test fun `the sky is drawn from what the server says about now`() {
@@ -110,6 +124,17 @@ class SkyTest {
         assertEquals(sky.live, copy(FIXTURE_NOW - 40.minutes).liveAt(FIXTURE_NOW))
         assertEquals(null, copy(FIXTURE_NOW - 2.hours).liveAt(FIXTURE_NOW))
         assertEquals(null, Screen.Loading.liveAt(FIXTURE_NOW))
+    }
+
+    @Test fun `fog takes the colour out of the sky and is told from a grey day`() {
+        fun horizon(visibility: Double) = skyPalette(SkyState(SunPosition(20.0, 180.0), 0.2, 0.0, 1.0, visibilityM = visibility)).horizon
+        fun colour(c: Rgb) = maxOf(c.red, c.green, c.blue) / minOf(c.red, c.green, c.blue)
+        val (foggy, clear) = colour(horizon(150.0)) to colour(horizon(20_000.0))
+        assertTrue("$foggy against $clear", foggy - 1 < (clear - 1) / 2)
+        assertEquals("clear air", 0.0, fog(14_000.0), 0.0)
+        assertEquals("nobody measured it", 0.0, fog(null), 0.0)
+        assertTrue("what the Met Office calls fog", fog(1000.0) > 0.4)
+        assertEquals("thick", 1.0, fog(50.0), 0.0)
     }
 
     @Test fun `snow is drawn when it is likelier than not, and never as rain`() {

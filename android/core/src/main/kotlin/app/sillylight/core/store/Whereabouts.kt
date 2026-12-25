@@ -15,6 +15,10 @@ data class Whereabouts(
     /** Where the user is looking. Null until they choose. */
     val place: Place? = null,
     val garden: Garden? = null,
+    /** The places looked at last, newest first. */
+    val recent: List<Place> = emptyList(),
+    /** Whether they have seen what we got right near them, and the way to the garden, and moved on. */
+    val welcomed: Boolean = false,
 )
 
 /** The user's own patch, and the pin it was made from so that it can be made again. */

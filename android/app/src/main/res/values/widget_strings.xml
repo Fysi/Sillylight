@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_about">The forecast in a sentence, and the temperature and chance of rain this hour.</string>
+    <string name="widget_refresh">Open to refresh</string>
+    <string name="widget_choose">Open to choose a place</string>
+    <string name="widget_rain">%1$d%% rain</string>
+    <string name="widget_rain_unknown">rain unknown</string>
+    <string name="widget_updated">Updated %1$s</string>
+    <string name="widget_at">at %1$s</string>
+    <string name="widget_warning">Official warning: %1$s</string>
+    <!-- What the list of widgets shows. The numbers are made up. -->
+    <string name="widget_preview_degrees" translatable="false">7°</string>
+    <string name="widget_preview_rain">15% rain</string>
+    <string name="widget_preview_sentence">Dry until about 5pm, then rain.</string>
+    <string name="widget_preview_updated">Updated 9:12am</string>
+</resources>

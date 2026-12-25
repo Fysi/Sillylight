@@ -12,13 +12,20 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import app.sillylight.Fixtures
 import app.sillylight.app
+import app.sillylight.core.api.Forecast
+import app.sillylight.core.api.Sky
+import app.sillylight.core.now.DayLine
 import app.sillylight.core.sky.Rgb
 import app.sillylight.core.sky.SkyState
-import app.sillylight.core.sky.sunPosition
+import app.sillylight.core.sky.moon
 import app.sillylight.core.sky.skyGeometry
 import app.sillylight.core.sky.skyPalette
+import app.sillylight.core.sky.sunPosition
+import app.sillylight.ui.fixture
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,7 +38,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * White text against the painted pixels, so clouds, glow, rain and snow count, and not only the colours behind them.
  *
- * The sun is where it really is over Greenwich, all day, on the longest and shortest days and an equinox. The text may
+ * The sun and the moon are where they really are over Greenwich, all day, on the longest day, an equinox and Christmas
+ * Eve, when the days are at their shortest and the moon is full. The text may
  * use the full width of the screen down to [SkyState]'s text line, at several text sizes.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -39,7 +47,7 @@ import org.robolectric.annotation.GraphicsMode
 class SkyContrastTest {
     @get:Rule val compose = createComposeRule()
 
-    private class Weather(val name: String, val cloud: Double?, val rain: Double?, val snow: Boolean = false)
+    private class Weather(val name: String, val cloud: Double?, val rain: Double?, val snow: Double = 0.0, val visibility: Double? = 20_000.0)
 
     private val weathers = listOf(
         Weather("clear", 0.0, 0.0),
@@ -47,14 +55,19 @@ class SkyContrastTest {
         Weather("overcast", 1.0, 0.0),
         Weather("downpour", 1.0, 4.0),
         Weather("sunny shower", 0.5, 2.0),
-        Weather("snow", 0.9, 2.0, snow = true),
-        Weather("unknown", null, null),
+        Weather("snow", 0.9, 2.0, snow = 1.0),
+        Weather("fog", 0.3, 0.0, visibility = 150.0),
+        Weather("mist", 0.0, 0.0, visibility = 1500.0),
+        Weather("unknown", null, null, visibility = null),
     )
 
-    private fun skies(everyHours: Int, weathers: List<Weather>) = listOf("2026-03-20", "2026-06-21", "2026-12-21").flatMap { day ->
+    private fun skies(everyHours: Int, weathers: List<Weather>) = listOf("2026-03-20", "2026-06-21", "2026-12-24").flatMap { day ->
         (0 until 24 step everyHours).flatMap { hour ->
             val at = Instant.parse("${day}T00:00:00Z") + hour.hours
-            weathers.map { w -> "$day $hour:00 ${w.name}" to SkyState(sunPosition(51.48, 0.0, at), w.cloud, w.rain, 6.0, w.snow) }
+            weathers.map { w ->
+                "$day $hour:00 ${w.name}" to
+                    SkyState(sunPosition(51.48, 0.0, at), w.cloud, w.rain, 6.0, w.snow, w.visibility, moon(51.48, 0.0, at))
+            }
         }
     }
 
@@ -71,6 +84,18 @@ class SkyContrastTest {
 
     @Test fun `white text reads over the shader`() = assertReads(WIDTH, HEIGHT, everyHours = 1, listOf(0.33, 0.7))
 
+    /** The sky between two hours is a mixture of both, which none of the others are. */
+    @Test fun `white text reads over every half hour that the day can be dragged to`() {
+        val shader = checkNotNull(loadSkyShader(app))
+        val line = DayLine.of(fixture(Forecast.serializer(), "forecast"), Fixtures.NOW, fixture(Sky.serializer(), "sky").live)!!
+        val failures = generateSequence(line.from) { it + 30.minutes }.takeWhile { it <= line.to }.toList().mapNotNull { at ->
+            val state = line.sky(at)
+            shader.setSky(skyPalette(state), skyGeometry(state, 0.4), WIDTH.toFloat(), HEIGHT.toFloat(), 12.5f)
+            fault("$at", ShaderTest.render(shader, WIDTH, HEIGHT), 0.4)
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     /** On its side a phone has room for less, so the text may fill the screen and go on below it. */
     @Test fun `white text reads over the shader on a wide screen`() = assertReads(HEIGHT, WIDTH, everyHours = 2, listOf(0.33, 0.9, 1.5))
 
@@ -79,9 +104,9 @@ class SkyContrastTest {
         check(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
         var state by mutableStateOf(SkyState(sunPosition(51.48, 0.0, Instant.parse("2026-06-21T00:00:00Z"))))
         var textBottom by mutableStateOf(0.33)
-        compose.setContent { SkyBackground(state, { textBottom.toFloat() }, Modifier.size(WIDTH.dp, HEIGHT.dp)) }
+        compose.setContent { SkyBackground({ state }, { textBottom.toFloat() }, Modifier.size(WIDTH.dp, HEIGHT.dp)) }
         // Rain and snow are only drawn by the shader.
-        val failures = skies(everyHours = 1, weathers.filter { it.name in setOf("clear", "patchy", "overcast") }).flatMap { (name, next) ->
+        val failures = skies(everyHours = 1, weathers.filter { it.name in setOf("clear", "patchy", "overcast", "fog", "mist") }).flatMap { (name, next) ->
             listOf(0.33, 0.7).mapNotNull {
                 state = next
                 textBottom = it

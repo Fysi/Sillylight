@@ -19,6 +19,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
+import app.sillylight.AppContainer
 import app.sillylight.MainActivity
 import app.sillylight.app
 import app.sillylight.container
@@ -37,6 +38,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -47,7 +49,13 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [31, 36], qualifiers = PHONE)
 class ShellTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    /** `FirstRunTest` is about somebody who has not. */
+    @get:Rule(order = 0) val hasChosenAPlace = object : ExternalResource() {
+        override fun before() {
+            runBlocking { app.container.whereabouts.update { it.copy(place = AppContainer.GREENWICH, welcomed = true) } }
+        }
+    }
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     private val dispatcher get() = compose.activity.onBackPressedDispatcher
     private val headline = "Dry for the new bike, wet for the washing up."

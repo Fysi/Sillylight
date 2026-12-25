@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.sillylight.ui.shell.SillylightRoot
+import app.sillylight.widget.hasWidgets
+import app.sillylight.widget.redrawWidgetsIn
+import kotlin.time.Duration
 import kotlinx.coroutines.channels.Channel
 
 class MainActivity : ComponentActivity() {
@@ -28,6 +31,12 @@ class MainActivity : ComponentActivity() {
 
     private fun goTo(intent: Intent) {
         intent.getStringExtra(MOMENT)?.let(tapped::trySend)
+    }
+
+    /** The home screen comes next, and its widget may still show a place or a way of speaking from before. */
+    override fun onStop() {
+        super.onStop()
+        if (hasWidgets()) redrawWidgetsIn(Duration.ZERO)
     }
 
     companion object {

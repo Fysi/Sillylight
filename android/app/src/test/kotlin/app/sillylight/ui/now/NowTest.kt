@@ -1,56 +1,81 @@
 package app.sillylight.ui.now
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.core.graphics.ColorUtils
 import app.sillylight.AppContainer
 import app.sillylight.Fixtures
 import app.sillylight.R
 import app.sillylight.app
 import app.sillylight.container
-import app.sillylight.core.api.Answers
+import app.sillylight.core.api.AnswerKind
 import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.CellPoint
-import app.sillylight.core.api.Forecast
 import app.sillylight.core.api.Input
 import app.sillylight.core.api.Mood
-import app.sillylight.core.api.Outlook
+import app.sillylight.core.api.PatchReply
+import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Place
 import app.sillylight.core.api.PlaceKind
+import app.sillylight.core.api.Range
+import app.sillylight.core.api.Receipts
+import app.sillylight.core.api.Sentence
 import app.sillylight.core.api.Sky
 import app.sillylight.core.api.WarningStatus
 import app.sillylight.core.load.Screen
-import app.sillylight.core.sky.SkyState
-import app.sillylight.core.sky.sunPosition
-import app.sillylight.ui.Dressed
-import app.sillylight.ui.FIXTURE_SKY
+import app.sillylight.core.store.Garden
+import app.sillylight.core.store.Whereabouts
 import app.sillylight.ui.PHONE
 import app.sillylight.ui.SERVER_ERROR
-import app.sillylight.ui.SMALL_PHONE
-import app.sillylight.ui.assertUsable
 import app.sillylight.ui.await
 import app.sillylight.ui.fixture
 import app.sillylight.ui.fresh
-import app.sillylight.ui.photograph
 import app.sillylight.ui.stale
 import app.sillylight.ui.texts
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -60,183 +85,444 @@ import org.robolectric.annotation.GraphicsMode
 class NowTest {
     @get:Rule val compose = createComposeRule()
 
-    private val forecast get() = fixture(Forecast.serializer(), "forecast")
-    private val good get() = NowState(
-        AppContainer.GREENWICH,
-        fresh(forecast),
-        fresh(fixture(Outlook.serializer(), "outlook")),
-        fresh(fixture(Answers.serializer(), "answers")),
-    )
+    private val knocks = Knocks()
+    private val felt = mutableListOf<HapticFeedbackType>()
+    private val opened = mutableListOf<String>()
 
-    @Composable
-    private fun Now(state: NowState, drawn: SkyState = FIXTURE_SKY) = Dressed(drawn) {
-        NowScreen(state, fresh(fixture(Sky.serializer(), "sky")), drawn, onRefresh = {}, onSettings = {})
+    private fun show(state: NowState, lookUp: Screen<Sky> = fresh(sky)) = compose.setContent {
+        CompositionLocalProvider(
+            LocalHapticFeedback provides object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    felt += hapticFeedbackType
+                }
+            },
+            LocalUriHandler provides object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                }
+            },
+        ) { Now(state, lookUp, knocks = knocks) }
     }
 
-    private fun show(state: NowState) = compose.setContent { Now(state) }
-
-    private fun texts(): List<String> {
-        compose.onNode(hasScrollAction()).performScrollToIndex(2)
+    /** A list only has what is near. From its second item on that is everything but the hero. */
+    private fun texts(from: Int = 1): List<String> {
+        compose.onNode(hasScrollAction()).performScrollToIndex(from)
         return compose.texts()
     }
 
     private fun reads(text: String) = texts().let { all -> assertTrue("$text is not in\n$all", all.any { text in it }) }
-    private fun doesNotRead(text: String) = texts().let { all -> assertTrue("$text is in\n$all", all.none { text in it }) }
+    private fun doesNotRead(text: String) = (texts(from = 0) + texts()).let { all -> assertTrue("$text is in\n$all", all.none { text in it }) }
 
-    /** The hour under a day's heading. */
-    private fun firstHourOf(day: String) = texts().let { it[it.indexOf(day) + 1] }
+    private val ribbon: SemanticsNodeInteraction get() = compose.onNode(isRibbon)
+    private val spoken get() = ribbon.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
 
-    // Pictures.
-
-    @Test fun light() = picture("now-light") { Now(good) }
-
-    @Test @Config(qualifiers = "+night") fun dark() = picture("now-dark") { Now(good) }
-
-    @Test @Config(fontScale = 2f) fun `double text`() = picture("now-text-2x") { Now(good) }
-
-    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
-    fun `double text on the smallest phone`() = picture("now-small-text-2x") { Now(good) }
-
-    @Test fun offline() = picture("now-offline") { Now(good.copy(forecast = stale(forecast))) }
-
-    @Test fun failed() = picture("now-failed") { Now(NowState(AppContainer.GREENWICH, Screen.Failed(SERVER_ERROR))) }
-
-    @Test fun loading() = picture("now-loading") { Now(NowState(AppContainer.GREENWICH)) }
-
-    /** The two skies in which the proof's sun covered the words. */
-    @Test fun `a June morning`() = picture("now-june-morning") {
-        Now(good, SkyState(sunPosition(51.48, 0.0, Instant.parse("2026-06-21T07:00:00Z")), 0.1, 0.0, 3.0))
+    private fun turnTo(stop: Int) {
+        ribbon.performSemanticsAction(SemanticsActions.SetProgress) { check(it(stop.toFloat())) }
+        compose.waitForIdle()
     }
 
-    @Test @Config(sdk = [31])
-    fun `a March morning on Android 12`() = picture("now-march-android12") {
-        Now(good, SkyState(sunPosition(51.48, 0.0, Instant.parse("2026-03-20T10:00:00Z")), 0.1, 0.0, 3.0))
-    }
-
-    private fun picture(name: String, content: @Composable () -> Unit) {
-        compose.setContent(content)
-        compose.photograph(name)
-        compose.assertUsable()
-    }
-
-    // What it says.
+    // What it says about now.
 
     @Test fun `the hour called now is the one the clock is in`() {
         // Three hours after the forecast begins, which the proof still called now.
-        show(good.copy(forecast = Screen.Fresh(forecast, Fixtures.NOW + 3.hours, Fixtures.NOW + 3.hours)))
-        assertEquals("Now: 6°, rain 10%, wind 10 mph", firstHourOf("Today"))
-    }
-
-    @Test fun `hours after midnight are under the next day`() {
-        show(good)
-        assertTrue(firstHourOf("Today").startsWith("Now: "))
-        assertTrue(firstHourOf("Tomorrow").startsWith("12am: "))
+        show(everything.copy(forecast = Screen.Fresh(forecast, Fixtures.NOW + 3.hours, Fixtures.NOW + 3.hours)))
+        assertEquals("Now: 6 degrees, 10% chance of rain", spoken)
     }
 
     @Test fun `after its time the sentence goes and the hours stay`() {
-        show(good.copy(forecast = stale(forecast, age = 9.hours)))
-        compose.onNodeWithText(forecast.headline.text).assertDoesNotExist()
-        for (line in forecast.beside + forecast.trackRecord!!) compose.onNodeWithText(line.text).assertDoesNotExist()
+        show(everything.copy(forecast = stale(forecast, age = 9.hours)))
+        for (line in forecast.beside + forecast.headline + forecast.trackRecord!!) {
+            doesNotRead(line.text)
+            doesNotRead(line.plain)
+        }
+        compose.onNode(hasScrollAction()).performScrollToIndex(0)
         compose.onNodeWithText(app.getString(R.string.now_too_old)).assertIsDisplayed()
         reads("Updated 9 hours ago.")
-        reads("Now: ")
+        assertEquals("Now: 8 degrees, 80% chance of rain", spoken)
     }
 
     @Test fun `advice about a time that has passed is gone, and the rest of today's stays`() {
-        val answers = fixture(Answers.serializer(), "answers")
-        val sky = fixture(Sky.serializer(), "sky")
         val evening = 10.hours
-        compose.setContent {
-            Dressed { NowScreen(good.copy(answers = stale(answers, evening)), stale(sky, evening), FIXTURE_SKY, onRefresh = {}, onSettings = {}) }
-        }
+        show(everything.copy(answers = stale(answers, evening)), stale(sky, evening))
         val texts = texts().joinToString("\n")
         for (answer in answers.answers) assertEquals("${answer.kind}", answer.window!!.to > Fixtures.NOW + evening, answer.line!!.plain in texts)
         assertFalse(texts, sky.moments.single().line.plain in texts)
+        assertFalse(texts, "Sunset, " in texts)
     }
 
     @Test fun `there are no jokes while nobody has looked at the warnings lately`() {
-        show(good.copy(forecast = stale(forecast, age = 2.hours)))
+        show(everything.copy(forecast = stale(forecast, age = 2.hours)))
         compose.onNodeWithText(forecast.headline.plain).assertIsDisplayed()
         compose.onNodeWithText(forecast.headline.text).assertDoesNotExist()
     }
 
     /** The replies are asked for one by one, so one of them can know about a hazard before the others do. */
     @Test fun `one reply that is serious silences the jokes on the whole screen`() {
-        val answers = fixture(Answers.serializer(), "answers")
-        val outlook = fixture(Outlook.serializer(), "outlook")
-        val sky = fixture(Sky.serializer(), "sky")
         val serious = listOf(
-            good.copy(forecast = fresh(forecast.copy(mood = Mood.Plain))) to sky,
-            good.copy(outlook = fresh(outlook.copy(mood = Mood.Unknown))) to sky,
-            good.copy(answers = fresh(answers.copy(mood = Mood.Hazard))) to sky,
-            good to sky.copy(mood = Mood.Hazard),
+            everything.copy(forecast = fresh(forecast.copy(mood = Mood.Plain))) to sky,
+            everything.copy(outlook = fresh(outlook.copy(mood = Mood.Unknown))) to sky,
+            everything.copy(answers = fresh(answers.copy(mood = Mood.Hazard))) to sky,
+            everything to sky.copy(mood = Mood.Hazard),
         )
-        var screen by mutableStateOf(good to sky)
-        compose.setContent { Dressed { NowScreen(screen.first, fresh(screen.second), FIXTURE_SKY, onRefresh = {}, onSettings = {}) } }
+        var screen by mutableStateOf(everything to sky)
+        compose.setContent { Now(screen.first, fresh(screen.second)) }
         compose.onNodeWithText(forecast.headline.text).assertIsDisplayed()
         for (next in serious) {
             screen = next
             compose.onNodeWithText(forecast.headline.plain).assertIsDisplayed()
-            screen = good to sky
+            screen = everything to sky
             compose.onNodeWithText(forecast.headline.text).assertIsDisplayed()
         }
     }
 
-    @Test fun `every part says how old its numbers are and when a rougher forecast stands in`() {
-        val answers = fixture(Answers.serializer(), "answers")
-        val sky = fixture(Sky.serializer(), "sky")
-        compose.setContent {
-            Dressed {
-                NowScreen(
-                    good.copy(answers = fresh(answers.copy(oldestAt = Fixtures.NOW - 11.hours, calibrated = false))),
-                    fresh(sky.copy(oldestAt = Fixtures.NOW - 7.hours)), FIXTURE_SKY, onRefresh = {}, onSettings = {},
-                )
-            }
-        }
-        for (hours in listOf(3, 11, 7, 9)) reads("Oldest number in it: updated $hours hours ago.")
+    @Test fun `it says once how old the forecast is, and once how old the oldest number is`() {
+        val old = everything.copy(answers = fresh(answers.copy(oldestAt = Fixtures.NOW - 11.hours)))
+        show(old, fresh(sky.copy(oldestAt = Fixtures.NOW - 7.hours)))
+        assertEquals(listOf("Updated 3 minutes ago.", "The oldest number here is 11 hours old."), texts().filter { "ago" in it || " old." in it })
+    }
+
+    @Test fun `it says when a rougher forecast stands in`() {
+        show(everything.copy(forecast = fresh(forecast.copy(calibrated = false))))
         reads("The usual forecast is late")
     }
 
+    @Test fun `no sentence is there twice`() {
+        show(everything)
+        val sentences = texts().filter { it.endsWith(".") }
+        assertEquals(sentences.distinct(), sentences)
+    }
+
     @Test fun `a copy that has run out of hours says so and calls nothing now`() {
-        show(good.copy(forecast = stale(forecast, age = 8.days)))
+        show(everything.copy(forecast = stale(forecast, age = 8.days)))
         reads("There are no hours left in this copy.")
-        doesNotRead("Now: ")
+        ribbon.assertDoesNotExist()
+        doesNotRead("This hour")
     }
 
     @Test fun `a number we do not have is unknown and not zero`() {
-        val hours = forecast.hours.map { it.copy(tempC = null, rainPct = null, windMs = null) }
-        show(good.copy(forecast = fresh(forecast.copy(hours = hours, missing = listOf(Input.Rain, Input.Wind)))))
-        reads("Now: unknown, rain unknown, wind unknown")
+        val hours = forecast.hours.map {
+            it.copy(tempC = null, rainPct = null, windMs = null, gustMs = null, windFromDeg = null, feelsC = null, cloudPct = null, uv = null)
+        }
+        show(everything.copy(forecast = fresh(forecast.copy(hours = hours, missing = listOf(Input.Rain, Input.Wind)))))
+        assertEquals("Now: temperature unknown, chance of rain unknown", spoken)
+        val texts = texts()
+        for (fact in listOf("Feels like", "Wind", "Gusts", "Cloud", "UV")) assertEquals(fact, "unknown", texts[texts.indexOf(fact) + 1])
         reads("Not available: rain, wind.")
+        turnTo(3)
+        compose.onNode(hasScrollAction()).performScrollToIndex(0)
+        compose.onNodeWithText("Chance of rain unknown").assertIsDisplayed()
     }
 
-    @Test fun `a warning is quoted and never reworded`() {
-        val warnings = forecast.warnings.copy(status = WarningStatus.Active, active = listOf("Yellow warning of wind"))
-        show(good.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, warnings = warnings))))
+    @Test fun `next to no chance of snow or lightning is not mentioned`() {
+        show(everything.copy(forecast = fresh(forecast.copy(hours = forecast.hours.map { it.copy(snowPct = 5, lightningPct = 20) }))))
+        assertEquals("Now: 2 degrees, 10% chance of rain, 20% chance of lightning", spoken)
+        doesNotRead("Snow")
+        reads("Lightning")
+    }
+
+    @Test fun `an answer that was held back is left out, and one without its data says so`() {
+        val (washing, windscreen, driest) = answers.answers
+        val some = answers.copy(
+            answers = listOf(washing.copy(line = null), windscreen.copy(line = null, missing = listOf(Input.Wind)), driest.copy(kind = AnswerKind.Unknown)),
+        )
+        show(everything.copy(answers = fresh(some)))
+        val texts = texts()
+        assertFalse(texts.any { it.startsWith("Washing") })
+        assertEquals("Not available: wind.", texts[texts.indexOfFirst { it.startsWith("Windscreen") } + 1])
+        // One of a kind that this version of the app does not know keeps its words.
+        assertEquals("1pm to 2pm", texts[texts.indexOf(driest.line!!.text) - 1])
+    }
+
+    @Test fun `what is there without a forecast still has its age, what it lacks and its credits`() {
+        val lacking = outlook.copy(missing = listOf(Input.Rain))
+        show(everything.copy(forecast = Screen.Failed(ApiError.Offline), outlook = fresh(lacking)))
+        reads(outlook.secondOpinion!!.text)
+        for (source in outlook.sources + answers.sources + sky.sources) reads(source.credit)
+        reads("The oldest number here is 9 hours old.")
+        reads("Not available: rain.")
+    }
+
+    @Test fun `fog so thick that nobody sees their feet is not zero`() {
+        val foggy = forecast.hours.map { it.copy(visibilityM = Range(20.0, 30.0, 40.0, 60.0, 80.0)) }
+        show(everything.copy(forecast = fresh(forecast.copy(hours = foggy))))
+        reads("40 m")
+    }
+
+    // How sure.
+
+    @Test fun `one tap shows how such forecasts did, and one more leads to the receipts`() {
+        show(everything)
+        compose.onNodeWithText(forecast.trackRecord!!.text).assertDoesNotExist()
+        compose.onNodeWithText("85% chance of rain").performClick()
+        compose.onNodeWithText(forecast.trackRecord!!.text).assertIsDisplayed()
+        compose.onNodeWithText("See the receipts").performClick()
+        assertEquals(listOf("receipts"), knocks.heard)
+    }
+
+    @Test fun `without a record it says that, and a sentence that names its chance needs no second one`() {
+        val headline = forecast.headline.copy(text = "85% it buckets down.")
+        show(everything.copy(forecast = fresh(forecast.copy(headline = headline, trackRecord = null))))
+        compose.onNodeWithText("85% chance of rain").assertDoesNotExist()
+        compose.onNodeWithText("How often are we right?").performClick()
+        compose.onNodeWithText("We have not checked enough forecasts like this one to say.").assertIsDisplayed()
+    }
+
+    @Test fun `a chance is not hidden by another number that ends like it`() {
+        val headline = forecast.headline.copy(text = "Dry, whatever the 35% says.")
+        show(everything.copy(forecast = fresh(forecast.copy(headline = headline, chancePct = 5))))
+        compose.onNodeWithText("5% chance of rain").assertIsDisplayed()
+    }
+
+    @Test fun `hours that nobody knows do not look dry`() {
+        val noon = forecast.days[1].from + 12.hours
+        show(everything.copy(forecast = fresh(forecast.copy(hours = forecast.hours.map { if (it.at < noon) it else it.copy(rainPct = null) }))))
+        val row = compose.onNode(hasContentDescription("Tomorrow: ", substring = true)).performScrollTo().captureToImage().asAndroidBitmap()
+        val strip = (16 + 92 + 12) * 2..row.width - (16 + 76 + 12) * 2
+        fun brightness(hour: Int) =
+            ColorUtils.calculateLuminance(row.getPixel(strip.first + (strip.last - strip.first) * (2 * hour + 1) / 48, row.height / 2))
+        for (hour in listOf(2, 11)) assertTrue("$hour", brightness(hour) < 0.2)
+        for (hour in listOf(12, 13, 22)) assertTrue("$hour", brightness(hour) > 0.5)
+    }
+
+    // Dragging the day.
+
+    @Test fun `a finger on the ribbon moves the numbers, ticks at each hour, and lets go back to now`() {
+        show(everything)
+        ribbon.performTouchInput {
+            down(centerLeft + percentOffset(0.06f))
+            repeat(20) { moveBy(percentOffset(0.02f)) }
+        }
+        compose.waitForIdle()
+        assertFalse(spoken, spoken.startsWith("Now"))
+        compose.onAllNodesWithText(spoken.substringBefore(":"))[0].assertIsDisplayed()
+        compose.onNodeWithText(forecast.headline.text).assertDoesNotExist()
+        assertEquals(HapticFeedbackType.GestureThresholdActivate, felt.first())
+        val hours = ribbon.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current.toInt()
+        assertTrue("$hours", hours > 5)
+        // The finger has a way to go before it counts as a drag, so the first step can be two hours long.
+        assertTrue("$hours $felt", felt.count { it == HapticFeedbackType.SegmentTick } in hours - 1..hours)
+        ribbon.performTouchInput { up() }
+        compose.waitForIdle()
+        assertTrue(spoken, spoken.startsWith("Now"))
+        compose.onNodeWithText(forecast.headline.text).assertIsDisplayed()
+    }
+
+    @Test fun `a tap stays there, and there is a way back`() {
+        show(everything)
+        ribbon.performTouchInput { click(center) }
+        compose.waitForIdle()
+        val there = spoken
+        assertTrue(there, there.startsWith("Tomorrow, "))
+        reads(there.substringBefore(":"))
+        compose.onNodeWithText("Back to now").performClick()
+        compose.waitForIdle()
+        assertTrue(spoken, spoken.startsWith("Now"))
+        compose.onNodeWithText("Back to now").assertDoesNotExist()
+    }
+
+    @Test fun `the same with buttons`() {
+        show(everything)
+        compose.onNodeWithContentDescription("An hour earlier").assertIsNotEnabled()
+        repeat(2) { compose.onNodeWithContentDescription("An hour later").performScrollTo().performClick() }
+        compose.waitForIdle()
+        assertEquals("Today, 11am: 5 degrees, 10% chance of rain", spoken)
+        compose.onNodeWithContentDescription("An hour earlier").performClick()
+        compose.waitForIdle()
+        assertEquals("Today, 10am: 3 degrees, 10% chance of rain", spoken)
+    }
+
+    @Test fun `the same with keys, and the ends let the focus go`() {
+        show(everything)
+        ribbon.requestFocus()
+        ribbon.performKeyInput { repeat(3) { pressKey(Key.DirectionRight) } }
+        compose.waitForIdle()
+        assertTrue(spoken, spoken.startsWith("Today, 12pm: "))
+        ribbon.performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.waitForIdle()
+        assertTrue(spoken, spoken.startsWith("Today, 11am: "))
+        ribbon.performKeyInput { pressKey(Key.Escape) }
+        compose.waitForIdle()
+        assertTrue(spoken, spoken.startsWith("Now: "))
+    }
+
+    @Test fun `the same with TalkBack, over midnight, and it says what the picture shows`() {
+        show(everything)
+        val said = ribbon.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals("The hours ahead. Between 1° and 9°. Most likely to rain: Today, 7pm, 85%.", said)
+        turnTo(15)
+        assertTrue(spoken, spoken.startsWith("Tomorrow, 12am: "))
+        assertEquals("only a finger feels ticks", emptyList<HapticFeedbackType>(), felt)
+    }
+
+    @Test fun `a new forecast leaves the hand where it is`() {
+        var state by mutableStateOf(everything)
+        compose.setContent { Now(state) }
+        turnTo(4)
+        val there = spoken.substringBefore(":")
+        state = everything.copy(forecast = fresh(forecast.copy(hours = forecast.hours.map { it.copy(rainPct = 50) })))
+        compose.waitForIdle()
+        assertTrue(spoken, spoken.startsWith(there) && spoken.endsWith("50% chance of rain"))
+    }
+
+    // Warnings.
+
+    private val warned = forecast.warnings.copy(status = WarningStatus.Active, active = listOf("Yellow warning of wind"))
+
+    @Test fun `a hazard has the official page first, plain words and nothing to play with`() {
+        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, warnings = warned))))
+        ribbon.assertDoesNotExist()
+        val all = compose.texts()
+        assertTrue("$all", all.indexOf("Read the official warnings") < all.indexOf(forecast.headline.plain))
+        assertEquals("once is enough", 1, all.count { it == "Yellow warning of wind" })
+        assertEquals("once is enough", 1, all.count { it == "Read the official warnings" })
+        for (joke in forecast.beside + forecast.headline + answers.answers.map { it.line!! }) assertFalse(joke.text in all)
+        assertTrue("$all", all.containsAll(listOf("Next hours", "Now", "rain 10%", "gusts 11 mph")))
+        compose.onNode(hasText("Read the official warnings") and hasClickAction()).performClick()
+        assertEquals(listOf(forecast.warnings.url), opened)
+    }
+
+    @Test fun `a hazard shows snow and lightning, and not only to those who listen`() {
+        val hours = forecast.hours.map { it.copy(snowPct = 80, lightningPct = 30) }
+        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, hours = hours))))
+        reads("snow 80%, lightning 30%")
+    }
+
+    @Test fun `a hazard with an old copy still leads to the official page`() {
+        show(everything.copy(forecast = stale(forecast.copy(mood = Mood.Hazard, warnings = warned))))
+        compose.onNodeWithText("Official warnings that were in force when we last managed to check").assertIsDisplayed()
+        compose.onNodeWithText("This forecast is too old to sum up.", substring = true).assertIsDisplayed()
+        compose.onNode(hasText("Read the official warnings") and hasClickAction()).assertIsDisplayed()
+    }
+
+    /** Without a forecast the server cannot rule a hazard out, so its other replies are as serious as in one. */
+    @Test fun `a hazard without a forecast says that there is none, and that nobody has looked at the warnings`() {
+        val failed = Screen.Failed(SERVER_ERROR)
+        show(everything.copy(forecast = failed, outlook = fresh(outlook.copy(mood = Mood.Hazard)), answers = failed), fresh(sky.copy(mood = Mood.Hazard)))
+        compose.onNodeWithText("There is no forecast to show.").assertIsDisplayed()
+        compose.onNodeWithText("We have no recent check of the official warnings", substring = true).assertIsDisplayed()
+        assertEquals(1, texts().count { it == "Try again" })
+    }
+
+    @Test fun `a warning is quoted, never reworded, and gone after its end`() {
+        val until = Fixtures.NOW + 2.hours
+        val ending = everything.copy(forecast = fresh(forecast.copy(warnings = warned.copy(activeUntil = until))))
+        var state by mutableStateOf(ending)
+        compose.setContent { Now(state) }
         reads("Yellow warning of wind")
-        reads("Official warnings are in force")
-    }
-
-    @Test fun `not being able to check for warnings is not the same as none`() {
-        show(good.copy(forecast = fresh(forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.Unknown)))))
+        reads("Official warnings in force")
+        state = state.copy(forecast = Screen.Stale(ending.forecast.shown!!, Fixtures.NOW, until, ApiError.Offline))
+        doesNotRead("Yellow warning of wind")
+        doesNotRead("in force")
         reads("We have no recent check of the official warnings")
     }
 
+    @Test fun `not being able to check for warnings is not the same as none`() {
+        show(everything.copy(forecast = fresh(forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.Unknown)))))
+        reads("We have no recent check of the official warnings")
+    }
+
+    @Test fun `the server's sentence about that is enough, on a day like any other and in a hazard`() {
+        val line = "We could not check for official weather warnings, so please look for yourself."
+        val unchecked = forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.NotConfigured), beside = listOf(Sentence(line, line)))
+        var mood by mutableStateOf(Mood.Plain)
+        compose.setContent { Now(everything.copy(forecast = fresh(unchecked.copy(mood = mood)))) }
+        for (next in listOf(Mood.Plain, Mood.Hazard)) {
+            mood = next
+            reads(line)
+            doesNotRead("We have no recent check")
+        }
+    }
+
+    @Test fun `titles from an earlier check never stand there as if they were in force`() {
+        val line = "We could not check for official weather warnings, so please look for yourself."
+        val earlier = warned.copy(status = WarningStatus.Stale)
+        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, warnings = earlier, beside = listOf(Sentence(line, line))))))
+        compose.onNodeWithText("Yellow warning of wind").assertIsDisplayed()
+        compose.onNodeWithText("Official warnings that were in force when we last managed to check").assertIsDisplayed()
+    }
+
     @Test fun `an old copy does not promise that there are no warnings`() {
-        show(good.copy(forecast = stale(forecast)))
+        show(everything.copy(forecast = stale(forecast)))
         reads("We have no recent check of the official warnings")
         doesNotRead("No official warnings")
     }
 
+    // Somebody new.
+
+    @Test fun `the first time it shows Greenwich, asks where they are, and asks for no permission`() {
+        show(everything.copy(chosen = false))
+        compose.onNodeWithText("The sky over Greenwich, right now. Where is yours?").assertIsDisplayed()
+        compose.onNodeWithText(forecast.headline.text).assertDoesNotExist()
+        assertNull(shadowOf(app).nextStartedActivity)
+        compose.onNodeWithText("Postcode, town or village").performClick()
+        assertEquals(listOf("place"), knocks.heard)
+    }
+
+    @Test fun `with a place they see how we did there, and the way to their garden`() {
+        val receipts = fixture(Receipts.serializer(), "receipts")
+        show(everything.copy(fortnight = fresh(receipts)))
+        reads(receipts.score!!.text)
+        compose.onNodeWithText("Find your garden").performScrollTo().performClick()
+        compose.onNodeWithText("Not now").performScrollTo().performClick()
+        assertEquals(listOf("garden", "welcomed"), knocks.heard)
+    }
+
+    @Test fun `the picture of the fortnight is there in words, day by day`() {
+        val receipts = fixture(Receipts.serializer(), "receipts")
+        show(everything.copy(fortnight = fresh(receipts)))
+        val words = compose.onNode(hasContentDescription("we said", substring = true)).performScrollTo()
+            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals(receipts.here.size, "we said".toRegex().findAll(words).count())
+        assertTrue(words, "Thu 24 Dec: we said" in words && "it rained" in words && "it did not rain" in words && "not known" in words)
+    }
+
+    @Test fun `the way to the garden is there when the fortnight is not`() {
+        show(everything.copy(fortnight = Screen.Failed(ApiError.Offline)))
+        doesNotRead("The last fortnight here")
+        compose.onNodeWithText("Find your garden").performScrollTo().performClick()
+        assertEquals(listOf("garden"), knocks.heard)
+    }
+
     // Where it comes from.
 
-    @Test fun `it asks about the place on the phone`() {
-        val oban = Place("Oban", PlaceKind.Settlement, CellPoint(56.41, -5.47))
-        runBlocking { app.container.whereabouts.update { it.copy(place = oban) } }
+    private val oban = Place("Oban", PlaceKind.Settlement, CellPoint(56.41, -5.47))
+    private fun know(change: (Whereabouts) -> Whereabouts) = runBlocking { app.container.whereabouts.update(change) }
+
+    @Test fun `nobody has to choose a place, and then nobody is told how we did there`() {
         val state = NowViewModel(app.container).state.await("a forecast") { it.forecast is Screen.Fresh }
+        assertEquals(AppContainer.GREENWICH.name, state.place.name)
+        assertFalse(state.chosen)
+        assertNull(state.fortnight)
+        assertFalse("GET /v1/receipts" in app.fixtures.asked)
+    }
+
+    @Test fun `it asks about the place on the phone, and once about its last fortnight`() {
+        know { it.copy(place = oban) }
+        val now = NowViewModel(app.container)
+        val state = now.state.await("a forecast and a fortnight") { it.forecast is Screen.Fresh && it.fortnight is Screen.Fresh }
         assertEquals("Oban", state.place.name)
-        assertEquals(forecast, (state.forecast as Screen.Fresh).value)
-        assertTrue("GET /v1/forecast" in app.fixtures.asked)
+        assertEquals(forecast, state.forecast.shown)
+        now.welcomed()
+        now.state.await("somebody who knows us") { it.fortnight == null }
+        assertTrue(app.container.whereabouts.value.value.welcomed)
+    }
+
+    @Test fun `the answers are for the garden when it lies at the place on show`() {
+        val patch = (fixture(PatchReply.serializer(), "patch") as PatchReply.Ready).patch
+        know { it.copy(place = AppContainer.GREENWICH, garden = Garden(Pin(51.4779, -0.0015), patch = patch)) }
+        val now = NowViewModel(app.container)
+        val state = now.state.await("answers") { it.answers is Screen.Fresh }
+        assertTrue(state.answers.shown!!.answers.any { it.usedPatch })
+        assertFalse("GET /v1/answers" in app.fixtures.asked)
+        now.lookAt(oban)
+        val away = now.state.await("answers for Oban") { it.place.name == "Oban" && it.answers is Screen.Fresh }
+        assertFalse(away.answers.shown!!.answers.any { it.usedPatch })
+        assertEquals("the garden stays", patch, app.container.whereabouts.value.value.garden!!.patch)
+    }
+
+    @Test fun `answers for a garden say so`() {
+        show(everything.copy(answers = fresh(answers.copy(answers = answers.answers.map { it.copy(usedPatch = it.kind == AnswerKind.Washing) }))))
+        assertEquals(1, texts().count { "for your garden" in it })
     }
 
     @Test fun `without a connection or a copy it says so`() {

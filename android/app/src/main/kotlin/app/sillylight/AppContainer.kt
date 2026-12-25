@@ -15,6 +15,7 @@ import app.sillylight.core.store.FileCache
 import app.sillylight.core.store.Kept
 import app.sillylight.core.store.Settings
 import app.sillylight.core.store.Whereabouts
+import app.sillylight.widget.redrawWidgets
 import app.sillylight.work.MomentWatch
 import java.io.File
 import kotlin.time.Clock
@@ -38,7 +39,7 @@ sealed interface Deletion {
 }
 
 /** Everything the app shares, wired by hand. */
-class AppContainer(context: Context, backend: Backend) {
+class AppContainer(private val context: Context, backend: Backend) {
     val clock: Clock = backend.clock
     val api = ApiClient(backend.url, backend.http, backend.clock)
 
@@ -74,6 +75,7 @@ class AppContainer(context: Context, backend: Backend) {
             watch.forget()
             answered.forget()
             withContext(Dispatchers.IO) { replies.clear() }
+            context.redrawWidgets()
             val reply = install.forget()
             // Again, for open screens and for answers that were on their way when we began.
             watch.forget()

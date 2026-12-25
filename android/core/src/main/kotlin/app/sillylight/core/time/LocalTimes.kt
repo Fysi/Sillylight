@@ -60,6 +60,9 @@ class LocalTimes(zoneName: String) {
         else -> DayLabel.OnDate(date)
     }
 
+    /** Local midnight at the start of a day. */
+    fun startOfDay(date: LocalDate): Instant = date.atStartOfDayIn(zone)
+
     /** Local midnight at the end of the day that [at] is in, 23 to 25 hours after the one before. */
     fun endOfDay(at: Instant): Instant = date(at).plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
 

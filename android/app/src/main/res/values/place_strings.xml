@@ -2,6 +2,22 @@
 <resources>
     <string name="place_title">Where to?</string>
     <string name="place_hint">Postcode, town or village</string>
-    <string name="place_search">Search</string>
+    <string name="place_clear">Clear</string>
     <string name="place_searching">Searching</string>
+    <string name="place_none">We do not know a place by that name. Check the spelling, or try the nearest town.</string>
+    <string name="place_unfinished">Keep typing.</string>
+    <string name="place_no_postcodes">We cannot look up postcodes just now. Names of places still work.</string>
+    <string name="place_recent">Lately</string>
+    <string name="place_remove">Forget %1$s</string>
+    <string name="place_postcode">Postcode</string>
+    <string name="place_settlement">Town or village</string>
+    <string name="place_landmark">Landmark</string>
+
+    <string name="place_use_location">Use my location</string>
+    <string name="place_use_location_about">Rounded to about a kilometre before it leaves this phone.</string>
+    <string name="place_looking">Looking for you</string>
+    <string name="place_last_location">Your last location</string>
+    <string name="place_not_allowed">This app may not see where you are, which is fine. Type a place instead.</string>
+    <string name="place_switched_off">Location is switched off on this phone. Switch it on, or type a place.</string>
+    <string name="place_not_found">Your phone could not tell where it is. Type a place instead.</string>
 </resources>
