@@ -6,9 +6,14 @@ import app.sillylight.core.sky.sunPosition
 import app.sillylight.core.time.LocalTimes
 import kotlin.math.cos
 import kotlin.math.tan
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 
 /**
  * Where the sun seems to be: the air bends its light upwards, by half a degree at the horizon and a tenth at 9 degrees.
@@ -26,7 +31,7 @@ fun apparentSun(cell: CellPoint, at: Instant): SunPosition {
 
 /** One local day of sun over a place, from midnight to midnight. */
 class SunDay(private val cell: CellPoint, val date: LocalDate, times: LocalTimes) {
-    val midnight: Instant = times.startOf(date)
+    val midnight: Instant = times.startOfDay(date)
     private val length = (times.endOfDay(midnight) - midnight).inWholeMinutes.toInt()
 
     /** To the nearest minute and for the top edge of the sun, as in any almanac. Null where it stays up or down. */
@@ -62,6 +67,16 @@ class SunDay(private val cell: CellPoint, val date: LocalDate, times: LocalTimes
         /** Half the sun's width and what the air bends, by convention. */
         private const val HORIZON = -0.833
     }
+}
+
+/** The next day, [today] included, on which the sun climbs highest over [cell], or lowest. */
+fun nextSolstice(today: LocalDate, cell: CellPoint, highest: Boolean): LocalDate {
+    fun noon(day: LocalDate): Double {
+        val twelve = day.atStartOfDayIn(TimeZone.UTC) + 12.hours - (cell.lon * 4).minutes
+        return sunPosition(cell.lat, cell.lon, twelve).altitude
+    }
+    val year = (0..365).map { today.plus(it, DateTimeUnit.DAY) }
+    return if (highest) year.maxBy(::noon) else year.minBy(::noon)
 }
 
 /** Something worth feeling under the finger. */

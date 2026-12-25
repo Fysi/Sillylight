@@ -103,6 +103,14 @@ class SunDayTest {
         assertEquals("before the day began", 0, lit.litPct(lit.day.midnight - 1.minutes * 60))
     }
 
+    @Test fun `the longest and the shortest day are the ones in the calendar`() {
+        val today = LocalDate.parse("2026-12-25")
+        assertEquals(LocalDate.parse("2027-06-21"), nextSolstice(today, cell, highest = true))
+        assertEquals(LocalDate.parse("2027-12-22"), nextSolstice(today, cell, highest = false))
+        assertEquals("today counts", LocalDate.parse("2027-06-21"), nextSolstice(LocalDate.parse("2027-06-21"), cell, highest = true))
+        assertEquals("south of the equator", LocalDate.parse("2027-12-22"), nextSolstice(today, CellPoint(-37.8, 145.0), highest = true))
+    }
+
     @Test fun `the air lifts a low sun and leaves a high one`() {
         fun lifted(at: String) = Instant.parse(at).let { apparentSun(cell, it).altitude - app.sillylight.core.sky.sunPosition(cell.lat, cell.lon, it).altitude }
         assertTrue(lifted("2026-12-25T08:12:00Z") in 0.35..0.55)

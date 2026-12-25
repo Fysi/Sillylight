@@ -51,6 +51,15 @@ class CoversTest {
         assertEquals("the lawn", Cover.Ground, covers.at(Greenwich.scan.pin))
     }
 
+    @Test fun `what is nearest can be said in words`() {
+        val garden = exampleGarden()
+        val shed = garden.nearest(Cover.Roof, garden.pin)!!
+        assertEquals("the extension of the house, to the north", Compass.North, shed.towards)
+        assertEquals(8.0, shed.metres, 1.0)
+        assertEquals(0.0, garden.above(garden.pin)!!, 0.01)
+        assertEquals(null, garden.above(Spot(-1.0, 0.0)))
+    }
+
     @Test fun `the invented garden shows some of each`() {
         val garden = exampleGarden()
         assertEquals(Cover.Ground, garden.covers.at(garden.pin))

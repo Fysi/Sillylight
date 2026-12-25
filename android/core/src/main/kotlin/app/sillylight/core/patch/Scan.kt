@@ -7,6 +7,7 @@ import app.sillylight.core.api.Survey
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Base64
+import kotlin.math.hypot
 
 /**
  * The surroundings of a pin, unpacked: heights with and without what stands on the ground. It shows where the pin is,
@@ -46,6 +47,21 @@ class Scan internal constructor(
 
     /** The way to [trueBearing], in degrees clockwise from the top of the grid. */
     fun gridBearing(trueBearing: Double) = trueBearing - gridNorthDeg
+
+    /** How high the scan is above the ground at [spot]. Null for a gap and outside. */
+    fun above(spot: Spot): Double? = (surface.at(spot) - ground.at(spot)).toDouble().takeUnless { it.isNaN() }
+
+    /** The way from [spot] to the nearest cell with [cover] on it, to say what the picture shows. */
+    fun nearest(cover: Cover, spot: Spot): Way? {
+        var best: Pair<Double, Double>? = null
+        for (row in 0 until surface.height) for (col in 0 until surface.width) {
+            if (covers[col, row] != cover) continue
+            val eastM = (col + 0.5) * surface.cellM - spot.rightM
+            val northM = spot.downM - (row + 0.5) * surface.cellM
+            if (best == null || hypot(eastM, northM) < hypot(best.first, best.second)) best = eastM to northM
+        }
+        return best?.let { (eastM, northM) -> Way.to(eastM, northM, gridNorthDeg) }
+    }
 
     /** How far [spot] is from the nearest edge. Below zero outside. */
     fun roomAround(spot: Spot): Double =

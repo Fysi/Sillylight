@@ -19,7 +19,7 @@ enum class Cover {
 
 /**
  * What stands on each cell, guessed from the scan alone. It is there to make the picture readable and is wrong about
- * some things: a large flat hedge is a roof to it, and a small shed is a tree.
+ * some things: a large flat hedge is a roof to it, and a very small shed is a tree.
  *
  * A scan of a roof is flat within a few centimetres however steep the roof is, and a scan of a tree is not. So this
  * lays a small plane through the heights around every cell and looks at how far they are from it.
@@ -48,17 +48,20 @@ class Covers(scan: Scan) {
     }
 
     private fun roofs(): BooleanArray {
-        val reach = floor(PLANE_M / 2 / surface.cellM).toInt().coerceAtLeast(1)
-        val middles = BooleanArray(width * height)
-        for (row in reach until height - reach) for (col in reach until width - reach) {
-            middles[row * width + col] = liesFlat(col, row, reach)
-        }
-        dropSmall(middles)
-        // The plane does not fit over a gutter or a chimney, so what is tall right beside a roof, or between two parts
-        // of one, belongs to it: grow by more than that, and then shrink back.
-        val eaves = floor(EAVES_M / surface.cellM).toInt()
         val gutter = floor(GUTTER_M / surface.cellM).toInt()
-        val grown = grow(middles, reach + eaves + gutter)
+        val grown = BooleanArray(width * height)
+        for (kind in listOf(HOUSE, SHED)) {
+            val reach = floor(kind.planeM / 2 / surface.cellM).toInt().coerceAtLeast(1)
+            val middles = BooleanArray(width * height)
+            for (row in reach until height - reach) for (col in reach until width - reach) {
+                middles[row * width + col] = liesFlat(col, row, reach, kind.withinM)
+            }
+            dropSmall(middles, kind.leastM2)
+            // The plane does not fit over a gutter or a chimney, so what is tall right beside a roof, or between two
+            // parts of one, belongs to it: grow by more than that, and then shrink back.
+            val parts = grow(middles, reach + floor(EAVES_M / surface.cellM).toInt() + gutter)
+            for (at in grown.indices) grown[at] = grown[at] || parts[at]
+        }
         val outside = grow(BooleanArray(grown.size) { !grown[it] }, gutter)
         return BooleanArray(grown.size) { tall[it] && !outside[it] }
     }
@@ -72,7 +75,7 @@ class Covers(scan: Scan) {
     }
 
     /** Whether everything within [reach] cells is tall and close to one plane that is no steeper than a roof. */
-    private fun liesFlat(col: Int, row: Int, reach: Int): Boolean {
+    private fun liesFlat(col: Int, row: Int, reach: Int, withinM: Double): Boolean {
         var (count, squares) = 0 to 0
         var (sum, right, down) = Triple(0.0, 0.0, 0.0)
         for (dy in -reach..reach) for (dx in -reach..reach) {
@@ -94,11 +97,11 @@ class Covers(scan: Scan) {
             val miss = surface.metres[(row + dy) * width + col + dx] - (middle + right * dx + down * dy)
             off += miss * miss
         }
-        return sqrt(off / count) < FLAT_WITHIN_M
+        return sqrt(off / count) < withinM
     }
 
     /** The top of a big tree can be smooth for a few metres. */
-    private fun dropSmall(smooth: BooleanArray) {
+    private fun dropSmall(smooth: BooleanArray, leastM2: Double) {
         val seen = BooleanArray(smooth.size)
         val piece = IntArray(smooth.size)
         for (first in smooth.indices) {
@@ -120,7 +123,7 @@ class Covers(scan: Scan) {
                 touch(row > 0, at - width)
                 touch(row < height - 1, at + width)
             }
-            if (size * surface.cellM * surface.cellM < SMALLEST_ROOF_M2) for (i in 0 until size) smooth[piece[i]] = false
+            if (size * surface.cellM * surface.cellM < leastM2) for (i in 0 until size) smooth[piece[i]] = false
         }
     }
 
@@ -134,13 +137,18 @@ class Covers(scan: Scan) {
         /** The server also calls something overhead from this height. */
         const val OVERHEAD_M = 2.0f
 
-        // Chosen by looking at two places: Princes Street Gardens in Edinburgh, where every one of these would be a
-        // tree, and the Royal Observatory in Greenwich, whose roofs are known.
-        private const val PLANE_M = 3.0
-        private const val FLAT_WITHIN_M = 0.2
+        /**
+         * @property planeM side of the plane
+         * @property withinM how close to it everything has to be on average
+         * @property leastM2 how much room the middles of such planes take together, which is less than the roof does
+         */
+        private class Kind(val planeM: Double, val withinM: Double, val leastM2: Double)
 
-        /** Of middles of such planes, so the roof itself is several times larger. No tree in Edinburgh got past 3. */
-        private const val SMALLEST_ROOF_M2 = 8.0
+        // Chosen by looking at two places: Princes Street Gardens in Edinburgh, where every one of these would be a
+        // tree, and the Royal Observatory in Greenwich, whose roofs are known. The largest smooth part of a tree in
+        // Edinburgh has a third of the room that these ask for.
+        private val HOUSE = Kind(planeM = 3.0, withinM = 0.2, leastM2 = 8.0)
+        private val SHED = Kind(planeM = 2.0, withinM = 0.08, leastM2 = 1.0)
         private const val EAVES_M = 1.0
         private const val GUTTER_M = 2.0
 
