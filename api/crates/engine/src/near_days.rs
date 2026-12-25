@@ -1,6 +1,12 @@
 //! Local calendar days, and the temperature line under the headline.
 
-use crate::{Scene, forecast::Day, near_hours::local_day, near_sun::rise_and_set};
+use crate::{
+    Scene,
+    forecast::Day,
+    near_hours::{ahead, local_day},
+    near_rain::Rain,
+    near_sun::rise_and_set,
+};
 use sl_core::{Between, Chance, NearForecast, RainEvent, Say, time::HOUR};
 
 /// More days than any near forecast has, so that a broken one cannot ask for a thousand.
@@ -9,23 +15,31 @@ const MAX_DAYS: usize = 16;
 /// judgement.
 const TODAY_IS_OVER: i64 = 20;
 
-/// The days that the forecast reaches, starting with today.
+/// Today, and then every day that the forecast has a number for.
 pub fn days(scene: Scene<'_>, near: &NearForecast) -> Vec<Day> {
     let last = near.hours.iter().map(|hour| hour.at).max();
     let first = local_day(scene.clock, scene.now);
     let next = |day: &Between| Some(local_day(scene.clock, day.to));
     let all = std::iter::successors(Some(first), next).take(MAX_DAYS);
-    all.take_while(|day| last.is_some_and(|last| last >= day.from))
+    let mut days: Vec<Day> = all
+        .take_while(|day| last.is_some_and(|last| last >= day.from))
         .map(|day| one_day(scene, near, day))
-        .collect()
+        .collect();
+    // The forecast ends in the middle of a day, and a row without numbers tells nobody anything.
+    let known = days.iter().rposition(|day| day.low_c.is_some() || day.rain.is_some());
+    days.truncate(known.map_or(1, |last| last + 1));
+    days
 }
 
 fn one_day(scene: Scene<'_>, near: &NearForecast, day: Between) -> Day {
-    let (low_c, high_c) = low_and_high(near, day).unzip();
+    let is_today = day.contains(scene.now);
+    let numbers_for = if is_today { Between::new(scene.now.hour_floor(), day.to) } else { day };
+    let (low_c, high_c) = low_and_high(near, numbers_for).unzip();
+    let rain = if is_today { rain_later_today(scene, near, numbers_for) } else { rain_over(near, day) };
     let (sunrise, sunset) = rise_and_set(day, scene.cell.centre());
     // `date` works in UTC, so shift the time to make UTC show the local date.
     let date = day.from.plus(scene.clock.offset_secs(day.from)).date();
-    Day { date, from: day.from, to: day.to, low_c, high_c, rain: rain_over(near, day), sunrise, sunset }
+    Day { date, from: day.from, to: day.to, low_c, high_c, rain, sunrise, sunset }
 }
 
 /// Of the hourly medians. `None` unless every hour is there, because the missing one could be the coldest.
@@ -47,6 +61,16 @@ pub fn whole_degrees(c: f32) -> i16 {
 fn rain_over(near: &NearForecast, day: Between) -> Option<Chance> {
     let mut published = near.windows.iter().filter(|w| w.window == day);
     published.find_map(|w| w.odds.chance_of(RainEvent::over(24))).map(Chance::from)
+}
+
+/// No window is published for just the hours that are left, so this is the highest chance published for any part of
+/// them, as in the headline.
+fn rain_later_today(scene: Scene<'_>, near: &NearForecast, rest: Between) -> Option<Chance> {
+    let rain = Rain::new(near, &ahead(scene, near));
+    let hours = 0..usize::try_from(rest.seconds() / HOUR).ok()?;
+    // An upper bound exists only when every hour is covered.
+    rain.at_most(&hours)?;
+    Some(rain.at_least(&hours)?.chance.into())
 }
 
 /// The rest of today, or tomorrow once today is nearly over.

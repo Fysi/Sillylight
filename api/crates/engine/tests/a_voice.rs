@@ -42,7 +42,7 @@ fn limits() -> Vec<(&'static str, [Edit; 3])> {
         values.map(|value| Box::new(move |h: &mut Hour| set(h, value)) as Edit)
     }
     vec![
-        ("gusts of 20 m/s", edits([20.0, 19.9, 14.9], |h, v| h.gust_ms = high(v))),
+        ("gusts of 20 m/s", edits([20.0, 19.9, 16.9], |h, v| h.gust_ms = high(v))),
         ("10 mm in an hour", edits([10.01, 9.9, 4.9], |h, v| h.rain = one_in_ten(1, v))),
         ("snow at 10%", edits([0.10, 0.09, 0.04], |h, v| h.snow = chance(v))),
         ("lightning in one of 18 versions", edits([0.055, 0.045, 0.01], |h, v| h.lightning = chance(v))),

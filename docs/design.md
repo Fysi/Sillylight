@@ -62,7 +62,7 @@ Three states, chosen for the whole screen:
 | State | When | Effect |
 |---|---|---|
 | `Witty` | Warnings are fresh and clear. If no warnings source is connected yet, only when every hazard number is well below its limit | Fact first, one joke |
-| `Plain` | The user asked for it, or a warnings check is stale | Same facts, no jokes |
+| `Plain` | The user asked for it, a warnings check is stale, or there is no warnings source and the day is not clearly calm | Same facts, no jokes |
 | `Hazard` | Any warning, any hazard limit met, or an input needed to rule one out is missing | Plain, and every reassuring line is dropped |
 
 - The joke is on the weather or on us. Never on the user, their area or their accent.

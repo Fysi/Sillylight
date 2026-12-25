@@ -70,6 +70,7 @@ pub(crate) struct WarningsDto {
     active_until: Option<Utc>,
 }
 
+/// One local calendar day. The numbers for today are for what is left of it.
 #[derive(Serialize, ToSchema)]
 #[schema(as = Day)]
 pub(crate) struct DayDto {
@@ -80,14 +81,15 @@ pub(crate) struct DayDto {
     to: Utc,
     low_c: Option<i16>,
     high_c: Option<i16>,
-    /// Chance of any rain that day, when the source publishes one.
+    /// Chance of rain that day, when the source publishes one.
     rain_pct: Option<u8>,
     /// Absent when the sun does not rise that day.
     sunrise: Option<Utc>,
     sunset: Option<Utc>,
 }
 
-/// Amounts, chances and gusts cover the hour from `at`. The rest is for `at` itself. Null means not known.
+/// Amounts, chances and gusts cover the hour from `at`. The rest is for `at` itself. Null means not known. Chances
+/// stop at 5 and 95, so a 5 can mean next to nothing.
 #[derive(Serialize, ToSchema)]
 #[schema(as = Hour)]
 pub(crate) struct HourDto {

@@ -33,7 +33,8 @@ pub struct Brief {
     pub valid_until: UnixTime,
 }
 
-/// One local calendar day. A number is there only if the source covers the whole day or publishes it as such.
+/// One local calendar day. The numbers for today are for what is left of it, the current hour included. A number is
+/// there only if the source covers all of that.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Day {
     /// Local date, `2026-12-25`.
@@ -42,7 +43,8 @@ pub struct Day {
     pub to: UnixTime,
     pub low_c: Option<i16>,
     pub high_c: Option<i16>,
-    /// From the source's own long windows, never worked out from hourly chances.
+    /// From the source's own windows, never worked out from hourly chances. For today, the highest chance published
+    /// for any part of what is left.
     pub rain: Option<Chance>,
     /// `None` when the sun does not rise or set that day.
     pub sunrise: Option<UnixTime>,

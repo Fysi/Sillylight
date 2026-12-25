@@ -1556,6 +1556,7 @@
       },
       "Day": {
         "type": "object",
+        "description": "One local calendar day. The numbers for today are for what is left of it.",
         "required": [
           "date",
           "from",
@@ -1591,7 +1592,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance of any rain that day, when the source publishes one.",
+            "description": "Chance of rain that day, when the source publishes one.",
             "minimum": 0
           },
           "sunrise": {
@@ -1901,7 +1902,7 @@
       },
       "Hour": {
         "type": "object",
-        "description": "Amounts, chances and gusts cover the hour from `at`. The rest is for `at` itself. Null means not known.",
+        "description": "Amounts, chances and gusts cover the hour from `at`. The rest is for `at` itself. Null means not known. Chances\nstop at 5 and 95, so a 5 can mean next to nothing.",
         "required": [
           "at"
         ],

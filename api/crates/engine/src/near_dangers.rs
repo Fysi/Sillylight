@@ -115,11 +115,12 @@ const CHECKS: [Check; 8] = [
         covers: Covers::TheHour,
         read: |slot| slot.hour.and_then(|h| h.lightning).map(f64::from).ok_or(Input::Lightning),
     },
-    // Metres per second. 20 is 45 mph.
+    // Metres per second. 20 is 45 mph and 17 is 38. On four stormy December days a calm limit of 15 left hardly a
+    // joke anywhere in the UK.
     Check {
         danger: Danger::StrongWind,
         limit: 20.0,
-        calm: 15.0,
+        calm: 17.0,
         worse: Worse::High,
         covers: Covers::TheHour,
         read: |slot| slot.read(|h| h.gust_ms.map(|s| s.p90), Input::Gusts),

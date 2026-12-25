@@ -534,8 +534,8 @@ fn a_real_christmas_morning_in_greenwich() {
     let clear = no_warnings(at(now));
     assert_eq!(mood(scene(now), Some(&near), &clear, false), Mood::Witty);
     let nobody_checks = warnings(WarningStatus::NotConfigured, None);
-    // Gusts reach 15.2 m/s in the last hour, which is close enough to the limit to drop the jokes.
-    assert_eq!(mood(scene(now), Some(&near), &nobody_checks, false), Mood::Plain);
+    // Gusts reach 15.2 m/s in the last hour, which is well short of the limit.
+    assert_eq!(mood(scene(now), Some(&near), &nobody_checks, false), Mood::Witty);
 
     let brief = brief_at(now, &near, &clear);
     // The 24-hour window has 5.1% for 0.2 mm, and the two hours after it have none.
@@ -544,7 +544,10 @@ fn a_real_christmas_morning_in_greenwich() {
     let day = at(now);
     assert_eq!(brief.beside, [Say::Temperatures { low_c: 12, high_c: 13, day }]);
     let days: Vec<_> = brief.days.iter().map(|d| (d.date.as_str(), d.low_c, d.high_c, d.rain)).collect();
-    assert_eq!(days, [("2026-12-25", None, None, None), ("2026-12-26", Some(7), Some(12), None)]);
+    assert_eq!(
+        days,
+        [("2026-12-25", Some(12), Some(13), Some(pct(5))), ("2026-12-26", Some(7), Some(12), None)]
+    );
 }
 
 #[test]
