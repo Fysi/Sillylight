@@ -57,7 +57,10 @@ pub(crate) async fn search(
     if !(2..=60).contains(&text.chars().count()) {
         return Err(Error::InvalidInput("text must be 2 to 60 characters").into());
     }
-    let found = app.region(&asked.region)?.find_places(&app.ports, text).await?;
+    let region = app.region(&asked.region);
+    let region =
+        region.map_err(|e| Problem::from(e).fix("no such region; /v1/regions has the ones there are"))?;
+    let found = region.find_places(&app.ports, text).await?;
     let places = found.items.into_iter().map(|p| PlaceDto {
         name: p.name,
         kind: p.kind,

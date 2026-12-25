@@ -163,6 +163,26 @@ async fn mistakes_get_a_problem_that_says_what_to_fix() {
     assert!(api.world.state().requests.is_empty(), "nothing upstream may be asked");
 }
 
+/// A caller can fix all of these, and the document promises that `detail` then says how.
+#[tokio::test]
+async fn what_the_caller_can_fix_comes_with_its_fix() {
+    let api = Api::new();
+    let nowhere = api.post("/v1/places/search", json!({"region": "uk", "text": "Greenwich"})).await;
+    let mut exact = afternoon();
+    exact["cell"]["lat"] = json!(42.5123);
+    let token = api.install().await;
+    let exact = api.call("POST", "/v1/moments", Some(&token), Some(exact)).await;
+    for (reply, fix) in [
+        (api.get("/v1/forecast?lat=0&lon=0").await, "/v1/regions"),
+        (nowhere, "/v1/regions"),
+        (api.get("/v1/moments").await, "/v1/installs"),
+        (exact, "`pin`"),
+    ] {
+        let detail = reply.json["detail"].as_str().unwrap_or_default();
+        assert!(reply.status.is_client_error() && detail.contains(fix), "{fix}: {}", reply.json);
+    }
+}
+
 #[tokio::test]
 async fn the_outlook_can_fail_without_taking_the_answers_with_it() {
     let api = Api::made_of(Testland::default(), TestOutlook { down: true }, Limits::default());
