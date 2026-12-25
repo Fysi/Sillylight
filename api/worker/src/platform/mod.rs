@@ -12,7 +12,7 @@ mod queue;
 mod system;
 mod telemetry;
 
-pub use telemetry::Logs;
+pub use {queue::Jobs, telemetry::Logs};
 
 use sl_core::Ports;
 use worker::Env;

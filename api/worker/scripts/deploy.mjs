@@ -102,6 +102,9 @@ function insist(complaints) {
 export function deploy({ read, build, wasm, wrangler }) {
   const configs = FILES.map((file) => ({ file, raw: read(file) }));
   insist(configs.flatMap(({ file, raw }) => problems(raw, file)));
+  // One Worker would go on showing what the other one deletes.
+  const switches = new Set(configs.map(({ raw }) => raw.env.staging.vars?.WN3_ENABLED));
+  insist(switches.size > 1 ? ["WN3_ENABLED is not the same in both files"] : []);
 
   const databases = JSON.parse(wrangler("d1", "list", "--json"));
   const namespaces = JSON.parse(wrangler("kv", "namespace", "list"));

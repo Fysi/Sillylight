@@ -38,6 +38,16 @@ fn batches(jobs: &[Job]) -> Result<Vec<Vec<String>>> {
     Ok(batches)
 }
 
+impl Jobs {
+    /// `text` is a job as [`batches`] writes it.
+    pub async fn send_later(&self, text: JsValue, delay_secs: u32) -> Result<()> {
+        let queue = self.0.queue("JOBS").map_err(|_| Error::Storage("no queue"))?;
+        let message = RawMessageBuilder::new(text).delay_seconds(delay_secs);
+        let sent = queue.send_raw(message.build_with_content_type(QueueContentType::Text)).await;
+        sent.map_err(|_| Error::Storage("queue"))
+    }
+}
+
 #[async_trait]
 impl JobQueue for Jobs {
     /// When a later batch fails the earlier ones stay sent. Jobs are safe to run twice.

@@ -130,3 +130,15 @@ async fn an_old_frame_is_deleted() {
         assert_eq!(stored(&uk), there);
     }
 }
+
+/// All of 689 real frames say the time that is in their name.
+#[tokio::test]
+async fn a_frame_of_another_time_is_not_the_newest() {
+    let uk = Uk::new().await;
+    fetch(&uk, t("20261225T0951Z")).await.unwrap();
+    // The recorded frame is that of 09:45, now under the name of 10:00.
+    let old = spot_bucket::fixture("http/013.bin");
+    uk.trouble(move |_| Some(Ok(reply(200, old.clone()))));
+    assert!(fetch(&uk, t("20261225T1006Z")).await.is_err());
+    assert!(wants_frame(&uk.planned().await));
+}

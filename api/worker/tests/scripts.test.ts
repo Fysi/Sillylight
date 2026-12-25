@@ -193,6 +193,20 @@ test("nothing runs while a name is not ours", () => {
   }
 });
 
+test("WeatherNext 3 cannot be turned off in one of the two Workers only", () => {
+  for (const half of ["sillylight-weather-api", "sillylight-weather-jobs"]) {
+    const { ran, error } = pretend({
+      file: (raw) => {
+        if (raw.name === half) raw.env.staging.vars.WN3_ENABLED = "false";
+      },
+    });
+    expect(ran, half).toEqual([]);
+    expect(error, half).toContain("WN3_ENABLED is not the same in both files");
+  }
+  const { error } = pretend({ file: (raw) => (raw.env.staging.vars.WN3_ENABLED = "false") });
+  expect(error).toBe("");
+});
+
 test("a setting that nobody checks is refused, wherever it is", () => {
   const changes: ((staging: any, raw: any) => void)[] = [
     (staging) => (staging.routes = ["sillylight.example/*"]),

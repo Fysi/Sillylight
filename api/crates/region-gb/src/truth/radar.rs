@@ -54,7 +54,7 @@ pub async fn fetch(ports: &Ports, now: UnixTime) -> Result<()> {
         return if is_late { Ok(()) } else { Err(Error::Busy { retry_after_secs: 30 }) };
     };
     // A file that cannot be read must not replace one that can.
-    Frame::open(&bytes).map_err(unreadable)?;
+    open(&bytes, time).map_err(unreadable)?;
     ports.blobs.put(NEWEST, bytes).await?;
     ports.db.set_state(ROW, &time.stamp(), now).await
 }
@@ -65,6 +65,15 @@ async fn download(ports: &Ports, time: UnixTime) -> Result<Option<bytes::Bytes>>
 
 fn unreadable(error: sl_metoffice::Error) -> Error {
     upstream(PROVIDER, error)
+}
+
+/// The frame of this quarter hour, and not an older one under its name.
+fn open(bytes: &[u8], time: UnixTime) -> Result<Frame<'_>, sl_metoffice::Error> {
+    let frame = Frame::open(bytes)?;
+    if frame.time != time {
+        return Err(sl_metoffice::Error::Corrupt { what: "radar frame (another time)" });
+    }
+    Ok(frame)
 }
 
 /// Rain at a place and around it, from the stored frame. `None` when that is missing or too old.
@@ -144,11 +153,13 @@ pub async fn totals(ports: &Ports, date: &str, window: Between, sites: &SiteTabl
 async fn add_up(ports: &Ports, window: Between, places: &[LatLon]) -> Result<(Vec<Option<f32>>, i64)> {
     const HOURS: f32 = 0.25;
     let times = (0..window.seconds() / STEP).map(|n| window.from.plus(n * STEP));
-    let mut frames = stream::iter(times).map(|time| download(ports, time)).buffer_unordered(4);
+    let mut frames = stream::iter(times)
+        .map(|time| async move { (time, download(ports, time).await) })
+        .buffer_unordered(4);
     let (mut totals, mut count) = (None, 0);
-    while let Some(bytes) = frames.next().await {
+    while let Some((time, bytes)) = frames.next().await {
         let Some(bytes) = bytes? else { continue };
-        match Frame::open(&bytes).and_then(|frame| frame.at(places)) {
+        match open(&bytes, time).and_then(|frame| frame.at(places)) {
             Ok(rates) => {
                 count += 1;
                 let totals = totals.get_or_insert_with(|| vec![Some(0.0); places.len()]);

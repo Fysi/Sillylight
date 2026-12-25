@@ -58,7 +58,12 @@ fn key(date: &str) -> String {
 /// What was forecast on the evening before `date` (local, `2026-12-26`). `None` when it was not kept.
 pub async fn archived(ports: &Ports, date: &str) -> Result<Option<Archived>> {
     let Some(bytes) = ports.blobs.get(&key(date)).await? else { return Ok(None) };
-    Series::open(bytes.into()).map(|series| Some(Archived { series })).map_err(upstream)
+    if let Ok(series) = Series::open(bytes.into()) {
+        return Ok(Some(Archived { series }));
+    }
+    // Written by another version of this program. The next job stores the same forecast again.
+    ports.blobs.delete(&[key(date)]).await?;
+    Ok(None)
 }
 
 /// Stores the evenings that are over and not stored yet, the latest first. One that fails is reported and tried again

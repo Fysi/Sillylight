@@ -73,6 +73,11 @@ fn row(day: UnixTime) -> String {
     format!("{ROWS}{}", day.date())
 }
 
+/// Says when a day last failed. The day's own row may hold its score from an earlier look, which stays.
+fn failed_row(day: UnixTime) -> String {
+    format!("{ROWS}failed.{}", day.date())
+}
+
 pub fn window(day: UnixTime) -> Between {
     let from = clock::at(day, START);
     Between::new(from, from.plus(i64::from(PERIOD_H) * HOUR))
@@ -89,12 +94,22 @@ pub fn due(notes: &Notes, now: UnixTime) -> Option<Job> {
     let is_ready = |day: &UnixTime| {
         let window = window(*day);
         let asked = |start| notes.get(&hours::row(start)).is_some();
-        is_due(window.to, &LOOKS, notes.get(&row(*day)), now) && hours_in(window).all(asked)
+        let failed = notes.get(&failed_row(*day)).is_some_and(|last| now.since(last.updated_at) < HOUR);
+        !failed && is_due(window.to, &LOOKS, notes.get(&row(*day)), now) && hours_in(window).all(asked)
     };
     days(now).find(is_ready).map(|day| Job::Score { date: day.date() })
 }
 
+/// Scores a day. For an hour after it failed the planner names other days, or no older one would get its turn.
 pub async fn score(ports: &Ports, day: UnixTime, now: UnixTime) -> Result<()> {
+    let result = compare(ports, day, now).await;
+    if result.is_err() {
+        ports.db.set_state(&failed_row(day), "", now).await?;
+    }
+    result
+}
+
+async fn compare(ports: &Ports, day: UnixTime, now: UnixTime) -> Result<()> {
     let (date, window) = (day.date(), window(day));
     if !is_due(window.to, &LOOKS, ports.db.state(&row(day)).await?.as_ref(), now) {
         return Ok(());
