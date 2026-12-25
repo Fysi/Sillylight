@@ -257,6 +257,43 @@ fn values_no_place_has_are_refused() {
     assert_eq!(series.header().blend(file.0), None);
 }
 
+/// What a file does to an empty series that expects it.
+fn outcome_of(spec: &Spec, bytes: Vec<u8>, valid: UnixTime) -> Option<Error> {
+    let world = World::new();
+    let sites = SpotFile::parse(&bytes, &mut Vec::new()).unwrap().sites().unwrap();
+    world.serve("https://met-office-uk-spot-", 200, bytes);
+    let mut series = Series::empty(spec, &sites, valid, spec.hours(), valid);
+    let outcome = block_on(ingest::fill(&*world.ports().http, spec, &mut series, vec![(valid, valid)]));
+    assert_eq!(outcome.added, usize::from(outcome.first_error.is_none()));
+    outcome.first_error
+}
+
+#[test]
+fn files_that_are_not_what_we_asked_for_are_refused() {
+    let valid = |spec| UnixTime(recorded(spec).expected.valid);
+    let (warm, warm_at) = (read("spot/temperature.nc"), valid(&TEMPERATURE));
+    assert_eq!(outcome_of(&TEMPERATURE, warm.clone(), warm_at), None);
+    let celsius = Spec { units: "degC", ..TEMPERATURE.clone() };
+    let unit = Error::Unsupported { what: "unit" };
+    assert_eq!(outcome_of(&celsius, warm.clone(), warm_at), Some(unit));
+    let time = Error::Corrupt { what: "valid time" };
+    assert_eq!(outcome_of(&TEMPERATURE, warm, warm_at.plus(HOUR)), Some(time));
+
+    // The chance of less than an amount, not of more.
+    let mut dry = read("spot/rain_chance.nc");
+    assert_eq!(outcome_of(&param::RAIN, dry.clone(), valid(&param::RAIN)), None);
+    let at = dry.windows(12).position(|b| b == b"greater_than").unwrap();
+    dry[at..at + 12].copy_from_slice(b"less_than\0\0\0");
+    let kind = Error::Unsupported { what: "kind of value for this parameter" };
+    assert_eq!(outcome_of(&param::RAIN, dry, valid(&param::RAIN)), Some(kind));
+
+    // Under a clear sky there is no cloud base.
+    let f = spot_files().into_iter().find(|f| f.file == "cloud_base.nc").unwrap();
+    let base = Spec { param: "cloud_base", units: "m", limits: 0.0..=30_000.0, ..param::VISIBILITY.clone() };
+    let gaps = Error::Implausible("number of sites without a value");
+    assert_eq!(outcome_of(&base, read("spot/cloud_base.nc"), UnixTime(f.expected.valid)), Some(gaps));
+}
+
 #[test]
 fn lists_a_base_time() {
     let base = t("20261225T0900Z");

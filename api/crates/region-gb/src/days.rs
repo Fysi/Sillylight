@@ -191,6 +191,23 @@ mod tests {
         assert_eq!(holidays(CARDIFF, 2027, &[]), holidays(LONDON, 2027, &[]));
     }
 
+    /// The days off that gov.uk gave for Scotland at the end of 2022. The next Christmas on a Sunday is in 2033.
+    #[test]
+    fn christmas_and_new_year_on_a_sunday() {
+        let found = days(EDINBURGH, "2022-12-24T12:00:00Z");
+        let first: Vec<_> = found[..7].iter().map(|d| (d.name.as_str(), d.window.from.date())).collect();
+        let wanted = [
+            ("Christmas Day", "2022-12-25"),
+            ("Boxing Day", "2022-12-26"),
+            ("Christmas Day bank holiday", "2022-12-27"),
+            ("New Year's Eve", "2022-12-31"),
+            ("New Year's Day", "2023-01-01"),
+            ("New Year's Day bank holiday", "2023-01-02"),
+            ("2 January bank holiday (Scotland)", "2023-01-03"),
+        ];
+        assert_eq!(first, wanted.map(|(name, date)| (name, date.to_owned())));
+    }
+
     #[test]
     fn labels_say_who_has_the_day_off() {
         let names =
