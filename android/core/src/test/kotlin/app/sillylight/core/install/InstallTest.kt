@@ -18,12 +18,17 @@ import app.sillylight.core.api.httpClient
 import app.sillylight.core.fixture
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -125,6 +130,23 @@ class InstallTest {
         assertEquals("Barbecue", MomentLabels(File(folder.root, "labels.json")).all.first()[moment])
         assertTrue(install().report(report) is Reply.Ok)
         assertEquals("POST reports as s2", sent.last())
+    }
+
+    /** The server has made it by then. A phone that forgot the secret could never delete what belongs to it. */
+    @Test fun `a new secret is kept even when the screen that asked is gone`() = runBlocking<Unit> {
+        lateinit var screen: Job
+        val closesTheScreen = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (made > 0) screen.cancel()
+                Dispatchers.IO.dispatch(context, block)
+            }
+        }
+        val install = Install(ApiClient(server.url("/").toString(), http, TestClock()), file, closesTheScreen)
+        screen = launch { install.report(report) }
+        screen.join()
+        assertEquals(listOf("POST installs"), sent)
+        assertTrue(install().forget() is Reply.Ok)
+        assertEquals(emptyList<String>(), alive)
     }
 
     @Test fun `looking after being forgotten finds nothing and makes nothing`() = runBlocking<Unit> {

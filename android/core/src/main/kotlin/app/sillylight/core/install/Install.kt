@@ -13,6 +13,7 @@ import app.sillylight.core.store.JsonFile
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -75,7 +76,8 @@ class Install(private val api: ApiClient, file: File, private val io: CoroutineD
         api.newInstall().also { made ->
             if (made is Reply.Ok) {
                 secret = made.value
-                withContext(io) { file.write(made.value) }
+                // Even if the screen that asked has closed, or what belongs to it could never be deleted.
+                withContext(NonCancellable + io) { file.write(made.value) }
             }
         }
     }
@@ -85,7 +87,7 @@ class Install(private val api: ApiClient, file: File, private val io: CoroutineD
     private suspend fun drop(token: String) = oneAtATime.withLock {
         if (saved()?.token != token) return@withLock
         secret = null
-        withContext(io) { file.delete() }
+        withContext(NonCancellable + io) { file.delete() }
     }
 
     private fun Reply<*>.wasRefusedWith(code: ProblemCode) =

@@ -80,7 +80,12 @@ data class Day(
     val rainPct: Int? = null,
     val sunrise: Instant? = null,
     val sunset: Instant? = null,
-)
+) {
+    init {
+        require(listOfNotNull(lowC, highC).all { it.toDouble() in SENSIBLE_CELSIUS }) { "not a temperature in Celsius" }
+        require(rainPct == null || rainPct in 0..100) { "not a chance" }
+    }
+}
 
 /** Amounts, chances and gusts cover the hour from [at]. The rest is for [at] itself. Null means not known. */
 @Serializable

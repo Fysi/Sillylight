@@ -146,6 +146,10 @@ class Patch private constructor(
     /** The middle first. */
     val points: List<PatchPoint>,
 ) {
+    init {
+        require(points.isNotEmpty()) { "a patch of nothing" }
+    }
+
     @Transient
     private lateinit var asItCame: JsonObject
 

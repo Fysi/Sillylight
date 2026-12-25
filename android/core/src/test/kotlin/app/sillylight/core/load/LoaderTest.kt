@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -63,6 +64,7 @@ class LoaderTest {
 
         fun open() = scope.backgroundScope.launch { loader.watch(question, refresh).collect { seen += it } }
         fun wait(duration: Duration) = scope.advanceTimeBy(duration).also { scope.runCurrent() }
+        fun forgetAll() = scope.backgroundScope.launch { loader.forgetAll() }
         fun turnClock(by: Duration) { base += by }
     }
 
@@ -186,6 +188,22 @@ class LoaderTest {
         open()
         wait(2.seconds)
         assertEquals(FIXTURE_NOW + 1.seconds, (last as Screen.Stale).at)
+    }
+
+    /** After "delete my data", an open screen would otherwise go on showing what is gone, and save the next answer. */
+    @Test fun `forgetting reaches an open screen and an answer on its way`() = bench(good) {
+        open()
+        wait(2.seconds)
+        refresh.trySend(Unit)
+        wait(500.milliseconds)
+        assertEquals(2, asked)
+        forgetAll()
+        wait(700.milliseconds)
+        assertEquals(Screen.Loading, last)
+        assertNull(cache.load("forecast here", Forecast.serializer(), now))
+        assertEquals("the screen asks for itself again", 3, asked)
+        wait(500.milliseconds)
+        assertTrue(last is Screen.Fresh)
     }
 
     @Test fun `putting the phone's clock back does not make a copy young`() = bench(good) {

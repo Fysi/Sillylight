@@ -10,24 +10,40 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Asks questions for screens: the copy on the phone first, then the server, then again whenever the copy gets old. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class Loader(
     private val cache: FileCache,
     private val clock: Clock,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    private val beginnings = MutableStateFlow(0)
+
     /**
      * Runs for as long as somebody collects it. Screens stop collecting when they are out of sight, so coming back to
      * one checks the age again. Anything sent to [refresh] asks straight away.
      */
-    fun <T : Any> watch(question: Question<T>, refresh: ReceiveChannel<Unit>): Flow<Screen<T>> = flow {
+    fun <T : Any> watch(question: Question<T>, refresh: ReceiveChannel<Unit>): Flow<Screen<T>> =
+        beginnings.flatMapLatest { fromTheStart(question, refresh) }.distinctUntilChanged()
+
+    /** Forgets every copy, also those on open screens. They ask again, and answers already on their way are dropped. */
+    suspend fun forgetAll() {
+        withContext(io) { cache.clear() }
+        beginnings.update { it + 1 }
+    }
+
+    private fun <T : Any> fromTheStart(question: Question<T>, refresh: ReceiveChannel<Unit>): Flow<Screen<T>> = flow {
         var copy = withContext(io) { cache.load(question.key, question.serializer, clock.now()) }
         var error: ApiError? = null
         var askAt = copy?.let { it.at + FRESH_FOR } ?: clock.now()
@@ -56,7 +72,7 @@ class Loader(
             if (clockWentBack) copy = null
             if (asked || clockWentBack) askAt = clock.now()
         }
-    }.distinctUntilChanged()
+    }
 
     private fun <T> screen(copy: Copy<T>?, error: ApiError?): Screen<T> {
         val now = clock.now()

@@ -136,6 +136,15 @@ class ModelsTest {
             outlook.with("parts", JsonArray(listOf(outlook.getValue("parts").jsonArray[0].jsonObject.with("high_c", JsonPrimitive(283)))))
         }
         assertNull(read(Outlook.serializer(), part))
+        val day = tree("forecast").let { forecast ->
+            forecast.with("days", JsonArray(listOf(forecast.getValue("days").jsonArray[0].jsonObject.with("low_c", JsonPrimitive(-9999)))))
+        }
+        assertNull(read(Forecast.serializer(), day))
+    }
+
+    /** The phone keeps a patch, so one that crashes a screen would crash it every time. */
+    @Test fun `a patch without a single point is refused`() {
+        assertNull(read(PatchReply.serializer(), tree("patch").let { it.with("patch", it.getValue("patch").jsonObject.with("points", JsonArray(emptyList()))) }))
     }
 
     @Test fun `times that would crash a clock are refused`() {

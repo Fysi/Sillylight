@@ -15,10 +15,15 @@ import java.io.File
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -150,6 +155,21 @@ class StoreTest {
         val next = Kept(file, Whereabouts.serializer(), Whereabouts()).value.value
         assertEquals("Greenwich", next.place?.name)
         assertEquals(pin, next.garden?.pin)
+    }
+
+    /** Closing a screen stops what it was doing. The file would then bring back a pin that is gone from the screen. */
+    @Test fun `a change that has begun is finished even when the screen that asked is gone`() = runTest {
+        val file = File(folder.root, "whereabouts.json")
+        val garden = Whereabouts(garden = Garden(Pin(51.4779, -0.0015)))
+        val kept = Kept(file, Whereabouts.serializer(), Whereabouts(), StandardTestDispatcher(testScheduler))
+        fun next() = Kept(file, Whereabouts.serializer(), Whereabouts()).value.value
+        suspend fun closeDuring(change: suspend () -> Unit) {
+            launch(start = CoroutineStart.UNDISPATCHED) { change() }.cancelAndJoin()
+        }
+        closeDuring { kept.update { garden } }
+        assertEquals(kept.value.value.garden?.pin, next().garden?.pin)
+        closeDuring { kept.forget() }
+        assertEquals(kept.value.value.garden?.pin, next().garden?.pin)
     }
 
     @Test fun `a patch comes back from the file exactly as the server sent it`() = runBlocking<Unit> {
