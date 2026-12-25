@@ -3,6 +3,8 @@
  *
  * This is the build that ships, with everything stored that a route reads. See `counting.js` and `greenwich.ts`.
  */
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestHarness } from "wrangler";
 import { CLOCK, DAY, HOUR, NOW, outside, store } from "./greenwich";
@@ -128,4 +130,28 @@ test.each(Object.entries(MOST))("%s stays cheap", async (route, most) => {
   expect(IS_COMPLETE[route]!(answer), "a complete answer").toBe(true);
   const dearer = Object.entries(used).filter(([what, n]) => n > most[what as keyof Most]);
   expect(Object.fromEntries(dearer), `more than the most, which is ${JSON.stringify(most)}`).toEqual({});
+});
+
+/** Processor time that workerd has used so far, in the kernel's steps of 10 ms. */
+function processorTime(): number {
+  const pids = execFileSync("pgrep", ["-P", String(process.pid), "workerd"], { encoding: "utf8" }).trim().split("\n");
+  const fields = pids.map((pid) => readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]!.split(" "));
+  return fields.reduce((sum, field) => sum + Number(field[11]) + Number(field[12]), 0);
+}
+
+/**
+ * Most of what workerd does here is to play R2 and D1. So the same calls are made once more without our code, and that
+ * is the yardstick. It makes the limit fit slow and busy machines as well.
+ */
+test.runIf(process.platform === "linux")("a forecast takes little work", async () => {
+  const spent = async (request: () => Promise<unknown>) => {
+    for (let i = 0; i < 10; i++) await request();
+    const before = processorTime();
+    for (let i = 0; i < 30; i++) await request();
+    return processorTime() - before;
+  };
+  const all = await spent(() => ask("GET forecast"));
+  const storage = await spent(async () => expect((await api().fetch("/again")).status).toBe(200));
+  // 20 runs on a busy machine gave 0.63 to 0.84, which was 11 to 14 ms. The limit is four times the middle of that.
+  expect((all - storage) / storage, "our own work, compared with that of storage").toBeLessThan(3);
 });
