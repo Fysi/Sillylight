@@ -5,12 +5,14 @@ import app.sillylight.core.api.GardenDay
 import app.sillylight.core.api.PatchReply
 import app.sillylight.core.api.decodeOrNull
 import app.sillylight.core.fixture
+import app.sillylight.core.sky.sunPosition
 import app.sillylight.core.time.LocalTimes
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,7 +114,7 @@ class SunDayTest {
     }
 
     @Test fun `the air lifts a low sun and leaves a high one`() {
-        fun lifted(at: String) = Instant.parse(at).let { apparentSun(cell, it).altitude - app.sillylight.core.sky.sunPosition(cell.lat, cell.lon, it).altitude }
+        fun lifted(at: String) = Instant.parse(at).let { apparentSun(cell, it).altitude - sunPosition(cell.lat, cell.lon, it).altitude }
         assertTrue(lifted("2026-12-25T08:12:00Z") in 0.35..0.55)
         assertTrue(lifted("2027-06-21T12:00:00Z") in 0.0..0.02)
         assertTrue("and never the night", abs(lifted("2026-12-25T00:00:00Z")) < 0.01)
@@ -123,6 +125,15 @@ class SunDayTest {
         val lit = LitDay(day("2027-03-20"), Greenwich.patch.skylines()!!)
         assertEquals(expected.windows, lit.windows)
         assertEquals(lit.litMinutes.toLong(), lit.windows.sumOf { (it.to - it.from).inWholeMinutes })
+    }
+
+    @Test fun `a patch whose skylines are damaged cannot be drawn, and that is no crash`() {
+        val whole = fixture("greenwich-patch")
+        assertNotNull(decodeOrNull(PatchReply.serializer(), whole).let { (it as PatchReply.Ready).patch.skylines() })
+        for (damaged in listOf("", "AAAA", "not base64")) {
+            val text = whole.replaceFirst(Regex("\"skyline\": ?\"[^\"]*\""), "\"skyline\": \"$damaged\"")
+            assertNull(damaged, decodeOrNull(PatchReply.serializer(), text).let { (it as PatchReply.Ready).patch.skylines() })
+        }
     }
 
     @Test fun `a finger feels what it passes, in either direction and once`() {

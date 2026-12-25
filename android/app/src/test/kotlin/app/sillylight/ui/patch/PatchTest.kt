@@ -144,6 +144,15 @@ class PatchTest {
         assertEquals("once, when the finger is up", listOf("settle"), heard)
     }
 
+    @Test fun `a finger that is faster than the screen loses nothing`() {
+        // Never composed again, as when several moves come in one frame.
+        compose.setContent { Dressed { PatchScreen(placing(), OBSERVATORY, PatchDoors(moveCross = { cross = it })) } }
+        compose.onNodeWithContentDescription("The area from above", substring = true).performTouchInput {
+            swipe(center, center.copy(x = center.x + width / 4f))
+        }
+        assertTrue("${gone()}", gone().first in -11.0..-8.0)
+    }
+
     @Test fun `the cross stays on the scan`() {
         cross = scan.pinAt(Spot(0.2, 0.2))
         show(placing())

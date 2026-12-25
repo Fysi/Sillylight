@@ -83,16 +83,17 @@ import kotlin.math.roundToInt
 @Composable
 fun PlacingScreen(state: PatchState.Placing, cross: Pin, doors: PatchDoors) = PatchPage(doors.settings) { room ->
     val scan = state.around.scan
-    val spot = scan.spotOf(cross)
-    fun moveTo(to: Spot) =
-        doors.moveCross(scan.pinAt(Spot(to.rightM.coerceIn(0.0, scan.surface.widthM), to.downM.coerceIn(0.0, scan.surface.heightM))))
-    val plan = @Composable { modifier: Modifier -> Plan(state, cross, ::moveTo, doors.settle, modifier) }
+    fun move(from: Pin, eastM: Double, northM: Double): Pin {
+        val to = scan.spotOf(from).moved(eastM, northM)
+        return scan.pinAt(Spot(to.rightM.coerceIn(0.0, scan.surface.widthM), to.downM.coerceIn(0.0, scan.surface.heightM))).also(doors.moveCross)
+    }
+    val plan = @Composable { modifier: Modifier -> Plan(state, cross, ::move, doors.settle, modifier) }
     val controls = @Composable { modifier: Modifier ->
         Column(modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.patch_place_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmallEmphasized)
-            Under(scan, spot)
+            Under(scan, scan.spotOf(cross))
             Nudges { eastM, northM ->
-                moveTo(spot.moved(eastM, northM))
+                move(cross, eastM, northM)
                 doors.settle()
             }
             Edge(state.more)
@@ -131,8 +132,11 @@ private fun ColumnScope.AboutTheScan(state: PatchState.Placing) {
     )
 }
 
+/** @param move takes the cross from a pin so many metres to the east and to the north, and says where it ended up */
 @Composable
-private fun Plan(state: PatchState.Placing, cross: Pin, moveTo: (Spot) -> Unit, onSettle: () -> Unit, modifier: Modifier) {
+private fun Plan(
+    state: PatchState.Placing, cross: Pin, move: (from: Pin, eastM: Double, northM: Double) -> Pin, onSettle: () -> Unit, modifier: Modifier,
+) {
     val scan = state.around.scan
     // The sun comes up over the picture when it opens, which shows at once what stands up and what lies flat.
     val height = remember { Animatable(4f) }
@@ -142,8 +146,8 @@ private fun Plan(state: PatchState.Placing, cross: Pin, moveTo: (Spot) -> Unit, 
 
     var widthM by remember { mutableFloatStateOf(START_WIDTH_M) }
     var widthPx by remember { mutableFloatStateOf(1f) }
-    val currentSpot by rememberUpdatedState(scan.spotOf(cross))
-    val currentMoveTo by rememberUpdatedState(moveTo)
+    val currentCross by rememberUpdatedState(cross)
+    val currentMove by rememberUpdatedState(move)
     val currentOnSettle by rememberUpdatedState(onSettle)
     fun zoom(by: Float) {
         widthM = (widthM / by).coerceIn(CLOSEST_M, FURTHEST_M)
@@ -157,13 +161,15 @@ private fun Plan(state: PatchState.Placing, cross: Pin, moveTo: (Spot) -> Unit, 
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
+                        // Kept here, because a finger can move several times before the next frame is composed.
+                        var at = currentCross
                         do {
                             val event = awaitPointerEvent()
                             val (pan, zoom) = event.calculatePan() to event.calculateZoom()
                             if (zoom != 1f) zoom(zoom)
                             if (pan != Offset.Zero) {
                                 val perPx = widthM / widthPx.toDouble()
-                                currentMoveTo(currentSpot.moved(-pan.x * perPx, pan.y * perPx))
+                                at = currentMove(at, -pan.x * perPx, pan.y * perPx)
                             }
                             event.changes.forEach { it.consume() }
                         } while (event.changes.any { it.pressed })

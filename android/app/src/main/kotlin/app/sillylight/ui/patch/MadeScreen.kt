@@ -21,11 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -100,15 +97,15 @@ private fun rememberGarden(state: PatchState.Made, sunlit: Sunlit): GardenImage?
 /** Starts now, or at noon when it is dark. A new day opens at the hour that the last one was left at. */
 @Composable
 private fun rememberSunTime(sun: PatchState.Sun?): SunTime? {
-    var last by remember { mutableStateOf<SunTime?>(null) }
+    val shown = remember { Shown() }
     if (sun == null) return null
-    if (last?.lit !== sun.lit) {
-        val day = sun.lit.day
-        val start = last?.let { day.midnight + (it.at - it.day.midnight) } ?: sun.now
-        last = SunTime(sun.lit, if (start in day.dawn..day.dusk) start else day.noon)
-    }
-    return last
+    shown.last?.takeIf { it.lit === sun.lit }?.let { return it }
+    val day = sun.lit.day
+    val start = shown.last?.let { day.midnight + (it.at - it.day.midnight) } ?: sun.now
+    return SunTime(sun.lit, if (start in day.dawn..day.dusk) start else day.noon).also { shown.last = it }
 }
+
+private class Shown(var last: SunTime? = null)
 
 /** What the server said about the day on show. Null while it has not, or when what we have is about another day. */
 private fun said(state: PatchState.Made): GardenDay? {
