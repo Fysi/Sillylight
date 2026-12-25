@@ -24,6 +24,7 @@ mod wind;
 use async_trait::async_trait;
 use dataset::{Dataset, Product};
 use futures_util::future::join_all;
+use model::Model;
 use sl_core::{
     Between, Cell, Error, Fault, Job, NearForecast, Outlook, OutlookSource, Ports, Result, UnixTime,
     Versions, ports::Caps, time::DAY,
@@ -77,7 +78,7 @@ impl OpenMeteo {
         now: UnixTime,
     ) -> Result<Held> {
         let held = store::read_all(ports, product, place, self.weathernext).await?;
-        if product.can_answer_with(&held) {
+        if can_answer(product, &held) {
             if product.wanted(self.weathernext).any(|d| d.is_due(held.get(&d), now)) {
                 queue_refresh(ports, product, place, now).await;
             }
@@ -85,7 +86,7 @@ impl OpenMeteo {
         }
         let (held, failure) = self.update(ports, product, place, held, now).await?;
         match failure {
-            Some(failure) if !product.can_answer_with(&held) => Err(failure),
+            Some(failure) if !can_answer(product, &held) => Err(failure),
             _ => Ok(held),
         }
     }
@@ -137,19 +138,19 @@ impl OpenMeteo {
                 Err(failure) => failures.push(failure),
             }
         }
-        if !worth.is_empty() && !product.can_answer_with(&held) {
-            // Somebody we cannot serve anyway must not use up a new place.
-            upstream.has_room_for(worth.iter().map(|(dataset, _)| dataset.units()).sum()).await?;
-            let caps = Caps::daily(product.new_places_a_day());
-            let account = format!("{PROVIDER}.new.{}", product.name());
-            upstream.spend(&account, 1.0, caps, "new places").await?;
+        if !can_answer(product, &held) {
+            if worth.iter().any(|(dataset, _)| product.can_answer_with(*dataset)) {
+                admit(&upstream, product, &worth).await?;
+            } else {
+                // The rest alone could not be shown.
+                worth.clear();
+            }
         }
 
         let answers = join_all(worth.iter().map(|(d, runs)| upstream.fetch(*d, place, runs))).await;
         for ((dataset, _), answer) in worth.iter().zip(answers) {
             match answer {
                 Ok(table) => {
-                    failures.extend(store::write(ports, *dataset, place, &table).await.err());
                     held.insert(*dataset, table);
                 }
                 Err(failure) => failures.push(failure),
@@ -160,6 +161,22 @@ impl OpenMeteo {
         }
         Ok((held, failures.into_iter().next()))
     }
+}
+
+/// Counts a new place, unless there is no room for what it needs: somebody who cannot be served anyway must not use
+/// up a place.
+async fn admit(
+    upstream: &Upstream<'_>,
+    product: Product,
+    worth: &[(Dataset, Vec<(Model, UnixTime)>)],
+) -> Result<()> {
+    upstream.has_room_for(worth.iter().map(|(dataset, _)| dataset.units()).sum()).await?;
+    let caps = Caps::daily(product.new_places_a_day());
+    upstream.spend(&format!("{PROVIDER}.new.{}", product.name()), 1.0, caps, "new places").await
+}
+
+fn can_answer(product: Product, held: &Held) -> bool {
+    held.keys().any(|dataset| product.can_answer_with(*dataset))
 }
 
 #[async_trait]
@@ -207,7 +224,7 @@ impl OutlookSource for OpenMeteo {
         if near_was_meant {
             let held = store::read_all(ports, Product::Near, near, self.weathernext).await?;
             // Once the stored copy is gone, nobody is looking any more. The next one who does fetches a new one.
-            if Product::Near.can_answer_with(&held) {
+            if can_answer(Product::Near, &held) {
                 outcome = refreshed(self.update(ports, Product::Near, near, held, now).await);
             }
         }

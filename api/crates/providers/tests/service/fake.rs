@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use sl_core::{
     Cell, Fault, Ports, UnixTime,
-    ports::{ByteStream, HttpClient, HttpReply, HttpRequest},
+    ports::{ByteStream, Cache, HttpClient, HttpReply, HttpRequest},
     time::{DAY, HOUR},
 };
 use sl_providers::{OpenMeteo, Settings};
@@ -109,6 +109,11 @@ impl Fake {
         Ports { http: Box::new(Slow(self.world.clone())), ..self.world.ports() }
     }
 
+    /// Ports whose cache can be read and not written.
+    pub fn read_only_ports(&self) -> Ports {
+        Ports { cache: Box::new(ReadOnly(self.world.clone())), ..self.world.ports() }
+    }
+
     pub fn twist(&self, kind: Kind, f: impl Fn(HttpReply) -> Result<HttpReply, Fault> + Send + 'static) {
         self.service().twists.insert(kind, Box::new(f));
     }
@@ -155,6 +160,27 @@ impl HttpClient for Slow {
 
     async fn stream(&self, request: HttpRequest) -> Result<(u16, Box<dyn ByteStream>), Fault> {
         self.0.stream(request).await
+    }
+}
+
+struct ReadOnly(World);
+
+#[async_trait::async_trait]
+impl Cache for ReadOnly {
+    async fn get(&self, key: &str) -> sl_core::Result<Option<bytes::Bytes>> {
+        Cache::get(&self.0, key).await
+    }
+
+    async fn put(&self, _: &str, _: bytes::Bytes, _: u32) -> sl_core::Result<()> {
+        Err(sl_core::Error::Storage("cache"))
+    }
+
+    async fn delete(&self, key: &str) -> sl_core::Result<()> {
+        Cache::delete(&self.0, key).await
+    }
+
+    async fn list(&self, prefix: &str) -> sl_core::Result<Vec<String>> {
+        Cache::list(&self.0, prefix).await
     }
 }
 

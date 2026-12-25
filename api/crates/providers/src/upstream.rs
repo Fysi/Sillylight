@@ -1,6 +1,6 @@
 //! Every request to Open-Meteo goes through here: allowance first, then the request, then a pause if it failed.
 
-use crate::{dataset::Dataset, model::Model, table::Table};
+use crate::{dataset::Dataset, model::Model, store, table::Table};
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use sl_core::{
@@ -90,6 +90,13 @@ impl RunMeta {
     }
 }
 
+/// The first pause after a failure and the longest. Each failure in a row doubles it.
+type Pause = (i64, i64);
+/// It may be over in a minute.
+const OUTAGE: Pause = (MINUTE, HOUR);
+/// An answer that we cannot read or keep. That takes a person to fix, and every try costs the full price.
+const BROKEN: Pause = (10 * MINUTE, 6 * HOUR);
+
 pub(crate) struct Upstream<'a> {
     pub ports: &'a Ports,
     pub endpoint: &'a Endpoint,
@@ -168,11 +175,11 @@ impl Upstream<'_> {
             Err(fault) => return Err(self.rest_after(id, fault).await),
         };
         let body = serde_json::to_vec(&meta).map_err(|_| Error::Internal("run metadata"))?;
-        self.ports.cache.put(&key, body.into(), RUN_KEEP_SECS).await?;
+        self.note(self.ports.cache.put(&key, body.into(), RUN_KEEP_SECS).await);
         Ok(meta)
     }
 
-    /// Books the price, then asks.
+    /// Books the price, asks, and stores the answer.
     pub async fn fetch(&self, dataset: Dataset, place: Cell, runs: &[(Model, UnixTime)]) -> Result<Table> {
         self.spend(UNITS, dataset.units(), CAPS, "Open-Meteo").await?;
         let mut url = self.endpoint.url(&dataset.query(place));
@@ -181,12 +188,29 @@ impl Upstream<'_> {
             url.push_str(key);
         }
         let answer = self.get(url).await;
-        match answer.and_then(|body| Table::read(dataset, runs, &body, self.now)) {
-            Ok(table) => {
-                self.forget_strikes(dataset.name()).await;
-                Ok(table)
+        let table = match answer.and_then(|body| Table::read(dataset, runs, &body, self.now)) {
+            Ok(table) => table,
+            Err(fault) => return Err(self.rest_after(dataset.name(), fault).await),
+        };
+        match store::write(self.ports, dataset, place, &table).await {
+            Ok(()) => {
+                let forgotten =
+                    self.ports.db.forget_states(&strikes_key(dataset.name()), self.now.plus(1)).await;
+                self.note(forgotten);
             }
-            Err(fault) => Err(self.rest_after(dataset.name(), fault).await),
+            // This caller has the table. The next would pay for it again.
+            failed => {
+                self.note(failed);
+                self.note(self.rest(dataset.name(), BROKEN).await);
+            }
+        }
+        Ok(table)
+    }
+
+    /// Reports a failure that the caller need not hear about.
+    fn note<T>(&self, outcome: Result<T>) {
+        if let Err(error) = outcome {
+            self.ports.telemetry.fault("outlook.upkeep", &error);
         }
     }
 
@@ -209,34 +233,24 @@ impl Upstream<'_> {
                 let wait = retry_after_secs.map_or(15 * MINUTE, i64::from).clamp(MINUTE, DAY);
                 self.ports.db.hold(UNITS, self.now.plus(wait)).await
             }
-            _ => self.strike(what, fault).await,
+            Fault::Timeout | Fault::Network | Fault::Status(500..) => self.rest(what, OUTAGE).await,
+            _ => self.rest(what, BROKEN).await,
         };
-        if let Err(error) = rested {
-            self.ports.telemetry.fault("outlook.rest", &error);
-        }
+        self.note(rested);
         Error::upstream(PROVIDER, fault)
     }
 
-    /// Each failure in a row doubles the wait. An outage may be over in a minute. An answer that we cannot read has
-    /// changed its shape, which takes a person to fix, and every try costs the full price.
-    async fn strike(&self, what: &str, fault: Fault) -> Result<()> {
+    async fn rest(&self, what: &str, (first, longest): Pause) -> Result<()> {
+        // Several requests can fail together. Only the first of them counts.
+        if self.is_rested(what).await.is_err() {
+            return Ok(());
+        }
         let db = &self.ports.db;
         let key = strikes_key(what);
         let before = db.state(&key).await?.and_then(|s| s.value.parse::<u32>().ok()).unwrap_or(0);
         db.set_state(&key, &before.saturating_add(1).to_string(), self.now).await?;
-        let (first, longest) = match fault {
-            Fault::Timeout | Fault::Network | Fault::Status(500..) => (MINUTE, HOUR),
-            _ => (10 * MINUTE, 6 * HOUR),
-        };
         let wait = first.saturating_mul(1 << before.min(16)).min(longest);
         db.hold(&account(what), self.now.plus(wait)).await
-    }
-
-    async fn forget_strikes(&self, what: &str) {
-        let forgotten = self.ports.db.forget_states(&strikes_key(what), self.now.plus(1)).await;
-        if let Err(error) = forgotten {
-            self.ports.telemetry.fault("outlook.rest", &error);
-        }
     }
 }
 

@@ -190,6 +190,20 @@ async fn a_new_run_is_fetched_when_everybody_has_one_or_the_last_is_very_late() 
     }
 }
 
+/// Open-Meteo's servers do not all switch at the same moment. ECMWF's run from midnight was announced at 11:01, so
+/// until 11:11 an answer may still be from the run before, and must not pass for the new one.
+#[tokio::test]
+async fn a_run_that_is_still_spreading_does_not_count_yet() {
+    let midnight = RECORDED.day_floor();
+    let fake = Fake::at(midnight.plus(11 * HOUR + 5 * MINUTE));
+    assert_eq!(outlook(&fake).await.issued_at, midnight.plus(-12 * HOUR));
+    fake.advance(7 * MINUTE);
+    open_meteo(false).refresh(&fake.ports(), greenwich(), fake.now()).await.unwrap();
+    fake.advance(5 * MINUTE);
+    open_meteo(false).refresh(&fake.ports(), greenwich(), fake.now()).await.unwrap();
+    assert_eq!(outlook(&fake).await.issued_at, midnight);
+}
+
 /// One system stuck for days. The other two carry on, and WeatherNext 3 may still speak beside them.
 #[tokio::test]
 async fn a_system_that_is_days_behind_is_left_out() {

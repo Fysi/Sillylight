@@ -12,7 +12,6 @@
 
 use crate::{
     model::{Column, Model, Shape},
-    store::Held,
     table::Table,
 };
 use sl_core::{
@@ -50,13 +49,12 @@ impl Product {
         self.datasets().iter().copied().filter(move |d| weathernext || *d != Dataset::WeatherNext)
     }
 
-    /// Whether `held` is enough to answer with. WeatherNext 3 never is, and a forecast needs more than rain.
-    pub fn can_answer_with(self, held: &Held) -> bool {
-        let enough: &[Dataset] = match self {
-            Self::Outlook => &[Dataset::Means, Dataset::Rain],
-            Self::Near => &[Dataset::UkDetail],
-        };
-        enough.iter().any(|dataset| held.contains_key(dataset))
+    /// Whether `dataset` is enough to answer with. WeatherNext 3 never is, and a forecast needs more than rain.
+    pub fn can_answer_with(self, dataset: Dataset) -> bool {
+        match self {
+            Self::Outlook => matches!(dataset, Dataset::Means | Dataset::Rain),
+            Self::Near => dataset == Dataset::UkDetail,
+        }
     }
 
     /// Everyone in the same square shares one answer. A quarter degree is the grid of the global models. The

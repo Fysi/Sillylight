@@ -126,6 +126,51 @@ async fn an_answer_we_cannot_use_makes_us_wait_longer_and_longer() {
     }
 }
 
+/// WeatherNext 3 alone cannot be shown, so it is not worth a new place or a unit while the others rest.
+#[tokio::test]
+async fn nothing_is_bought_that_could_not_be_shown() {
+    let fake = Fake::at(RECORDED);
+    for kind in [Kind::Means, Kind::Rain] {
+        fake.twist(kind, |_| Ok(reply(400, "")));
+    }
+    for cell in places(20) {
+        assert!(matches!(ask(&fake, cell).await, Err(Error::Upstream { .. })));
+    }
+    assert_eq!(fake.service().count(Kind::WeatherNext), 1, "with the first try of all three");
+    let new = fake.ports().db.spent_today("open-meteo.new.outlook", fake.now()).await.unwrap();
+    assert!((new - 1.0).abs() < 1e-9, "{new}");
+}
+
+/// When a dozen requests are under way as the line drops, that is one failure and not twelve in a row.
+#[tokio::test]
+async fn a_short_break_is_one_failure_however_many_notice() {
+    let fake = Fake::at(RECORDED);
+    for kind in [Kind::Means, Kind::Rain, Kind::WeatherNext] {
+        fake.fail(kind, Fault::Network);
+    }
+    let (source, ports) = (open_meteo(true), fake.slow_ports());
+    let crowd = places(12).into_iter().map(|cell| source.outlook(&ports, cell, Some("GB"), fake.now()));
+    assert!(join_all(crowd).await.iter().all(Result::is_err));
+    assert!(fake.service().data_requests() > 30);
+    fake.heal();
+    fake.advance(MINUTE);
+    ask(&fake, greenwich()).await.unwrap();
+}
+
+/// Workers KV has a daily limit of its own. Without a pause, every caller would pay for the same forecast again.
+#[tokio::test]
+async fn when_nothing_can_be_stored_not_everybody_pays() {
+    let fake = Fake::at(RECORDED);
+    let (source, ports) = (open_meteo(true), fake.read_only_ports());
+    let mut served = 0;
+    for _ in 0..70 {
+        served += i32::from(source.outlook(&ports, greenwich(), Some("GB"), fake.now()).await.is_ok());
+        fake.advance(10 * MINUTE);
+    }
+    // At 0, 10, 30, 70, 150 and 310 minutes, and at 630.
+    assert_eq!((served, fake.service().count(Kind::Rain)), (7, 7));
+}
+
 #[tokio::test]
 async fn an_outage_is_tried_again_sooner() {
     for fault in [Fault::Timeout, Fault::Network] {
