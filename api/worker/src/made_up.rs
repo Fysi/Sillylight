@@ -414,6 +414,8 @@ enum ProbeJob {
     Limited(u32),
     /// Somebody else is at it the first time.
     Busy(String),
+    /// We hold ourselves back.
+    Paced(u32),
     Hopeless,
 }
 
@@ -458,6 +460,7 @@ impl Region for Probe {
                 ports.db.set_state(&key, "ran", now).await?;
                 if again { Ok(()) } else { Err(Error::Busy { retry_after_secs: 30 }) }
             }
+            ProbeJob::Paced(secs) => Err(Error::RateLimited { retry_after_secs: secs }),
             ProbeJob::Hopeless => Err(Error::NotFound),
         }
     }

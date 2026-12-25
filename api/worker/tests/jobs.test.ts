@@ -53,11 +53,14 @@ test("each message in a batch is settled on its own", async () => {
   ]);
 });
 
-test("waiting for somebody else is not a failed try", async () => {
+test("waiting for a turn is not a failed try", async () => {
   // Twelve files of the laser scan wait for each other longer than five retries last.
   const busy = (name: string) => JSON.stringify(probe({ busy: name }));
   // One that failed before may be waiting for a lease that it left behind itself, so its tries still count.
   expect((await deliver(QUEUE, [{ body: busy("failed_before"), attempts: 2 }])).told).toEqual([60]);
+  // More than 60 files in an hour are more than the Agency would like, and the rest wait for the next hour.
+  const paced = { body: JSON.stringify(probe({ paced: 3600 })) };
+  expect((await deliver(QUEUE, [paced, { ...paced, attempts: 2 }])).told).toEqual(["ack", 3600]);
   logged();
   expect((await deliver(QUEUE, [{ body: busy("waits") }])).told).toEqual(["ack"]);
   const lines: Record<string, any>[] = [];

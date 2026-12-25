@@ -47,11 +47,11 @@ pub async fn consume(batch: &MessageBatch<()>, env: &Env) {
     }
 }
 
-/// Whether somebody else is at this job, which is no failed try. Twelve files of the laser scan wait for each other
-/// longer than five retries last. A message that failed before still counts its tries: after a crash it waits for
-/// its own lease, and would otherwise crash for ever.
+/// Whether the job only waits for its turn, which is no failed try. Twelve files of the laser scan wait for each other
+/// longer than five retries last, and after 60 in an hour the rest wait for the next hour. A message that failed before
+/// still counts its tries: after a crash it waits for its own lease, and would otherwise crash for ever.
 fn waits(outcome: &Result<()>, attempts: u32) -> bool {
-    attempts == 1 && matches!(outcome, Err(Error::Busy { .. }))
+    attempts == 1 && matches!(outcome, Err(Error::Busy { .. } | Error::RateLimited { .. }))
 }
 
 /// Sends a new message with the same job, which has all its tries left.
