@@ -183,6 +183,18 @@ fn snow_is_not_told_again_as_rain() {
     assert_eq!(told(false, 0.4)[..2], [snow(40), rain(3, 90)]);
 }
 
+/// At 57.70, -5.30 on 27 December 2026 rain was said to start an hour before the snow turned into it. After hours of
+/// snow it was said to start with the snow.
+#[test]
+fn rain_after_snow_starts_when_the_snow_turns_to_rain() {
+    let brief = brief_with(NOON, |near| {
+        change(near, 1..9, |h| (h.rain, h.snow) = (hourly(0.8), chance(0.8)));
+        change(near, 9..11, |h| h.rain = hourly(0.8));
+    });
+    assert_eq!(brief.headline, Say::Snow { window: hours(NOON, 1, 9), chance: pct(80) });
+    assert_eq!(brief.beside[0], Say::RainLikely { starts: hours(NOON, 8, 10), chance: pct(80) });
+}
+
 /// The sentence covers 12 waking hours, here until 8am. As at 51.70, -1.10 on 25 December 2026, where "showers, with a
 /// 25% chance" ended an hour before rain of 89%.
 #[test]
@@ -416,6 +428,24 @@ fn a_danger_ends_when_it_ends() {
     });
     let peak = at(NOON).plus(22 * HOUR);
     assert_eq!(windy.headline, Say::StrongWind { gust_ms: 22.0, peak }, "the worst of the next 24 hours");
+}
+
+/// As at 52.90, -3.80 on 29 December 2026: snow "between midnight and 2pm tomorrow, with a 15% chance" began just
+/// inside the next 24 hours, and an hour in the middle of it had 60%.
+#[test]
+fn a_danger_has_the_chance_of_all_the_hours_it_names() {
+    let snow = brief_with(NOON, |near| {
+        change(near, 22..25, |h| h.snow = chance(0.15));
+        change(near, 25..30, |h| h.snow = chance(0.6));
+    });
+    assert_eq!(snow.headline, Say::Snow { window: hours(NOON, 22, 30), chance: pct(60) });
+    // Ice is told a night at a time, so tomorrow's hard frost is no part of tonight's chance.
+    let ice = brief_with(NOON, |near| {
+        change(near, 14..24, |h| h.temp_c = exactly(-1.0));
+        change(near, 24..44, |h| h.temp_c = exactly(-5.0));
+    });
+    assert!(matches!(ice.headline, Say::Ice { .. }));
+    assert_eq!(ice.chance.map(|c| (c.of, c.window)), Some((ChanceOf::Ice, hours(NOON, 14, 24))));
 }
 
 #[test]

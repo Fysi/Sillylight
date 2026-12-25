@@ -261,8 +261,7 @@ impl<'a> RainLead<'a> {
         }
         let (peak, highest) = self.peak(run)?;
         let falls_to = |share: f64| {
-            (peak..self.look.end)
-                .find(|hour| self.rain.in_hour(*hour).is_some_and(|p| p.get() < share * highest))
+            (peak..self.look.end).find(|hour| self.in_hour(*hour).is_some_and(|p| p.get() < share * highest))
         };
         let ends = at_least_two_hours(falls_to(SURE)?..falls_to(DOUBTFUL)?);
         let rest = ends.end..self.look.end;
@@ -281,12 +280,11 @@ impl<'a> RainLead<'a> {
     fn starting(&self, run: &Range<usize>) -> Option<Lead> {
         let (peak, highest) = self.peak(run)?;
         let reaches = |share: f64| {
-            let is_below = |hour: &usize| self.rain.in_hour(*hour).is_none_or(|p| p.get() < share * highest);
+            let is_below = |hour: &usize| self.in_hour(*hour).is_none_or(|p| p.get() < share * highest);
             (0..peak).rev().find(is_below).map_or(0, |hour| hour + 1)
         };
         let earliest = reaches(DOUBTFUL);
-        let sure =
-            (earliest..=peak).find(|h| self.rain.in_hour(*h).is_some_and(|p| p.get() >= SURE * highest))?;
+        let sure = (earliest..=peak).find(|h| self.in_hour(*h).is_some_and(|p| p.get() >= SURE * highest))?;
         let starts = at_least_two_hours(earliest..sure + 1);
         if starts.len() > LONG_H && !self.is_steady(run) {
             return self.showers(&(starts.start..run.end));
@@ -319,7 +317,7 @@ impl<'a> RainLead<'a> {
     /// it with a shorter break than a window is long.
     fn window_above(&self, limit: u8, counts: impl Fn(usize) -> bool) -> Option<Lead> {
         let inside = self.rain.windows_inside(&self.look);
-        let counts = |hour| counts(hour) && !self.is_only_snow(hour);
+        let counts = |hour| counts(hour) && self.besides_snow(hour).is_none();
         let likely = inside.filter(|(hours, odds)| shown(odds.chance) > limit && hours.clone().all(counts));
         let mut likely: Vec<_> = likely.collect();
         let length = likely.iter().map(|(hours, _)| hours.len()).min()?;
@@ -363,23 +361,26 @@ impl<'a> RainLead<'a> {
     }
 
     fn is_above(&self, limit: u8, hour: usize) -> bool {
-        self.rain.in_hour(hour).is_some_and(|p| shown(p) > limit) && !self.is_only_snow(hour)
+        self.in_hour(hour).is_some_and(|p| shown(p) > limit)
     }
 
-    /// The chance of rain counts snow as the water in it. Where hardly any of it could fall as anything else, the
-    /// sentence about the snow says it all.
-    fn is_only_snow(&self, hour: usize) -> bool {
-        let known = |hour: &Hour| Some((hour.rain.as_ref()?.chance_of(MEASURABLE)?, hour.snow?));
-        let odds = self.slots.get(hour).and_then(|slot| slot.hour).and_then(known);
-        let is_not_snow = |all: Probability, snow: Probability| Probability::clamped(all.get() - snow.get());
-        odds.is_some_and(|(all, snow)| {
-            snow.get() >= CAUTIOUS && is_not_snow(all, snow).is_some_and(|p| shown(p) <= POSSIBLE)
-        })
+    /// Chance of rain in one hour. The published one counts snow as the water in it. Where hardly any of it could fall
+    /// as anything else, only the chance of that is left: the sentence about the snow says the rest.
+    fn in_hour(&self, hour: usize) -> Option<Probability> {
+        self.besides_snow(hour).or_else(|| self.rain.in_hour(hour))
+    }
+
+    /// The chance of anything but snow, in an hour that has next to none.
+    fn besides_snow(&self, hour: usize) -> Option<Probability> {
+        let hour = self.slots.get(hour)?.hour?;
+        let (all, snow) = (hour.rain.as_ref()?.chance_of(MEASURABLE)?, hour.snow?);
+        let rest = Probability::clamped(all.get() - snow.get())?;
+        (snow.get() >= CAUTIOUS && shown(rest) <= POSSIBLE).then_some(rest)
     }
 
     /// The first hour with the highest chance.
     fn peak(&self, hours: &Range<usize>) -> Option<(usize, f64)> {
-        let known = hours.clone().filter_map(|hour| Some((hour, self.rain.in_hour(hour)?.get())));
+        let known = hours.clone().filter_map(|hour| Some((hour, self.in_hour(hour)?.get())));
         known.reduce(|a, b| if b.1 > a.1 { b } else { a })
     }
 }
