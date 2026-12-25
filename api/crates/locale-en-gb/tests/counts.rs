@@ -195,15 +195,14 @@ fn a_missing_hazard_is_not_a_quiet_one() {
     assert_eq!(lines.len(), INPUTS.len(), "each input has its own words");
 }
 
-/// The engine raises these at a cautious limit, as low as a 1 in 10 chance, and the facts do not say how likely.
+/// The engine raises these at a cautious limit, as low as a 1 in 10 chance.
 #[test]
 fn a_hazard_that_comes_without_its_chance_is_not_called_likely() {
     let window = span("2026-11-10T14:00:00Z", "2026-11-10T17:00:00Z");
     let peak = utc("2026-11-10T15:00:00Z");
     for (hazard, words) in [
-        (Say::HeavyRain { window }, "There is a risk of heavy rain between 2 and 5pm today."),
-        (Say::Fog { window }, "There is a risk of fog between 2 and 5pm today."),
-        (Say::Ice { night: peak }, "There is a risk of ice tonight, including on roads and pavements."),
+        (Say::HeavyRain { window, chance: None }, "There is a risk of heavy rain between 2 and 5pm today."),
+        (Say::Fog { window, chance: None }, "There is a risk of fog between 2 and 5pm today."),
         (
             Say::StrongWind { gust_ms: 23.0, peak },
             "There could be strong gusts of around 50mph, at their worst at about 3pm today.",
@@ -224,13 +223,26 @@ fn a_chance_goes_with_its_own_words() {
     let snow = |percent| say(Say::Snow { window, chance: pct(percent) });
     assert_eq!(snow(50), "Snow is possible between 2 and 5pm today, with a 50% chance.");
     assert_eq!(snow(55), "Snow is likely between 2 and 5pm today, with a 55% chance.");
+    let chance = Some(pct(20));
+    assert_eq!(
+        say(Say::HeavyRain { window, chance }),
+        "There is a 20% chance of heavy rain between 2 and 5pm today."
+    );
+    assert_eq!(say(Say::Fog { window, chance }), "There is a 20% chance of fog between 2 and 5pm today.");
+    assert_eq!(
+        say(Say::Ice { night: utc("2026-11-10T23:00:00Z"), chance: pct(85) }),
+        "There is an 85% chance of ice tonight, including on roads and pavements."
+    );
 }
 
 #[test]
 fn a_miss_says_what_was_said_and_what_happened() {
-    let miss = |chance, rained| {
-        say(Say::WorstMiss { day: utc("2026-11-05T12:00:00Z"), chance: pct(chance), rained })
-    };
+    let day = utc("2026-11-05T12:00:00Z");
+    let miss = |chance, rained| say(Say::WorstMiss { day, chance: pct(chance), rained, replayed: false });
     assert_eq!(miss(10, true), "Our worst miss: on Thursday we gave rain a 10% chance, and it rained.");
     assert_eq!(miss(85, false), "Our worst miss: on Thursday we gave rain an 85% chance, and it stayed dry.");
+    assert_eq!(
+        say(Say::WorstMiss { day, chance: pct(10), rained: true, replayed: true }),
+        "The worst miss, replayed from the archive: on Thursday the forecast gave rain a 10% chance, and it rained."
+    );
 }

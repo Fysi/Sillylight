@@ -186,6 +186,12 @@ pub const fn asides(say: &Say) -> &'static [&'static str] {
             "The rest is up to the sky, which does not read these.",
         ],
 
+        Say::MomentChance { .. } => &[
+            "The clouds were asked for comment and drifted off.",
+            "That is one number, and it is braver than it looks.",
+            "We would show our working, but it has not arrived.",
+        ],
+
         Say::Score { .. } => &[
             "The sky has never once been wrong, which is irritating.",
             "It is going on the fridge either way.",
@@ -212,7 +218,7 @@ pub const fn asides(say: &Say) -> &'static [&'static str] {
             "We worked out the angles, and the clouds missed the meeting.",
             "The sun is coming 93 million miles, so a cloud would be rude.",
         ],
-        Say::NoSunToday => &[
+        Say::NoSunOn { .. } => &[
             "The sun has sent its apologies.",
             "The sun will pass by without stopping.",
             "The sun is taking the scenic route.",

@@ -203,7 +203,7 @@ impl Look {
         credit(&mut sources, published.iter().flat_map(|(near, _)| near.sources.iter().cloned()));
         credit(&mut sources, counted.iter().flat_map(|(versions, _)| versions.sources.iter().cloned()));
         let odds = match (published, &counted) {
-            (Some((near, dry)), _) => Some((dry, near.issued_at)),
+            (Some((_, published)), _) => Some(published),
             (None, Some((versions, count))) => {
                 counted_dry(count.dry, count.of()).map(|dry| (dry, versions.issued_at))
             }
@@ -271,14 +271,16 @@ impl Look {
     }
 }
 
-/// The published chance that the whole window stays dry, when there is one for exactly this window.
-fn published_dry(near: &NearForecast, window: Between) -> Option<Probability> {
+/// The published chance that the whole window stays dry and when it was made, if there is one for exactly this
+/// window.
+fn published_dry(near: &NearForecast, window: Between) -> Option<(Probability, UnixTime)> {
     if !near.calibrated {
         return None;
     }
     let hours = u8::try_from(window.seconds() / HOUR).ok()?;
     let published = near.windows.iter().find(|w| w.window == window)?;
-    published.odds.chance_of(RainEvent::over(hours)).map(Probability::complement)
+    let rain = published.odds.chance_of(RainEvent::over(hours))?;
+    Some((rain.complement(), published.issued_at))
 }
 
 /// The chance behind a count, by Laplace's rule of succession: as if there were two more versions, one dry and one
@@ -400,6 +402,7 @@ pub fn describe(scene: Scene<'_>, window: Between, progress: &Progress) -> Vec<S
         says.extend(look.covers.map(|covers| Say::MomentCount { dry: look.dry_versions, of, covers }));
     }
     if of == 0 {
+        says.extend(look.dry.filter(|_| says.is_empty()).map(|dry| Say::MomentChance { dry }));
         says.push(Say::Missing { input: Input::Versions });
     }
     if look.dry.is_none() && look.missing.contains(&Input::Rain) {

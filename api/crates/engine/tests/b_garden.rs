@@ -86,7 +86,7 @@ fn the_sun_comes_back_over_a_range_of_days_when_points_disagree() {
     let (earliest, latest) = (t("2027-01-13T00:00:00Z"), t("2027-01-31T00:00:00Z"));
     let winter = day_at("2026-12-25", &garden);
     assert_eq!(winter.season, Season::Returns { earliest, latest });
-    assert_eq!(winter.lines, [Say::NoSunToday, Say::SunReturns { earliest, latest }]);
+    assert_eq!(winter.lines, [Say::NoSunOn { day: winter.from }, Say::SunReturns { earliest, latest }]);
 
     let (earliest, latest) = (t("2027-11-12T00:00:00Z"), t("2027-11-30T00:00:00Z"));
     let summer = day_at("2027-06-21", &garden);
@@ -164,7 +164,11 @@ fn a_season_is_about_a_fair_share_of_the_patch() {
     assert_eq!(day.windows, []);
     let seat = day.best_seat.unwrap();
     assert_eq!((seat.east_m, seat.north_m), (2.0, 2.0));
-    assert!(!day.lines.contains(&Say::NoSunToday), "there is some, in the corner: {:?}", day.lines);
+    assert!(
+        !day.lines.contains(&Say::NoSunOn { day: day.from }),
+        "there is some, in the corner: {:?}",
+        day.lines
+    );
 
     // If the corner is all that ever gets sun, then its sun is what there is to talk about.
     let pit = |_: f64| 63.0;
@@ -185,11 +189,11 @@ fn a_pit_never_gets_sun() {
 }
 
 #[test]
-fn no_sun_today_is_only_said_today() {
+fn a_day_without_sun_is_named_whenever_it_is_asked_about() {
     let shaded = patch(&[((0.0, 0.0), &|_| 21.0)]);
     let ask = |now: &str| garden(at_greenwich(now), &shaded, t("2026-12-28T12:00:00Z"), None).unwrap().lines;
-    assert_eq!(ask("2026-12-28T00:00:00Z")[0], Say::NoSunToday);
-    assert!(!ask("2026-12-27T23:59:59Z").contains(&Say::NoSunToday));
+    let no_sun = Say::NoSunOn { day: t("2026-12-28T00:00:00Z") };
+    assert_eq!((&ask("2026-12-28T00:00:00Z")[0], &ask("2026-12-25T09:00:00Z")[0]), (&no_sun, &no_sun));
 }
 
 #[test]
@@ -317,7 +321,7 @@ proptest! {
         let sunny = found.lit_pct.iter().any(|pct| *pct > 0);
         for line in &found.lines {
             match line {
-                Say::NoSunToday | Say::NoDirectSun => prop_assert!(!sunny),
+                Say::NoSunOn { .. } | Say::NoDirectSun => prop_assert!(!sunny),
                 Say::SunToday { window } | Say::BestSeat { window } => prop_assert!(window.seconds() >= 300),
                 Say::SunReturns { earliest, latest } | Say::SunLeaves { earliest, latest } => {
                     prop_assert!(day < *earliest && earliest <= latest);

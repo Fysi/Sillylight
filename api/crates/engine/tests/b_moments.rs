@@ -37,7 +37,8 @@ fn votes(dry: usize, of: usize, issued_at: UnixTime) -> Versions {
 /// A published chance of rain for the whole barbecue.
 fn published(rain: f32, issued_at: UnixTime) -> NearForecast {
     let odds = RainOdds::new(4, vec![(0.2, rain)]).unwrap();
-    NearForecast { issued_at, windows: vec![WindowOdds { window: barbecue(), odds }], ..near(Vec::new()) }
+    let windows = vec![WindowOdds { window: barbecue(), odds, issued_at }];
+    NearForecast { issued_at, windows, ..near(Vec::new()) }
 }
 
 /// Watches the barbecue, one look at a time.
@@ -199,6 +200,14 @@ fn a_published_chance_for_the_very_window_wins() {
     };
     // The count is still shown, with the time of its own run.
     assert_eq!(chance(&published(0.2, run)), (80, Some(other_run), 9));
+
+    // Newer hours do not make an older window new, or three looks at one run could settle a moment.
+    let newer_hours = NearForecast { issued_at: run.plus(2 * HOUR), ..published(0.2, run) };
+    let evidence = Evidence { near: Some(&newer_hours), ..Evidence::default() };
+    let mut watch = Watch::new();
+    assert_eq!(watch.look(run.plus(3 * HOUR), evidence).odds_at, Some(run));
+    let dry = 80.try_into().unwrap();
+    assert_eq!(watch.says(), [Say::MomentChance { dry }, Say::Missing { input: Input::Versions }]);
 
     let mut wrong_window = published(0.2, run);
     wrong_window.windows[0].window.to = barbecue().to.plus(HOUR);
@@ -703,8 +712,8 @@ proptest! {
             sources: Vec::new(),
         };
         let odds = RainOdds::new(period_h, vec![(0.2, 0.5)]).unwrap();
-        let windows = vec![WindowOdds { window: Between::new(near_from, near_to), odds: odds.clone() },
-            WindowOdds { window, odds }];
+        let windows = vec![WindowOdds { window: Between::new(near_from, near_to), odds: odds.clone(), issued_at: run },
+            WindowOdds { window, odds, issued_at: run }];
         let near = NearForecast { calibrated, windows, issued_at: run, ..near(Vec::new()) };
         let mut before = Progress { settled_dry: stored.0.then_some(stored.1), ..Progress::default() };
         if stored.2 {

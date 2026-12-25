@@ -60,8 +60,8 @@ kinds! {
     WarningInForce NoForecast Temperatures TrackRecord Disagreement OldForecast Uncalibrated Missing
     WarningsUnchecked WashingOut WashingSlow WashingIndoors WindscreenMaybe WindscreenIcy DriestHour NoDryHour
     RainbowNow RainbowUnlikely SunsetGood SunsetFair SunsetGrey FirstFrost MomentTooFar MomentCount
-    MomentSettled MomentFlipped MomentTossUp MomentFinal Score TooEarlyToScore WorstMiss NoMisses SunToday
-    NoSunToday SunReturns SunLeaves SunNeverLeaves NoDirectSun BestSeat ScanHasGaps Overhead
+    MomentSettled MomentFlipped MomentTossUp MomentFinal MomentChance Score TooEarlyToScore WorstMiss NoMisses
+    SunToday NoSunOn SunReturns SunLeaves SunNeverLeaves NoDirectSun BestSeat ScanHasGaps Overhead
 }
 
 /// What one of each fact can be made from.
@@ -91,12 +91,12 @@ pub fn one_of_each(m: &Material) -> Vec<Say> {
         Say::Showers { window: b, chance: c },
         Say::WetAllDay { day: t, chance: c },
         Say::RainEasing { ends: b },
-        Say::HeavyRain { window: b },
+        Say::HeavyRain { window: b, chance: yes.then_some(c) },
         Say::Snow { window: b, chance: c },
         Say::Thunder { window: b, chance: c },
         Say::StrongWind { gust_ms: x, peak: t },
-        Say::Fog { window: b },
-        Say::Ice { night: t },
+        Say::Fog { window: b, chance: yes.then_some(c) },
+        Say::Ice { night: t, chance: c },
         Say::Heat { high_c: high, day: t },
         Say::Cold { feels_c: low, day: t },
         Say::WarningInForce,
@@ -127,12 +127,13 @@ pub fn one_of_each(m: &Material) -> Vec<Say> {
         Say::MomentFlipped { dry: yes, dry_versions: n, of },
         Say::MomentTossUp { dry_versions: n, of },
         Say::MomentFinal { dry: c },
+        Say::MomentChance { dry: c },
         Say::Score { right: n, of },
         Say::TooEarlyToScore { right: n, of },
-        Say::WorstMiss { day: t, chance: c, rained: yes },
+        Say::WorstMiss { day: t, chance: c, rained: yes, replayed: n % 2 == 1 },
         Say::NoMisses { days: n },
         Say::SunToday { window: b },
-        Say::NoSunToday,
+        Say::NoSunOn { day: t },
         Say::SunReturns { earliest: b.from, latest: b.to },
         Say::SunLeaves { earliest: b.from, latest: b.to },
         Say::SunNeverLeaves,

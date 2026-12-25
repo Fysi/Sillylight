@@ -8,8 +8,11 @@ use crate::{
     Scene,
     near_frost::{Air, GROUND, chance_below_zero},
     near_hours::{Slot, ahead, runs},
+    sky_odds::chance_up_to,
 };
-use sl_core::{Between, Input, NearForecast, RainOdds, UnixTime, WindowOdds, time::HOUR};
+use sl_core::{
+    Between, Input, NearForecast, Probability, RainEvent, RainOdds, Spread, UnixTime, WindowOdds, time::HOUR,
+};
 
 /// How far ahead a hazard sets the mood.
 const HAZARD_HOURS: usize = 24;
@@ -41,6 +44,9 @@ pub struct Met {
     pub peak: UnixTime,
     /// The value at its worst, in the unit of the limit.
     pub worst: f64,
+    /// How likely the limit is to be reached in the peak hour, or on that day for a day's rain. `None` when the
+    /// source does not say enough. The chance for the whole stretch is at least this.
+    pub chance: Option<Probability>,
 }
 
 /// What the next 24 hours hold.
@@ -155,8 +161,10 @@ const CHECKS: [Check; 8] = [
 ];
 
 const HOUR_RAIN_MM: f64 = 10.0;
+const HOUR_RAIN: RainEvent = RainEvent { min_mm_e2: 1_000, period_h: 1 };
 const CALM_ICE: f64 = 0.15;
 const DAY_RAIN_MM: f64 = 30.0;
+const DAY_RAIN: RainEvent = RainEvent { min_mm_e2: 3_000, period_h: 24 };
 const CALM_DAY_RAIN_MM: f64 = 15.0;
 
 impl Check {
@@ -175,6 +183,22 @@ impl Check {
 
     fn badness(&self, value: f64) -> f64 {
         if self.worse == Worse::High { value } else { -value }
+    }
+
+    /// The chance of reaching the limit in one hour. `value` is what [`Check::read`] made of it.
+    fn chance(&self, near: &NearForecast, slot: &Slot<'_>, value: f64) -> Option<Probability> {
+        let hour = slot.hour?;
+        #[allow(clippy::cast_possible_truncation, reason = "a small round number")]
+        let limit = self.limit as f32;
+        let up_to = |spread: Option<Spread>, bounds| chance_up_to(near, &spread?, limit, bounds);
+        match self.danger {
+            Danger::Snow | Danger::Thunder | Danger::Ice => Probability::clamped(value),
+            Danger::HeavyRain => hour.rain.as_ref()?.chance_of(HOUR_RAIN),
+            Danger::StrongWind => up_to(hour.gust_ms, 0.0..=f32::MAX).map(Probability::complement),
+            Danger::Fog => up_to(hour.visibility_m, 0.0..=f32::MAX),
+            Danger::Heat => up_to(hour.feels_c, f32::MIN..=f32::MAX).map(Probability::complement),
+            Danger::Cold => up_to(hour.feels_c, f32::MIN..=f32::MAX),
+        }
     }
 }
 
@@ -195,7 +219,7 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
                 Err(input) => found.lacks(*input),
             }
         }
-        found.met.extend(stretches_that_meet(check, &slots, &values));
+        found.met.extend(stretches_that_meet(check, near, &slots, &values));
     }
     found.add_day_rain(near, &slots);
     found.met.sort_by_key(|met| met.danger);
@@ -203,15 +227,26 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
 }
 
 /// Worst first: a small chance of snow tonight must not hide a big one in the morning.
-fn stretches_that_meet(check: &Check, slots: &[&Slot<'_>], values: &[Result<f64, Input>]) -> Vec<Met> {
+fn stretches_that_meet(
+    check: &Check,
+    near: &NearForecast,
+    slots: &[&Slot<'_>],
+    values: &[Result<f64, Input>],
+) -> Vec<Met> {
     let meets = |value: &Result<f64, Input>| value.as_ref().is_ok_and(|v| check.meets(*v));
-    let known = || slots.iter().zip(values).filter_map(|(slot, value)| Some((slot.at, (*value).ok()?)));
+    let known = || slots.iter().zip(values).filter_map(|(slot, value)| Some((*slot, (*value).ok()?)));
     let stretch = |run: std::ops::Range<usize>| {
         let window = Between::new(slots.get(run.start)?.at, slots.get(run.end.checked_sub(1)?)?.end());
         let (peak, worst) = known()
-            .filter(|(at, _)| window.contains(*at))
+            .filter(|(slot, _)| window.contains(slot.at))
             .reduce(|a, b| if check.badness(b.1) > check.badness(a.1) { b } else { a })?;
-        Some(Met { danger: check.danger, window, peak, worst })
+        Some(Met {
+            danger: check.danger,
+            window,
+            peak: peak.at,
+            worst,
+            chance: check.chance(near, peak, worst),
+        })
     };
     let mut met: Vec<Met> = runs(values, GAP_H, meets).into_iter().filter_map(stretch).collect();
     met.sort_by(|a, b| check.badness(b.worst).total_cmp(&check.badness(a.worst)));
@@ -233,15 +268,21 @@ impl Dangers {
         let Some(from) = slots.first().map(|slot| slot.at) else { return };
         let hours = Between::new(from, from.plus(HAZARD_HOURS as i64 * HOUR));
         let added_up = || slots.iter().take(HAZARD_HOURS).map(hourly_mm).sum::<Result<f64, Input>>();
-        let (window, amount) = match wettest_day(near, hours) {
-            Some((window, mm)) => (window, Ok(mm)),
-            None => (hours, added_up()),
+        let (window, amount, chance) = match wettest_day(near, hours) {
+            Some((day, mm)) => (day.window, Ok(mm), day.odds.chance_of(DAY_RAIN)),
+            None => (hours, added_up(), None),
         };
         match amount {
             Ok(mm) if mm >= DAY_RAIN_MM => {
                 self.calm = false;
                 if !self.met.iter().any(|met| met.danger == Danger::HeavyRain) {
-                    self.met.push(Met { danger: Danger::HeavyRain, window, peak: window.from, worst: mm });
+                    self.met.push(Met {
+                        danger: Danger::HeavyRain,
+                        window,
+                        peak: window.from,
+                        worst: mm,
+                        chance,
+                    });
                 }
             }
             Ok(mm) => self.calm &= mm < CALM_DAY_RAIN_MM,
@@ -252,12 +293,12 @@ impl Dangers {
 
 /// The published 24-hour window with the most rain, among those at least half inside `hours`. `None` when they
 /// cannot rule out a wetter day: one stops short of saying how much could fall, or none covers nearly all of it.
-fn wettest_day(near: &NearForecast, hours: Between) -> Option<(Between, f64)> {
+fn wettest_day(near: &NearForecast, hours: Between) -> Option<(&WindowOdds, f64)> {
     let shared = |w: Between| w.to.min(hours.to).since(w.from.max(hours.from));
     let is_day = |w: &&WindowOdds| w.odds.period_h == 24 && w.window.seconds() == 24 * HOUR;
     let days: Vec<&WindowOdds> =
         near.windows.iter().filter(is_day).filter(|w| shared(w.window) >= 12 * HOUR).collect();
-    let amounts = days.iter().map(|w| Some((w.window, cautious_mm(&w.odds, DAY_RAIN_MM)?)));
+    let amounts = days.iter().map(|w| Some((*w, cautious_mm(&w.odds, DAY_RAIN_MM)?)));
     let amounts = amounts.collect::<Option<Vec<_>>>()?;
     let wettest = amounts.into_iter().max_by(|a, b| a.1.total_cmp(&b.1));
     let is_covered = days.iter().any(|w| shared(w.window) >= 23 * HOUR);

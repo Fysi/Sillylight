@@ -31,8 +31,8 @@ fn easing(now: &str, b: Between) -> String {
 }
 
 fn frost(now: &str, night: &str) -> String {
-    let text = plain(now, Say::Ice { night: utc(night) });
-    let night = text.strip_prefix("There is a risk of ice ").unwrap();
+    let text = plain(now, Say::Ice { night: utc(night), chance: pct(40) });
+    let night = text.strip_prefix("There is a 40% chance of ice ").unwrap();
     night.strip_suffix(", including on roads and pavements.").unwrap().to_owned()
 }
 
@@ -100,7 +100,7 @@ fn short_words_only_when_they_fit_exactly() {
 #[test]
 fn something_under_way_is_said_by_its_end() {
     let window = span("2026-11-10T07:00:00Z", "2026-11-10T11:00:00Z");
-    let fog = |now| plain(now, Say::Fog { window });
+    let fog = |now| plain(now, Say::Fog { window, chance: None });
     assert_eq!(fog("2026-11-10T06:59:59Z"), "There is a risk of fog between 7 and 11am today.");
     assert_eq!(fog("2026-11-10T07:00:00Z"), "There is a risk of fog until about 11am today.");
     assert_eq!(fog("2026-11-10T11:00:00Z"), "There is a risk of fog between 7 and 11am today.");

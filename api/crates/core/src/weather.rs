@@ -123,6 +123,9 @@ impl Hour {
 pub struct WindowOdds {
     pub window: Between,
     pub odds: RainOdds,
+    /// When these odds were made. The long windows come out less often than the hours, so this can be well before
+    /// [`NearForecast::issued_at`].
+    pub issued_at: UnixTime,
 }
 
 /// The place a forecast is really for.

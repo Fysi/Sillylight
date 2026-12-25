@@ -7,6 +7,10 @@ use crate::{
     time::{Civil, DAY},
 };
 use serde::{Deserialize, Serialize};
+use std::{
+    hash::{DefaultHasher, Hash, Hasher},
+    mem::discriminant,
+};
 
 /// How the whole screen speaks.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -69,8 +73,10 @@ pub enum Say {
     RainEasing {
         ends: Between,
     },
+    /// Here and in `Fog`, no chance means that the source does not say how likely it is.
     HeavyRain {
         window: Between,
+        chance: Option<Chance>,
     },
     Snow {
         window: Between,
@@ -86,9 +92,12 @@ pub enum Say {
     },
     Fog {
         window: Between,
+        chance: Option<Chance>,
     },
+    /// `night` is a moment inside the night or morning meant, not midnight of its date.
     Ice {
         night: UnixTime,
+        chance: Chance,
     },
     Heat {
         high_c: i16,
@@ -171,6 +180,7 @@ pub enum Say {
     SunsetGrey {
         at: UnixTime,
     },
+    /// `night` is as for `Ice`.
     FirstFrost {
         night: UnixTime,
         chance: Chance,
@@ -204,6 +214,10 @@ pub enum Say {
     MomentFinal {
         dry: Chance,
     },
+    /// A published chance with no versions to count.
+    MomentChance {
+        dry: Chance,
+    },
 
     // Receipts.
     Score {
@@ -219,6 +233,8 @@ pub enum Say {
         day: UnixTime,
         chance: Chance,
         rained: bool,
+        /// From an archived forecast scored afterwards, not from one that we showed anybody.
+        replayed: bool,
     },
     NoMisses {
         days: u32,
@@ -228,7 +244,9 @@ pub enum Say {
     SunToday {
         window: Between,
     },
-    NoSunToday,
+    NoSunOn {
+        day: UnixTime,
+    },
     SunReturns {
         earliest: UnixTime,
         latest: UnixTime,
@@ -314,11 +332,20 @@ pub fn speak(book: &dyn Phrasebook, say: &Say, ctx: &Context<'_>) -> Option<Line
     let plain = book.plain(say, ctx);
     let joke = (ctx.mood == Mood::Witty).then(|| {
         let jokes = book.witty(say, ctx);
-        let day = usize::try_from(ctx.clock.local_day(ctx.now)).unwrap_or(0);
-        let turn = day.wrapping_add(ctx.salt as usize) % jokes.len().max(JOKE_CYCLE_DAYS);
-        jokes.into_iter().nth(turn)
+        let day = u64::try_from(ctx.clock.local_day(ctx.now)).unwrap_or(0);
+        let cycle = jokes.len().max(JOKE_CYCLE_DAYS) as u64;
+        let turn = day.wrapping_add(ctx.salt.into()).wrapping_add(kind_number(say) % cycle) % cycle;
+        jokes.into_iter().nth(usize::try_from(turn).ok()?)
     });
     Some(Line { text: joke.flatten().unwrap_or_else(|| plain.clone()), plain })
+}
+
+/// The same for every fact of one kind. It spreads the jokes on a screen over the fortnight, where otherwise all of
+/// them would fall on the same few days.
+fn kind_number(say: &Say) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    discriminant(say).hash(&mut hasher);
+    hasher.finish()
 }
 
 #[cfg(test)]
@@ -361,6 +388,25 @@ mod tests {
             }
             assert!(said.iter().any(|t| t != "plain"));
         }
+    }
+
+    #[test]
+    fn the_jokes_on_one_screen_are_spread_over_the_fortnight() {
+        let (at, chance) = (UnixTime(0), Chance::try_from(70).unwrap());
+        let screen = [
+            Say::Dry { until: at },
+            Say::Temperatures { low_c: 8, high_c: 12, day: at },
+            Say::DriestHour { window: Between::new(at, at.plus(3600)), chance },
+            Say::WashingIndoors,
+            Say::SunsetFair { at },
+            Say::Score { right: 8, of: 10 },
+        ];
+        let funny_days = |says: &[Say]| {
+            let is_joke = |d: i64, say| line(4, Mood::Witty, 20_000 + d, say).unwrap().text != "plain";
+            (0..14).filter(|d| says.iter().any(|say| is_joke(*d, say))).count()
+        };
+        assert_eq!(funny_days(&screen[..1]), 4);
+        assert!(funny_days(&screen) >= 8, "{}", funny_days(&screen));
     }
 
     #[test]

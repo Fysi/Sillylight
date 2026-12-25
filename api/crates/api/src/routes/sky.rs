@@ -11,7 +11,7 @@ use serde::Serialize;
 use sl_core::{Input, Mood, Probability, Source, source::credit};
 use sl_engine::{
     Label,
-    sky::{Live, SkyMomentKind, Sun},
+    sky::{Live, SkyMomentKind, Sun, is_fresh},
     voice,
 };
 use utoipa::ToSchema;
@@ -106,6 +106,8 @@ pub(crate) async fn sky(
     let (region, cell, now) = (asked.region, asked.cell, asked.now);
     let near = near_forecast(&app, region, cell, now).await.ok();
     let radar = optional(&app, "radar", region.radar(&app.ports, cell, now).await).flatten();
+    // An older frame says nothing about now, so it is neither used nor credited.
+    let radar = radar.filter(|frame| is_fresh(frame, now));
     let frost_seen = optional(&app, "frost", region.frost_seen(&app.ports, cell, now).await).flatten();
     let warnings = region.warnings(&app.ports, cell, now).await;
 

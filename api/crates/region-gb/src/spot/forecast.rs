@@ -176,7 +176,7 @@ fn start(spec: &Spec, valid: UnixTime) -> UnixTime {
 /// The rain odds of a period, as published.
 pub fn window(spec: &Spec, step: &Step) -> Option<WindowOdds> {
     let window = Between::new(start(spec, step.valid), step.valid);
-    odds(spec, &step.values).map(|odds| WindowOdds { window, odds })
+    odds(spec, &step.values).map(|odds| WindowOdds { window, odds, issued_at: step.blend })
 }
 
 fn odds(spec: &Spec, values: &[Option<f32>]) -> Option<RainOdds> {

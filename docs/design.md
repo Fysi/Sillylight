@@ -27,9 +27,9 @@ Every resource is called `sillylight-weather-*`. The plain name `sillylight`, th
 
 | Need | Source | Licence class |
 |---|---|---|
-| Days 0 to 5: temperature, feels-like, rain chance, wind, gusts, cloud, humidity, pressure, visibility | Met Office blended spot files (BPF) | `ShareAlike` (CC BY-SA 4.0) |
-| Days 0 to 5: UV, sunshine, radiation | Open-Meteo ensemble host | `Open`, or `ShareAlike` for UK Met Office models |
-| Outlook: day parts to 14 days | WeatherNext 3 blended with ECMWF IFS and AIFS | `WeatherNext` |
+| Days 0 to 5: temperature, feels-like, rain chance, snow, lightning, wind, gusts, cloud, humidity, pressure, visibility, UV | Met Office blended spot files (BPF) | `ShareAlike` (CC BY-SA 4.0) |
+| Sunshine, for drying washing | Open-Meteo ensemble host, open models only | `Open` |
+| Outlook: day parts to 14 days | WeatherNext 3 blended with ECMWF IFS and AIFS and NOAA GEFS | `WeatherNext` |
 | Versions of a moment | Individual ensemble members | as the model |
 | What happened: rain | 1 km radar at the place, or a station within 5 km | `ShareAlike` |
 | What happened: temperature, wind, frost | Met Office land stations | `ShareAlike` |
@@ -39,7 +39,7 @@ Rules the engine enforces:
 
 1. A `ShareAlike` value and a `WeatherNext` value are never combined into one number. They may sit side by side, each with its own credit.
 2. BPF is already calibrated. It is never blended or smoothed, only capped and rounded for display.
-3. WeatherNext 3 appears only in the outlook, only when both other models cover the period, and with at most a third of the weight. The outlook is day parts, whole-degree ranges and chances in 5% steps. The weight is not published and there is no per-model value for a future time.
+3. WeatherNext 3 appears only in the outlook, only when at least two other systems cover the period, and with at most a third of the weight. The outlook is day parts, whole-degree ranges and chances in 5% steps. No response gives a weight or a value for one model at a future time. The code is public, so a reader can work out that every system counts the same. The rounding and the small share are what keep a WeatherNext 3 value from being read back out.
 4. Raw WeatherNext 3 values are kept apart, tagged by run, and can be purged. `WN3_ENABLED=false` removes it from everything.
 5. WeatherNext 3 is left out for requests from the countries Google's terms exclude.
 6. Every data response carries `sources[]`: provider, licence, licence URL, credit line and whether we changed the data.
@@ -94,7 +94,7 @@ Three states, chosen for the whole screen:
 
 **Receipts.** Forecasts issued the evening before, against what fell. The first fortnight is replayed from archived forecasts, labelled as such and kept separate from live scores. Worst recent miss first. Counts only below 30 independent days. Always name the source and its distance.
 
-**Patch.** The exact pin goes to the server in a request body, is used once and is not kept. The server returns the finished patch and forgets it. The phone stores it and sends it back when it wants patch-aware answers. A patch is an area about 5 m across, not a point, because moving 2 m can change the answer completely. It gives:
+**Patch.** The exact pin goes to the server in a request body, is used to answer that request and is not kept. The phone sends it again for each new try. The server returns the finished patch and forgets it. The phone stores it and sends it back when it wants patch-aware answers. A patch is an area about 5 m across, not a point, because moving 2 m can change the answer completely. It gives:
 - a relief picture and a height grid, so the phone can draw moving shade
 - how much of the area is in sun through the day, in 5 minute steps
 - where to put the chair
@@ -111,7 +111,7 @@ Wind shelter and parking advice are out: the evidence is too weak and the cost o
 
 Each answer carries a label: `measured`, `good_estimate`, `rule_of_thumb`, `experimental`, `just_for_fun`.
 
-Left out of the first version: frizz, petrichor, garden evening, settling snow, wind shelter, distant hills in the skyline, Wales and Orkney scans, dialect copy, BigQuery access to WeatherNext, Play Integrity.
+Left out of the first version: frizz, petrichor, garden evening, settling snow, wind shelter, scans of Wales, Northern Ireland and Orkney, landmarks and islands in place search, dialect copy, BigQuery access to WeatherNext, Play Integrity.
 
 ## When something upstream fails
 
@@ -138,7 +138,7 @@ A dry day under a warning still gets a first line: that there is a warning. Sent
 - Workers invocation logs and traces are off. One structured line per request: id, route template, status, duration.
 - A stored moment is a cell, a time window and a type. The user's own label stays on the phone. Deleted 7 days after it passes.
 - One-tap reports tune things privately, never feed public scores and are deleted after 180 days. An install that owns nothing is deleted 30 days after it was made.
-- `DELETE /v1/installs/me` removes everything. Backups keep it for up to 30 days, and the privacy notice says so.
+- `DELETE /v1/installs/me` removes everything. Backups keep it for up to 30 days, and the privacy notice says so. The list of rounded places and hours to fetch forecasts for can keep an entry for two days longer. It never says who asked.
 - On Android, pins and patches are excluded from cloud backup and device transfer.
 
 A test records every outbound request and log line for a known pin and postcode, and fails if either appears.

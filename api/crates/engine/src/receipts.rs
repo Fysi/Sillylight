@@ -25,7 +25,8 @@ pub struct Reliability {
     /// Independent days behind it. Below 30, clients show counts and no percentages.
     pub days: u32,
     pub bins: Vec<Bin>,
-    /// Share of the error removed compared with always saying the average, 0 to 1. `None` below 30 days.
+    /// Share of the error removed compared with always saying the average: 1 is perfect, and below 0 is worse than
+    /// the average. `None` below 30 days.
     pub skill: Option<f64>,
 }
 
@@ -83,7 +84,7 @@ fn missed_by(check: &Check) -> Option<(u8, Say)> {
     let rained = outcome(check)?;
     let chance = Chance::from(check.said);
     let by = if rained { 100 - chance.percent() } else { chance.percent() };
-    Some((by, Say::WorstMiss { day: check.window.from, chance, rained }))
+    Some((by, Say::WorstMiss { day: check.window.from, chance, rained, replayed: check.replayed }))
 }
 
 /// Firm calls that came good, from our own live forecasts only.
@@ -146,7 +147,7 @@ fn skill(bins: &[Bin], squared_error: f64) -> Option<f64> {
     let happened: f64 = bins.iter().map(|bin| f64::from(bin.happened)).sum();
     let guessing = happened * (1.0 - happened / of);
     let skill = 1.0 - squared_error / guessing;
-    (guessing > 0.0 && skill.is_finite()).then_some(skill.clamp(0.0, 1.0))
+    (guessing > 0.0 && skill.is_finite()).then_some(skill)
 }
 
 /// "When we say 70%, it rains 7 times in 10", for chances like this one. Live forecasts of the same event only, and

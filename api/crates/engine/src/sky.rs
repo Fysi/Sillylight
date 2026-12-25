@@ -59,6 +59,11 @@ pub struct SkyMoment {
 
 /// Showers move about 10 km in this time, and with them the rainbow. Our judgement.
 const RADAR_FRESH_SECS: i64 = 20 * MINUTE;
+
+/// Whether a radar frame still says something about now.
+pub fn is_fresh(radar: &RadarLook, now: UnixTime) -> bool {
+    (0..RADAR_FRESH_SECS).contains(&now.since(radar.at))
+}
 /// Angle between the shadow of your head and the red of the bow, so a higher sun puts it below the horizon.
 /// US National Weather Service, weather.gov/fgz/Rainbow.
 const RAINBOW_DEG: f64 = 42.0;
@@ -101,7 +106,7 @@ pub fn sky(
     let midday = scene.clock.midnight(now).plus(DAY / 2);
     let (rises, sets) = rise_and_set(midday, at);
     let hour = near.and_then(|near| near.hour_at(now));
-    let radar = radar.filter(|r| (0..RADAR_FRESH_SECS).contains(&now.since(r.at)));
+    let radar = radar.filter(|r| is_fresh(r, now));
     let moments = [
         radar.and_then(|radar| rainbow(now, sun, hour, radar)),
         near.zip(sets).and_then(|(near, sets)| sunset(now, sets, near)),

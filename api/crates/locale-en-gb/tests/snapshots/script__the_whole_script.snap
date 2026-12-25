@@ -54,6 +54,7 @@ RainEasing
     + We will believe it when we hear it stop.
 
 HeavyRain
+  There is a 20% chance of heavy rain between 2 and 5pm today.
   There is a risk of heavy rain between 2 and 5pm today.
 
 Snow
@@ -66,10 +67,11 @@ StrongWind
   There could be strong gusts of around 50mph, at their worst at about 3pm today.
 
 Fog
+  There is a 45% chance of fog until about 11am today.
   There is a risk of fog until about 11am today.
 
 Ice
-  There is a risk of ice tonight, including on roads and pavements.
+  There is a 35% chance of ice tonight, including on roads and pavements.
 
 Heat
   Hot today, reaching 31°C.
@@ -236,6 +238,12 @@ MomentFinal
     + We will be watching from behind the sofa.
     + The rest is up to the sky, which does not read these.
 
+MomentChance
+  There is a 70% chance of staying dry.
+    + The clouds were asked for comment and drifted off.
+    + That is one number, and it is braver than it looks.
+    + We would show our working, but it has not arrived.
+
 Score
   We got 37 of our 41 firm calls right.
     + The sky has never once been wrong, which is irritating.
@@ -256,7 +264,7 @@ WorstMiss
     + We have no excuse, only this sentence.
     + The cloud in question has not returned our calls.
     + We put it first so that we have to look at it.
-  Our worst miss: on 31 October we gave rain a 90% chance, and it stayed dry.
+  The worst miss, replayed from the archive: on 31 October the forecast gave rain a 90% chance, and it stayed dry.
     + as above
 
 NoMisses
@@ -272,11 +280,13 @@ SunToday
     + We worked out the angles, and the clouds missed the meeting.
     + The sun is coming 93 million miles, so a cloud would be rude.
 
-NoSunToday
+NoSunOn
   This spot gets no direct sun today.
     + The sun has sent its apologies.
     + The sun will pass by without stopping.
     + The sun is taking the scenic route.
+  This spot gets no direct sun on Saturday.
+    + as above
 
 SunReturns
   Direct sun should come back to this spot between 3 and 9 February.

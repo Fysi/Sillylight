@@ -8,7 +8,7 @@ use crate::{
     near_rain::{Odds, Rain, shown},
     voice::warning_in_force,
 };
-use sl_core::{Between, Hour, Input, Mood, NearForecast, Probability, Say, UnixTime, Warnings, time::HOUR};
+use sl_core::{Between, Chance, Hour, Input, Mood, NearForecast, Say, UnixTime, Warnings, time::HOUR};
 use std::{
     collections::HashSet,
     mem::{Discriminant, discriminant},
@@ -80,7 +80,7 @@ impl Lead {
         let day = match self.say {
             Say::StrongWind { peak: t, .. } | Say::Heat { day: t, .. } | Say::Cold { day: t, .. } => t,
             // From noon to noon.
-            Say::Ice { night } => night.plus(NOON * HOUR),
+            Say::Ice { night, .. } => night.plus(NOON * HOUR),
             _ => return None,
         };
         Some((discriminant(&self.say), scene.clock.local_day(day)))
@@ -98,31 +98,32 @@ fn nothing_to_say(slots: &[Slot<'_>], found: &Dangers) -> Lead {
 }
 
 impl Met {
-    /// Only snow and thunder come with a chance.
     fn is_slim(&self) -> bool {
-        matches!(self.danger, Danger::Snow | Danger::Thunder) && self.worst < SLIM
+        self.chance.is_some_and(|chance| chance.get() < SLIM)
     }
 }
 
 #[allow(clippy::cast_possible_truncation, reason = "back to the f32 it came from")]
 fn danger_lead(scene: Scene<'_>, near: &NearForecast, met: &Met) -> Option<Lead> {
-    let Met { danger, window, peak, worst } = *met;
-    let is_chance = matches!(danger, Danger::Snow | Danger::Thunder);
-    let chance = Probability::clamped(worst).filter(|_| is_chance);
+    let Met { danger, window, peak, worst, chance } = *met;
+    let shown = chance.map(Chance::from);
     let worst = worst as f32;
     let say = match danger {
-        Danger::Snow => Say::Snow { window, chance: chance?.into() },
-        Danger::HeavyRain => Say::HeavyRain { window },
-        Danger::Thunder => Say::Thunder { window, chance: chance?.into() },
+        Danger::Snow => Say::Snow { window, chance: shown? },
+        Danger::HeavyRain => Say::HeavyRain { window, chance: shown },
+        Danger::Thunder => Say::Thunder { window, chance: shown? },
         Danger::StrongWind => Say::StrongWind { gust_ms: worst, peak },
-        Danger::Ice => Say::Ice { night: night_of(scene, peak) },
-        Danger::Fog => Say::Fog { window },
+        Danger::Ice => Say::Ice { night: night_of(scene, peak), chance: shown? },
+        Danger::Fog => Say::Fog { window, chance: shown },
         Danger::Heat => Say::Heat { high_c: high_on(scene, near, peak)?, day: peak },
         Danger::Cold => Say::Cold { feels_c: whole_degrees(worst), day: peak },
     };
     // Once the peak is over, "strongest around 3pm" is history.
     let until = if danger == Danger::StrongWind { peak.plus(HOUR) } else { window.to };
-    Some(Lead { say, odds: chance.map(|chance| Odds { chance, event: None }), until: Some(until) })
+    // The words for these name no chance, and one without words would be a riddle.
+    let is_said = !matches!(danger, Danger::StrongWind | Danger::Heat | Danger::Cold);
+    let odds = chance.filter(|_| is_said).map(|chance| Odds { chance, event: None });
+    Some(Lead { say, odds, until: Some(until) })
 }
 
 /// A moment in the night that `t` belongs to, for words like "tonight". The small hours belong to the evening

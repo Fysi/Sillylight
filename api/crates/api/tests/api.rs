@@ -202,6 +202,19 @@ async fn weathernext_3_needs_a_country_we_know() {
 }
 
 #[tokio::test]
+async fn an_old_radar_frame_is_neither_used_nor_credited() {
+    let sky = async |minutes| {
+        let api = Api::with(Testland { radar_minutes_ago: Some(minutes), ..Testland::default() });
+        let reply = api.get(&format!("/v1/sky?{HERE}")).await;
+        let credited = reply.json["sources"].as_array().unwrap().iter().any(|s| s["id"] == "testland-radar");
+        let missing = reply.json["missing"].as_array().unwrap().contains(&"radar".into());
+        (reply.json["live"]["rain_mm_h"] == 1.5, !reply.json["radar_at"].is_null(), credited, missing)
+    };
+    assert_eq!(sky(19).await, (true, true, true, false));
+    assert_eq!(sky(20).await, (false, false, false, true));
+}
+
+#[tokio::test]
 async fn a_busy_client_is_slowed_down() {
     let api = Api::new();
     api.world.state().hits_left = Some(1);

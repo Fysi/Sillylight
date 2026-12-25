@@ -4,12 +4,12 @@ use crate::{
     numbers::{calls, chance, compass, count, degrees, hours, likely, metres, mph, rained, versions},
     when::When,
 };
-use sl_core::{Input, Say, say::Context};
+use sl_core::{Chance, Input, Say, say::Context};
 
 /// One short sentence for each fact.
 ///
-/// Heavy rain, wind, fog, ice and cold come without their chance, and are raised long before they are likely. Their
-/// words speak of a risk, which is true of any chance.
+/// Wind and cold come without their chance, and are raised long before they are likely. Their words say "could",
+/// which is true of any chance.
 pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
     let when = When::new(ctx);
     match *say {
@@ -27,7 +27,9 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Wet all day {}, with {} of rain.", when.day(day), chance(c))
         }
         Say::RainEasing { ends } => format!("The rain should ease off {}.", when.loosely(ends)),
-        Say::HeavyRain { window } => format!("There is a risk of heavy rain {}.", when.during(window)),
+        Say::HeavyRain { window, chance: c } => {
+            format!("There is {} of heavy rain {}.", chance_or_risk(c), when.during(window))
+        }
         Say::Snow { window, chance: c } => {
             format!("Snow is {} {}, with {}.", likely(c), when.during(window), chance(c))
         }
@@ -38,9 +40,11 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             let speed = mph(gust_ms).map(|mph| format!(" of around {mph}mph")).unwrap_or_default();
             format!("There could be strong gusts{speed}, at their worst at {}.", when.about(peak))
         }
-        Say::Fog { window } => format!("There is a risk of fog {}.", when.during(window)),
-        Say::Ice { night } => {
-            format!("There is a risk of ice {}, including on roads and pavements.", when.night(night))
+        Say::Fog { window, chance: c } => {
+            format!("There is {} of fog {}.", chance_or_risk(c), when.during(window))
+        }
+        Say::Ice { night, chance: c } => {
+            format!("There is {} of ice {}, including on roads and pavements.", chance(c), when.night(night))
         }
         Say::Heat { high_c, day } => format!("Hot {}, reaching {}°C.", when.day(day), degrees(high_c)),
         Say::Cold { feels_c, day } => {
@@ -137,6 +141,7 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             None => "Too close to call: it could be dry or wet.".into(),
         },
         Say::MomentFinal { dry } => format!("This is our final answer: {} of staying dry.", chance(dry)),
+        Say::MomentChance { dry } => format!("There is {} of staying dry.", chance(dry)),
 
         Say::Score { right, of } => match calls(right, of) {
             Some(calls) => format!("We got {calls}."),
@@ -146,12 +151,17 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             Some(calls) => format!("Too early to score us: so far we have got {calls}."),
             None => "Too early to score us: no firm calls have been checked yet.".into(),
         },
-        Say::WorstMiss { day, chance: c, rained } => format!(
-            "Our worst miss: {} we gave rain {}, and it {}.",
-            when.day(day),
-            chance(c),
-            if rained { "rained" } else { "stayed dry" }
-        ),
+        Say::WorstMiss { day, chance: c, rained, replayed } => {
+            let it = if rained { "rained" } else { "stayed dry" };
+            let (day, chance) = (when.day(day), chance(c));
+            if replayed {
+                format!(
+                    "The worst miss, replayed from the archive: {day} the forecast gave rain {chance}, and it {it}."
+                )
+            } else {
+                format!("Our worst miss: {day} we gave rain {chance}, and it {it}.")
+            }
+        }
         Say::NoMisses { days: 0 } => "We have not checked any days here yet.".into(),
         Say::NoMisses { days: 1 } => "No misses in the one day we have checked.".into(),
         Say::NoMisses { days } => format!("No misses in the {} days we have checked.", count(days)),
@@ -159,7 +169,7 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
         Say::SunToday { window } => {
             format!("This spot gets sun {}, if the clouds allow.", when.through(window))
         }
-        Say::NoSunToday => "This spot gets no direct sun today.".into(),
+        Say::NoSunOn { day } => format!("This spot gets no direct sun {}.", when.day(day)),
         Say::SunReturns { earliest, latest } => {
             format!("Direct sun should come back to this spot {}.", when.dates(earliest, latest))
         }
@@ -213,6 +223,11 @@ const fn missing(input: Input) -> &'static str {
         Input::Versions => "We do not have the different versions of the forecast right now.",
         Input::Patch => "We do not have a scan of your own spot.",
     }
+}
+
+/// "a 35% chance", or "a risk" when nobody said how likely it is.
+fn chance_or_risk(c: Option<Chance>) -> String {
+    c.map_or_else(|| "a risk".into(), chance)
 }
 
 /// ": 17 of 18 versions agree". Empty when there are none to count.

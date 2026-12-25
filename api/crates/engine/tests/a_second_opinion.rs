@@ -42,7 +42,7 @@ fn near(chances: &[f32]) -> NearForecast {
         .map(|(n, p)| {
             let from = at("2026-10-10T12:00:00Z").plus(n * 6 * HOUR);
             let odds = RainOdds::new(6, vec![(0.1, 1.0), (0.25, 1.0), (0.5, *p), (40.0, 0.0)]).unwrap();
-            WindowOdds { window: Between::new(from, from.plus(6 * HOUR)), odds }
+            WindowOdds { window: Between::new(from, from.plus(6 * HOUR)), odds, issued_at: from }
         })
         .collect();
     near

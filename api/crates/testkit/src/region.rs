@@ -1,12 +1,12 @@
 use async_trait::async_trait;
 use sl_core::{
     Between, Bounds, Cell, Error, ExactPin, Hour, LicenceClass, LocalClock, NearForecast, Patch, PatchMaker,
-    Phrasebook, Ports, Preview, RainOdds, Region, Result, Say, Scan, Site, Source, Spread, UnixTime,
-    WarningStatus, Warnings,
+    Phrasebook, Ports, Preview, Probability, RadarLook, RainOdds, Region, Result, Say, Scan, Site, Source,
+    Spread, UnixTime, WarningStatus, Warnings,
     region::{Credited, Place, PlaceKind, RegionInfo},
     say::Context,
     scan::{PatchPoint, StandingOn, Survey},
-    time::HOUR,
+    time::{HOUR, MINUTE},
 };
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -18,6 +18,8 @@ pub struct Testland {
     pub warning: Option<String>,
     /// The forecast files are gone.
     pub forecast_down: bool,
+    /// Rain on the radar here, measured this many minutes ago.
+    pub radar_minutes_ago: Option<i64>,
     pub scan: Option<TestScan>,
 }
 
@@ -73,6 +75,10 @@ pub(crate) fn mild_forecast(now: UnixTime) -> NearForecast {
             wind_from_deg: Some(240.0),
             humidity: around(0.7, 0.05),
             cloud: around(if wet { 0.9 } else { 0.4 }, 0.08),
+            low_cloud: around(if wet { 0.7 } else { 0.1 }, 0.04),
+            snow: Probability::clamped(0.0),
+            lightning: Probability::clamped(0.0),
+            visibility_m: around(20_000.0, 4_000.0),
             ..Hour::empty(now.hour_floor().plus(n * HOUR))
         }
     });
@@ -115,6 +121,16 @@ impl Region for Testland {
 
     async fn forecast(&self, _: &Ports, _: Cell, now: UnixTime) -> Result<NearForecast> {
         if self.forecast_down { Err(Error::Storage("no forecast files")) } else { Ok(mild_forecast(now)) }
+    }
+
+    async fn radar(&self, _: &Ports, _: Cell, now: UnixTime) -> Result<Option<RadarLook>> {
+        let sources = || vec![Source { id: "testland-radar".into(), ..testland_source() }];
+        Ok(self.radar_minutes_ago.map(|minutes| RadarLook {
+            at: now.plus(-minutes * MINUTE),
+            here_mm_h: Some(1.5),
+            nearby: Vec::new(),
+            sources: sources(),
+        }))
     }
 
     async fn warnings(&self, _: &Ports, _: Cell, now: UnixTime) -> Warnings {

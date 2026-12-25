@@ -111,7 +111,8 @@ fn window() -> impl Strategy<Value = WindowOdds> {
     let parts =
         period.prop_flat_map(|period_h| (time(), prop_oneof![Just(period_h), 0u8..30], odds(period_h)));
     parts.prop_filter_map("no curve", |(from, length_h, odds)| {
-        Some(WindowOdds { window: Between::new(from, from.plus(i64::from(length_h) * HOUR)), odds: odds? })
+        let window = Between::new(from, from.plus(i64::from(length_h) * HOUR));
+        Some(WindowOdds { window, odds: odds?, issued_at: from })
     })
 }
 
@@ -162,10 +163,10 @@ fn stretches(say: &Say) -> Vec<Between> {
         | Say::RainPossible { starts: w, .. }
         | Say::Showers { window: w, .. }
         | Say::RainEasing { ends: w }
-        | Say::HeavyRain { window: w }
+        | Say::HeavyRain { window: w, .. }
         | Say::Snow { window: w, .. }
         | Say::Thunder { window: w, .. }
-        | Say::Fog { window: w }
+        | Say::Fog { window: w, .. }
         | Say::Disagreement { window: w, .. }
         | Say::WashingOut { hang: w, .. }
         | Say::WashingSlow { hang: w, .. }
@@ -332,7 +333,7 @@ proptest! {
         let marks = marks(scene(NOW), &receipts);
         prop_assert!(marks.region.len() <= 2);
         for part in &marks.region {
-            prop_assert!(part.skill.is_none_or(|skill| part.days >= 30 && (0.0..=1.0).contains(&skill)));
+            prop_assert!(part.skill.is_none_or(|skill| part.days >= 30 && skill <= 1.0));
             prop_assert!(part.bins.iter().all(|bin| bin.of > 0 && (0.0..=1.0).contains(&bin.said)));
         }
     }

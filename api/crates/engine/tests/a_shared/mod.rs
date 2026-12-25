@@ -45,11 +45,11 @@ pub fn hourly(p: f32) -> Option<RainOdds> {
     RainOdds::new(1, vec![(0.1, p), (0.25, p), (2.0, p / 100.0), (12.0, 0.0)])
 }
 
-/// The odds of 0.2 mm in total over some hours.
+/// The odds of 0.2 mm in total over some hours, made when they start.
 pub fn window(from: UnixTime, period_h: u8, p: f32) -> WindowOdds {
     let window = Between::new(from, from.plus(i64::from(period_h) * HOUR));
     let odds = RainOdds::new(period_h, vec![(0.1, p), (0.25, p), (10.0, p / 100.0), (40.0, 0.0)]).unwrap();
-    WindowOdds { window, odds }
+    WindowOdds { window, odds, issued_at: from }
 }
 
 /// 72 hours, with everything known and nothing going on.

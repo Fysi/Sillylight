@@ -269,12 +269,12 @@ fn a_dry_day_with_a_danger_leads_with_the_danger() {
         (|h| h.snow = chance(0.4), Say::Snow { window: afternoon, chance: pct(40) }),
         (
             |h| h.rain = RainOdds::new(1, vec![(0.1, 0.12), (12.0, 0.11)]),
-            Say::HeavyRain { window: afternoon },
+            Say::HeavyRain { window: afternoon, chance: Some(pct(10)) },
         ),
         (|h| h.lightning = chance(0.06), Say::Thunder { window: afternoon, chance: pct(5) }),
         (|h| h.gust_ms = high(24.0), Say::StrongWind { gust_ms: 24.0, peak }),
-        (|h| h.temp_c = exactly(-1.0), Say::Ice { night: peak }),
-        (|h| h.visibility_m = exactly(90.0), Say::Fog { window: afternoon }),
+        (|h| h.temp_c = exactly(-1.0), Say::Ice { night: peak, chance: pct(75) }),
+        (|h| h.visibility_m = exactly(90.0), Say::Fog { window: afternoon, chance: Some(pct(95)) }),
         (|h| (h.feels_c, h.temp_c) = (exactly(33.0), exactly(29.4)), Say::Heat { high_c: 29, day: peak }),
         (|h| h.feels_c = exactly(-9.6), Say::Cold { feels_c: -10, day: peak }),
     ];
@@ -299,8 +299,8 @@ fn a_danger_with_a_short_break_is_one_stretch() {
         })
         .headline
     };
-    assert_eq!(foggy([3, 6]), Say::Fog { window: hours(NOON, 3, 7) });
-    assert_eq!(foggy([3, 7]), Say::Fog { window: hours(NOON, 3, 4) });
+    assert_eq!(foggy([3, 6]), Say::Fog { window: hours(NOON, 3, 7), chance: Some(pct(95)) });
+    assert_eq!(foggy([3, 7]), Say::Fog { window: hours(NOON, 3, 4), chance: Some(pct(95)) });
 }
 
 #[test]
@@ -339,7 +339,7 @@ fn one_night_of_ice_is_told_once() {
         let told = std::iter::once(brief.headline).chain(brief.beside);
         told.filter(|say| matches!(say, Say::Ice { .. })).collect::<Vec<_>>()
     };
-    let night = |t| Say::Ice { night: at(t) };
+    let night = |t| Say::Ice { night: at(t), chance: pct(95) };
     // 6pm, and worse at 1am.
     assert_eq!(ice("2026-12-10T16:00:00Z", 2, 9), [night("2026-12-10T23:59:59Z")]);
     // At 1am, and worse at 11pm: that is another night.
@@ -378,7 +378,7 @@ fn an_official_warning_leads_whatever_else_there_is() {
 }
 
 #[test]
-fn a_slim_chance_of_thunder_does_not_hide_the_rain() {
+fn a_slim_danger_does_not_hide_likely_rain() {
     let storm = |p| {
         brief_with(NOON, move |near| {
             odds(near, &[0.0, 0.0, 0.9, 0.9]);
@@ -403,9 +403,15 @@ fn tonight_is_a_moment_before_midnight() {
         brief_with(now, move |near| change(near, from..from + 3, |h| h.temp_c = exactly(-3.0))).headline
     };
     // 8pm, and it freezes at 4am.
-    assert_eq!(frosty("2026-12-10T20:00:00Z", 8), Say::Ice { night: at("2026-12-10T23:59:59Z") });
+    assert_eq!(
+        frosty("2026-12-10T20:00:00Z", 8),
+        Say::Ice { night: at("2026-12-10T23:59:59Z"), chance: pct(95) }
+    );
     // 1am, and it freezes at 4am.
-    assert_eq!(frosty("2026-12-10T01:00:00Z", 3), Say::Ice { night: at("2026-12-10T01:00:00Z") });
+    assert_eq!(
+        frosty("2026-12-10T01:00:00Z", 3),
+        Say::Ice { night: at("2026-12-10T01:00:00Z"), chance: pct(95) }
+    );
 }
 
 // Not knowing.
@@ -545,11 +551,11 @@ fn a_real_christmas_morning_in_greenwich() {
 fn the_same_forecast_a_day_later_admits_what_it_lacks() {
     let (now, near) = ("2026-12-26T09:15:00Z", recorded());
     let brief = brief_at(now, &near, &no_warnings(at(now)));
-    // 20.2 m/s at 3pm has a 1 in 10 chance.
-    assert_eq!(brief.headline, Say::StrongWind { gust_ms: 20.188, peak: at("2026-12-26T15:00:00Z") });
     // 35% at 3pm, then 81% at 4pm.
     let starts = Between::new(at("2026-12-26T15:00:00Z"), at("2026-12-26T17:00:00Z"));
-    assert_eq!(brief.beside[0], Say::RainLikely { starts, chance: pct(80) });
+    assert_eq!(brief.headline, Say::RainLikely { starts, chance: pct(80) });
+    // 20.2 m/s at 3pm has a 1 in 10 chance, so it gives way to the rain.
+    assert_eq!(brief.beside[0], Say::StrongWind { gust_ms: 20.188, peak: at("2026-12-26T15:00:00Z") });
     for input in [Input::Snow, Input::Lightning, Input::Visibility, Input::FeelsLike] {
         assert!(brief.beside.contains(&Say::Missing { input }), "{input:?}");
     }

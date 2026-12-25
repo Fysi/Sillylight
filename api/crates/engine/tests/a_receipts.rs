@@ -40,7 +40,7 @@ fn marked(here: Vec<Check>) -> Marks {
 
 fn miss(days_ago: i64, percent: u8, rained: bool) -> Option<Say> {
     let day = at("2026-12-25T07:00:00Z").plus(-days_ago * DAY);
-    Some(Say::WorstMiss { day, chance: percent.try_into().unwrap(), rained })
+    Some(Say::WorstMiss { day, chance: percent.try_into().unwrap(), rained, replayed: false })
 }
 
 #[test]
@@ -59,7 +59,8 @@ fn the_worst_miss_is_the_call_furthest_from_what_happened() {
 #[test]
 fn a_replayed_miss_is_not_hidden() {
     let here = vec![check(1, 0.60, Some(false)), replayed(check(2, 0.95, Some(false)))];
-    assert_eq!(marked(here).worst_miss, miss(2, 95, false));
+    let Some(Say::WorstMiss { day, chance, rained, .. }) = miss(2, 95, false) else { panic!() };
+    assert_eq!(marked(here).worst_miss, Some(Say::WorstMiss { day, chance, rained, replayed: true }));
 }
 
 #[test]
@@ -193,13 +194,15 @@ fn skill_waits_for_30_different_days() {
 }
 
 #[test]
-fn skill_needs_both_kinds_of_day_and_never_goes_below_nothing() {
+fn skill_needs_both_kinds_of_day_and_can_be_worse_than_guessing() {
     let event = RainEvent::over(12);
     let always_wet = (0..30).map(|day| tally(day, event, false, 0.9, 10)).collect();
     assert_eq!(region(always_wet).region[0].skill, None, "the average is perfect, so nothing can beat it");
     let upside_down =
         (0..30).map(|day| tally(day, event, false, [0.9, 0.1][day as usize % 2], [1, 9][day as usize % 2]));
-    assert_eq!(region(upside_down.collect()).region[0].skill, Some(0.0));
+    // Said 0.9 and rained 1 time in 10, then said 0.1 and rained 9 times in 10: 0.73 against 0.25 for the average.
+    let skill = region(upside_down.collect()).region[0].skill.unwrap();
+    assert!((skill - (1.0 - 0.73 / 0.25)).abs() < 1e-9, "{skill}");
 }
 
 #[test]

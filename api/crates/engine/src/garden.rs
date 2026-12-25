@@ -91,10 +91,9 @@ pub fn garden(
         season: if trusted { garden_light::season(clock, from, at, &skylines) } else { Season::Unknown },
         lines: Vec::new(),
     };
-    let is_today = clock.local_day(from) == clock.local_day(scene.now);
     day.lines = caveats(patch, trusted);
     if trusted {
-        day.lines.extend(sun_lines(&day, is_today));
+        day.lines.extend(sun_lines(&day));
     }
     Some(day)
 }
@@ -177,13 +176,13 @@ fn caveats(patch: &Patch, trusted: bool) -> Vec<Say> {
     gaps.into_iter().chain(above.map(|height_m| Say::Overhead { height_m })).collect()
 }
 
-fn sun_lines(day: &GardenDay, is_today: bool) -> Vec<Say> {
+fn sun_lines(day: &GardenDay) -> Vec<Say> {
     let worth_saying = |window: &Between| window.seconds() >= SUNNY_STEPS as i64 * STEP_SECS;
     let no_sun = day.lit_pct.iter().all(|pct| *pct == 0);
     let sun = match longest(&day.windows).filter(worth_saying) {
         Some(window) => Some(Say::SunToday { window }),
-        // It names no date, so it is only true today. A day without sun needs no line if every day is like that.
-        None if no_sun && is_today && day.season != Season::Never => Some(Say::NoSunToday),
+        // A day without sun needs no line if every day is like that.
+        None if no_sun && day.season != Season::Never => Some(Say::NoSunOn { day: day.from }),
         None => None,
     };
     let seat = day.best_seat.map(|seat| Say::BestSeat { window: seat.window });
