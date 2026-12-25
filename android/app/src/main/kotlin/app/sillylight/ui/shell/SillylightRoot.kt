@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -101,7 +104,7 @@ private fun WithTabs(navigator: Navigator, content: @Composable () -> Unit) {
                         selected = tab == navigator.tab,
                         onClick = { navigator.show(tab) },
                         icon = { TabIcon(tab, navigator.tab) },
-                        label = { Text(stringResource(tab.label)) },
+                        label = { TabName(tab) },
                         railExpanded = false,
                     )
                 }
@@ -118,13 +121,14 @@ private fun WithTabs(navigator: Navigator, content: @Composable () -> Unit) {
                             selected = tab == navigator.tab,
                             onClick = { navigator.show(tab) },
                             icon = { TabIcon(tab, navigator.tab) },
-                            label = { Text(stringResource(tab.label)) },
+                            label = { TabName(tab) },
                         )
                     }
                 }
             },
         ) { bar ->
-            Box(Modifier.padding(bar).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) { content() }
+            // Only what the bar covers. The keyboard is taller, and a screen has to know about the rest of it.
+            Box(Modifier.padding(bar).consumeWindowInsets(bar)) { content() }
         }
     }
 }
@@ -133,6 +137,16 @@ private fun WithTabs(navigator: Navigator, content: @Composable () -> Unit) {
 @Composable
 private fun TabIcon(tab: Tab, selected: Tab) =
     Icon(painterResource(if (tab == selected) tab.selectedIcon else tab.icon), contentDescription = null)
+
+/** One word on one line. At double text on a small phone it grows only as far as there is room. */
+@Composable
+private fun TabName(tab: Tab) {
+    val size = LocalTextStyle.current.fontSize
+    Text(
+        stringResource(tab.label), Modifier.padding(horizontal = 2.dp),
+        autoSize = TextAutoSize.StepBased(size / 2, size, 0.5.sp), maxLines = 1,
+    )
+}
 
 /** The upper sky is always deep enough for white icons, whatever the system theme. */
 @Composable

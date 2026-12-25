@@ -32,6 +32,7 @@ import org.junit.Assert.assertEquals
 
 const val PHONE = "w411dp-h914dp-xhdpi"
 const val SMALL_PHONE = "w320dp-h640dp-xhdpi"
+const val SMALL_PHONE_ON_ITS_SIDE = "w640dp-h320dp-land-xhdpi"
 const val TABLET = "w1000dp-h800dp-mdpi"
 
 /** The sky over Greenwich at the time of the fixtures. */
@@ -75,6 +76,7 @@ fun SemanticsNodeInteractionsProvider.assertUsable() {
         val layouts = mutableListOf<TextLayoutResult>()
         val isText = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts) == true
         if (isText && layouts.any(::isCutOff)) faults += "cut off: ${layouts.first().layoutInput.text}"
+        if (isText) layouts.flatMap(::brokenWords).forEach { faults += "broken in two: $it" }
     }
     assertEquals("", faults.joinToString("\n"))
 }
@@ -82,6 +84,14 @@ fun SemanticsNodeInteractionsProvider.assertUsable() {
 /** Not `hasVisualOverflow`, which is also true for a short line in a wide space. */
 private fun isCutOff(text: TextLayoutResult) = text.didOverflowHeight || (0 until text.lineCount).any { line ->
     text.isLineEllipsized(line) || text.getLineRight(line) > text.size.width + 1 || text.getLineLeft(line) < -1
+}
+
+/** Words that did not fit on a line of their own. Longer ones, such as a web address, may have to break somewhere. */
+private fun brokenWords(text: TextLayoutResult): List<String> {
+    val all = text.layoutInput.text.text
+    return Regex("""\p{L}{1,14}""").findAll(all).filter { word ->
+        (0 until text.lineCount - 1).any { text.getLineEnd(it) in word.range.first + 1..word.range.last }
+    }.map { it.value }.toList()
 }
 
 /** Every text on the screen, in reading order. */

@@ -6,6 +6,7 @@ import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -13,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import app.sillylight.MainActivity
 import app.sillylight.app
@@ -20,6 +24,8 @@ import app.sillylight.container
 import app.sillylight.core.api.Pin
 import app.sillylight.core.store.Garden
 import app.sillylight.ui.PHONE
+import app.sillylight.ui.SMALL_PHONE
+import app.sillylight.ui.SMALL_PHONE_ON_ITS_SIDE
 import app.sillylight.ui.TABLET
 import app.sillylight.ui.assertUsable
 import app.sillylight.ui.photograph
@@ -90,6 +96,52 @@ class ShellTest {
         tab("Receipts").performClick()
         sees("The last fortnight here")
         compose.photograph("shell-wide-receipts")
+    }
+
+    @Test @Config(sdk = [36], qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun `the names of the tabs stay whole at double text`() {
+        sees(headline)
+        compose.photograph("shell-small-text-2x")
+        compose.assertUsable()
+        openSettings()
+        compose.onNodeWithText("Sources and licences").performScrollTo().performClick()
+        sees("Where the numbers now")
+        compose.assertUsable()
+    }
+
+    @Test @Config(sdk = [36], qualifiers = SMALL_PHONE_ON_ITS_SIDE, fontScale = 2f)
+    fun `every tab is in reach at double text on its side`() {
+        sees(headline)
+        compose.photograph("shell-side-text-2x")
+        compose.assertUsable()
+        for (name in listOf("Patch", "Moments", "Receipts", "Now")) tab(name).performClick().assertIsSelected()
+    }
+
+    /** What Android says when the keyboard or a bar covers part of the window. */
+    private fun cover(what: Int, by: Insets) {
+        val insets = WindowInsetsCompat.Builder().setInsets(what, by).setVisible(what, true).build()
+        compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, insets) }
+        compose.waitForIdle()
+    }
+
+    private fun list() = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+
+    /** The box for a postcode needs this. */
+    @Test fun `a list ends where the keyboard begins`() {
+        sees(headline)
+        tab("Receipts").performClick()
+        sees("The last fortnight here")
+        cover(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 900))
+        assertEquals(compose.activity.window.decorView.height - 900f, list().bottom, 1f)
+    }
+
+    /** The clock and the battery are white there, and the sheet can be as well. */
+    @Test fun `the sheet on Now stops below the clock`() {
+        sees(headline)
+        cover(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 90, 0, 0))
+        val place = compose.onNodeWithText("Royal Observatory, Greenwich").fetchSemanticsNode().boundsInRoot
+        assertTrue("$place", place.top >= 90f)
+        assertEquals(90f, list().top, 1f)
     }
 
     @Test fun `a tab keeps its place while you look at another`() {
