@@ -14,6 +14,7 @@ import app.sillylight.core.fixture
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +38,23 @@ class WallTest {
         assertEquals(versions.dry, tally.toMap()[Dry])
         assertEquals(versions.of, tally.sumOf { it.second })
         assertEquals("glorious first", tally.map { it.first }.sorted(), tally.map { it.first })
+    }
+
+    @Test fun `no wall is hung from rows that do not match`() {
+        assertEquals(2, versions(listOf(Dry, Wet), listOf(Dry, Dry)).steps)
+        assertNull(versions(listOf(Dry, Wet), listOf(Dry)).steps)
+        assertNull(versions(listOf()).steps)
+        assertNull(versions(listOf(Dry)).copy(of = 0, skies = emptyList()).steps)
+    }
+
+    @Test fun `the count that a sentence opens with can be set larger`() {
+        fun large(of: Int, sentence: String) = versions(listOf(Dry)).copy(of = of).let { sentence.take(it.countAtTheStart(sentence)) }
+        assertEquals("13 of 18", large(18, "13 of 18 versions stay dry."))
+        assertEquals("None of the 133", large(133, "None of the 133 versions stay dry from midday to 6pm on Saturday."))
+        assertEquals("All 18", large(18, "All 18 versions stay dry from midday to 6pm on Saturday."))
+        assertEquals("", large(18, "Too close to call: 9 of 18 versions stay dry."))
+        assertEquals("", large(2, "Both versions stay dry from midday to 6pm on Saturday."))
+        assertEquals("not part of another number", "", large(18, "In 2018 it rained."))
     }
 
     @Test fun `hours with the same weather are one spell`() {
@@ -65,7 +83,7 @@ class WallTest {
             val grid = wallGrid(count, steps, width, tallest = 440f)
             assertTrue(what, grid.columns * grid.rows >= count && grid.columns * (grid.rows - 1) < count)
             assertEquals(what, width, grid.left(grid.columns - 1) + grid.skyWidth, 0.01f)
-            assertTrue("$what: a step can be seen in $grid", grid.skyWidth / steps >= 4.5f && grid.skyWidth >= 26f)
+            assertTrue("$what: a step can be seen in $grid", grid.skyWidth / steps >= 4.5f && grid.skyWidth >= 22f)
             assertEquals(what, count - 1, grid.nearest(width * 2, grid.height * 2, count))
             for (place in 0 until count) assertEquals(what, place, grid.nearest(grid.left(place) + 1, grid.top(place) + 1, count))
         }

@@ -6,6 +6,8 @@
     <!-- Only asked for when somebody taps a button that needs it: rough for the forecast, exact for a pin in a garden. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Only asked for once somebody has saved a moment, and only if they say that they want to be told. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 

@@ -1,9 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="moments_none">You are not watching anything yet.</string>
-    <string name="moments_suggestions">Suggestions</string>
-    <string name="moments_unnamed">A moment</string>
+    <!-- Like "Fri 1 Jan, 12pm to 4pm" -->
     <string name="moments_span">%1$s, %2$s to %3$s</string>
-    <string name="moments_watch">Watch %1$s</string>
-    <string name="moments_stop">Stop watching %1$s</string>
+    <!-- A place that the phone has no name for -->
+    <string name="moments_cell">Near %1$.2f, %2$.2f</string>
+
+    <!-- The list -->
+    <string name="moments_suggestions">Suggestions</string>
+    <string name="moments_none">Pick a day that matters. We watch its forecast and tell you when it settles, and if it changes its mind.</string>
+    <string name="moments_next">Next up</string>
+    <string name="moments_watch">Watch it</string>
+    <string name="moments_change">Change it</string>
+    <string name="moments_another">Another day</string>
+    <string name="moments_over">Been and gone</string>
+    <plurals name="moments_in_days">
+        <item quantity="one">In %d day</item>
+        <item quantity="other">In %d days</item>
+    </plurals>
+
+    <!-- A new one -->
+    <string name="moments_new">Watch a moment</string>
+    <string name="moments_name">What is it? You can leave this empty</string>
+    <string name="moments_name_about">This stays on your phone.</string>
+    <string name="moments_day">Day</string>
+    <string name="moments_day_change">Change the day</string>
+    <string name="moments_day_done">Done</string>
+    <string name="moments_hours">Hours</string>
+    <string name="moments_hours_from_to">%1$s to %2$s</string>
+    <string name="moments_place">Place</string>
+    <string name="moments_place_change">Change the place</string>
+    <string name="moments_begun">That has already begun. Pick later hours or another day.</string>
+    <string name="moments_too_late">We can watch up to a year ahead. Pick an earlier day.</string>
+
+    <!-- One moment -->
+    <string name="moments_wall">%1$d versions of the forecast, each as a small sky, from grim to glorious. %2$s</string>
+    <string name="moments_wall_covers">Each sky shows %1$s to %2$s, because these forecasts come in steps of %3$d hours. They only tell us about rain, so there is no sun in them.</string>
+    <string name="moments_wall_covers_same">Each sky shows %1$s to %2$s. These forecasts only tell us about rain, so there is no sun in them.</string>
+    <string name="moments_wall_hint">Tap a sky for its hours.</string>
+    <string name="moments_version">Version %1$d of %2$d</string>
+    <string name="moments_version_previous">A grimmer version</string>
+    <string name="moments_version_next">A more glorious version</string>
+    <string name="moments_spell_dry">Dry from %1$s to %2$s.</string>
+    <string name="moments_spell_damp">Damp from %1$s to %2$s.</string>
+    <string name="moments_spell_wet">Wet from %1$s to %2$s.</string>
+    <string name="moments_spell_washout">A washout from %1$s to %2$s.</string>
+    <string name="moments_spell_unknown">Unknown from %1$s to %2$s.</string>
+    <string name="moments_tally_dry">%1$d dry</string>
+    <string name="moments_tally_damp">%1$d damp</string>
+    <string name="moments_tally_wet">%1$d wet</string>
+    <string name="moments_tally_washout">%1$d washed out</string>
+    <string name="moments_tally_unknown">%1$d with hours missing</string>
+    <string name="moments_chance">Our own chance of it staying dry: %1$d%%.</string>
+    <string name="moments_before">It was %1$d of %2$d when you last looked.</string>
+    <string name="moments_no_wall">The wall of versions goes up here when we have them.</string>
+    <string name="moments_look_again">We look again at %1$s.</string>
+    <string name="moments_look_again_day">We look again on %1$s at %2$s.</string>
+    <string name="moments_looking_now">We are having another look now.</string>
+    <string name="moments_story">What we have said so far</string>
+    <string name="moments_story_when">%1$s, %2$s</string>
+    <string name="moments_gone">You are not watching this any more.</string>
+    <plurals name="moments_nights">
+        <item quantity="one">%d night to go</item>
+        <item quantity="other">%d nights to go</item>
+    </plurals>
+    <string name="moments_nights_about">Until our first look. Every moon is one night of the wait, as it will be. The ring is tonight.</string>
+
+    <string name="moments_stop">Stop watching</string>
+    <string name="moments_stop_question">Stop watching this?</string>
+    <string name="moments_stop_about">We forget it, here and on our server.</string>
+
+    <!-- Asking for notifications -->
+    <string name="moments_news">Shall we tell you?</string>
+    <string name="moments_news_about">At most three notifications for each moment: when the forecast settles, if it changes its mind, and our final answer. None at night, unless it cannot wait.</string>
+    <string name="moments_news_yes">Tell me</string>
+    <string name="moments_news_no">Not now</string>
+    <string name="moments_news_off">Notifications are off, so look here for news.</string>
+    <string name="moments_news_settings">Notification settings</string>
 </resources>

@@ -16,6 +16,18 @@ val SmallSky.worst: SkyStep
         return if (worstKnown == null || worstKnown == SkyStep.Dry && SkyStep.Unknown in this) SkyStep.Unknown else worstKnown
     }
 
+/** How many steps every sky has. Null when there is nothing to hang: no skies, or rows that do not match. */
+val Versions.steps: Int? get() = skies.map { it.size }.distinct().singleOrNull()?.takeIf { it > 0 }
+
+/**
+ * How much of a sentence about these versions is the count it opens with, like "13 of 18" or "None of the 18", so that
+ * it can be set larger. 0 when it opens with something else.
+ */
+fun Versions.countAtTheStart(sentence: String): Int {
+    val end = Regex("""\b$of\b""").find(sentence)?.range?.endInclusive ?: return 0
+    return if (end < LONGEST_COUNT) end + 1 else 0
+}
+
 /** How many versions there are of each kind, glorious first and those we know too little about last. */
 fun Versions.tally(): List<Pair<SkyStep, Int>> = skies.groupingBy { it.worst }.eachCount().toList().sortedBy { it.first }
 
@@ -81,9 +93,12 @@ fun wallGrid(count: Int, steps: Int, width: Float, tallest: Float): WallGrid {
     }
     val most = ((width + gap) / (narrowest + gap)).toInt().coerceIn(1, count.coerceAtLeast(1))
     val first = (1..most).firstOrNull { grid(it).height <= tallest } ?: most
-    // A full last row looks meant, so take one of the next two if it gives that.
-    return grid((first..minOf(first + 2, most)).firstOrNull { count % it == 0 } ?: first)
+    // A last row that is full, or nearly, looks meant, so see if one of the next two gives that.
+    return grid((first..minOf(first + 2, most)).maxBy { columns -> (count - 1).mod(columns) / (columns - 1f).coerceAtLeast(1f) })
 }
 
-private const val NARROWEST = 26f
+/** "None of the 133" */
+private const val LONGEST_COUNT = 15
+
+private const val NARROWEST = 22f
 private const val NARROWEST_STEP = 4.5f

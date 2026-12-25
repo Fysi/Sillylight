@@ -12,12 +12,14 @@ import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.Moments
 import app.sillylight.core.api.Suggestion
 import app.sillylight.core.api.Suggestions
+import app.sillylight.core.install.MomentLabel
 import app.sillylight.core.install.asked
 import app.sillylight.core.load.Screen
 import app.sillylight.ui.Dressed
 import app.sillylight.ui.PHONE
 import app.sillylight.ui.SERVER_ERROR
 import app.sillylight.ui.SMALL_PHONE
+import app.sillylight.ui.TABLET
 import app.sillylight.ui.assertUsable
 import app.sillylight.ui.await
 import app.sillylight.ui.fixture
@@ -27,6 +29,7 @@ import app.sillylight.ui.settings.SettingsViewModel
 import app.sillylight.ui.stale
 import app.sillylight.ui.texts
 import kotlin.time.Duration.Companion.days
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,12 +47,15 @@ class MomentsTest {
 
     private val moments get() = fixture(Moments.serializer(), "moments")
     private val suggestions get() = fixture(Suggestions.serializer(), "suggestions")
-    private val good get() = MomentsState(fresh(moments), fresh(suggestions), mapOf(moments.moments[0].asked to "Barbecue"))
+    private val good get() = MomentsState(fresh(moments), fresh(suggestions), mapOf(moments.moments[0].asked to MomentLabel("Barbecue", "Royal Observatory, Greenwich")))
 
     @Composable
-    private fun Moments(state: MomentsState, onWatch: (Suggestion) -> Unit = {}, onStop: (String) -> Unit = {}) = Dressed {
-        MomentsScreen(state, onRefresh = {}, onWatch, onStop, onSettings = {})
-    }
+    private fun Moments(
+        state: MomentsState,
+        onOpen: (String) -> Unit = {},
+        onWatch: (Suggestion) -> Unit = {},
+        onChange: (LocalDate?) -> Unit = {},
+    ) = Dressed { MomentsScreen(state, onRefresh = {}, onOpen, onWatch, onChange, onSettings = {}) }
 
     // Pictures.
 
@@ -62,31 +68,41 @@ class MomentsTest {
 
     @Test fun offline() = picture("moments-offline", good.copy(moments = stale(moments)))
 
+    @Test fun nothing() = picture("moments-none", good.copy(moments = fresh(Moments(emptyList()))))
+
+    @Test @Config(qualifiers = TABLET) fun tablet() = picture("moments-tablet", good)
+
     @Test fun failed() = picture("moments-failed", MomentsState(Screen.Failed(SERVER_ERROR), Screen.Failed(SERVER_ERROR)))
 
     private fun picture(name: String, state: MomentsState) {
         compose.setContent { Moments(state) }
+        compose.letThemPaint()
         compose.photograph(name)
         compose.assertUsable()
     }
 
     // What it says.
 
-    @Test fun `each button does its own thing`() {
+    @Test fun `each tap does its own thing`() {
+        val opened = mutableListOf<String>()
         val watched = mutableListOf<String>()
-        val stopped = mutableListOf<String>()
-        compose.setContent { Moments(good, { watched += it.name }, { stopped += it }) }
-        compose.onNodeWithText("Stop watching A moment").performScrollTo().performClick()
-        compose.onNodeWithText("Watch Easter Monday").performScrollTo().performClick()
-        assertEquals(listOf("example-2"), stopped)
-        assertEquals(listOf("Easter Monday"), watched)
+        val changed = mutableListOf<LocalDate?>()
+        compose.setContent { Moments(good, { opened += it }, { watched += it.name }, { changed += it }) }
+        compose.onNodeWithText("Barbecue").performScrollTo().performClick()
+        compose.onNodeWithText("Mon 29 Mar, 9am to 5pm").performScrollTo().performClick()
+        assertEquals(listOf("example-1", "example-2"), opened)
+        compose.onNodeWithText("Watch it").performScrollTo().performClick()
+        assertEquals(listOf("New Year's Day"), watched)
+        for (text in listOf("Change it", "Early May bank holiday", "Another day")) compose.onNodeWithText(text).performScrollTo().performClick()
+        assertEquals(listOf(LocalDate(2027, 1, 1), LocalDate(2027, 5, 3), null), changed)
     }
 
     @Test fun `a suggestion that has begun is gone, and yesterday's answer too`() {
         compose.setContent { Moments(good.copy(moments = stale(moments, 8.days), suggestions = stale(suggestions, 8.days))) }
         val texts = compose.texts()
-        assertTrue("$texts", texts.none { it == "Watch New Year's Day" } && "Watch Easter Monday" in texts)
+        assertTrue("$texts", "New Year's Day" !in texts && "Early May bank holiday" in texts)
         assertTrue("$texts", moments.moments.flatMap { it.lines }.none { it.text in texts })
+        assertTrue("$texts", "Been and gone" in texts)
     }
 
     // Where it comes from.
@@ -99,7 +115,7 @@ class MomentsTest {
         model.watch(suggestions.suggestions[0])
         val state = model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 2 }
         assertEquals(listOf("POST /v1/installs", "POST /v1/moments", "GET /v1/moments"), app.fixtures.asked.drop(1))
-        assertEquals(listOf("New Year's Day"), state.names.values.toList())
+        assertEquals(listOf(MomentLabel("New Year's Day", "Royal Observatory, Greenwich")), state.labels.values.toList())
     }
 
     @Test fun `after deleting my data an open screen has nothing left to show`() {
@@ -111,7 +127,7 @@ class MomentsTest {
         settings.deleteMyData()
         settings.deletion.await("the end of it") { it == Deletion.Done }
         val state = model.state.await("nothing") { (it.moments as? Screen.Fresh)?.value?.moments?.isEmpty() == true }
-        assertTrue(state.names.isEmpty())
+        assertTrue(state.labels.isEmpty())
     }
 
     @Test fun `a tap that does not work says why`() {
@@ -119,8 +135,8 @@ class MomentsTest {
         model.state.await("nothing yet") { it.moments is Screen.Fresh }
         app.fixtures.brokenWith = 0
         model.watch(suggestions.suggestions[0])
-        val state = model.state.await("a problem") { it.problem != null }
-        assertEquals(ApiError.Offline, state.problem)
-        assertTrue(state.names.isEmpty())
+        val state = model.state.await("a problem") { it.saving is Saving.Failed }
+        assertEquals(Saving.Failed(ApiError.Offline), state.saving)
+        assertTrue(state.labels.isEmpty())
     }
 }

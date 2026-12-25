@@ -61,19 +61,22 @@ class SmallSkyPainter(private val covers: Window, private val cell: CellPoint, p
     /** What falls in [step] is drawn over the picture, because it moves. */
     fun look(sky: SmallSky, step: Int): StepLook = looks[step].getValue(sky[step])
 
-    /** Opaque 0xAARRGGBB, row by row. Skies with the same weather and another [seed] have other clouds. */
+    /** Opaque 0xAARRGGBB, row by row. Skies with the same weather and another [seed] have other clouds and hills. */
     fun paint(sky: SmallSky, seed: Int): IntArray {
         val pixels = IntArray(width * height)
         for (x in 0 until width) {
             val look = blended(sky, x)
             val unknown = sky[(x * steps / width).coerceAtMost(steps - 1)] == SkyStep.Unknown
             val cloudEnd = look.cloudDepth * (0.72 + 0.5 * billow((x + 0.5) / height, seed))
+            val land = 1.0 - 0.07 - 0.09 * billow((x + 0.5) / height * 0.45, seed + 5)
             for (y in 0 until height) {
                 val down = (y + 0.5) / height
                 var colour = look.high.mix(look.low, ramp(down, 0.05, 1.0))
                 // Lighter towards its belly, so that it has a shape and is not a lid.
                 val cloud = look.cloud.scale(0.62 + 0.45 * (down / cloudEnd.coerceAtLeast(0.01)).coerceAtMost(1.0))
                 colour = colour.mix(cloud, 1.0 - ramp(down, cloudEnd - 0.05, cloudEnd + 0.05))
+                // Some land to rain on, or a clear sky would be a coloured button.
+                if (!unknown) colour = colour.mix(look.low.scale(0.3), ramp(down, land - 0.02, land + 0.02))
                 // Hatched, as on any map with a gap in it.
                 if (unknown && (x + y).mod(12) < 3) colour = colour.scale(0.55)
                 pixels[y * width + x] = colour.toArgb()

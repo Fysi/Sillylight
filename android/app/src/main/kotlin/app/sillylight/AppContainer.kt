@@ -10,10 +10,12 @@ import app.sillylight.core.api.Reply
 import app.sillylight.core.install.Install
 import app.sillylight.core.install.MomentLabels
 import app.sillylight.core.load.Loader
+import app.sillylight.core.receipts.Answered
 import app.sillylight.core.store.FileCache
 import app.sillylight.core.store.Kept
 import app.sillylight.core.store.Settings
 import app.sillylight.core.store.Whereabouts
+import app.sillylight.work.MomentWatch
 import java.io.File
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +53,8 @@ class AppContainer(context: Context, backend: Backend) {
     val replies = FileCache(File(private, "replies"))
 
     val loader = Loader(replies, clock)
+    val watch = MomentWatch(context, clock, install, replies, loader, labels, settings, File(private, "following.json"))
+    val answered = Kept(File(private, "answered.json"), Answered.serializer(), Answered())
 
     /** Here and not in the settings, because on a slow line people leave those before the server has answered. */
     val deletion = MutableStateFlow<Deletion>(Deletion.NotAsked)
@@ -67,9 +71,12 @@ class AppContainer(context: Context, backend: Backend) {
         toTheEnd.launch {
             whereabouts.forget()
             labels.forget()
+            watch.forget()
+            answered.forget()
             withContext(Dispatchers.IO) { replies.clear() }
             val reply = install.forget()
             // Again, for open screens and for answers that were on their way when we began.
+            watch.forget()
             loader.forgetAll()
             deletion.value = when (reply) {
                 is Reply.Ok -> Deletion.Done

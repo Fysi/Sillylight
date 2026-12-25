@@ -3,6 +3,7 @@ package app.sillylight
 import android.content.res.AssetManager
 import app.sillylight.core.api.httpClient
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -20,6 +21,9 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 class Fixtures(private val assets: AssetManager) {
     /** Set to answer everything with this status, or with 0 to answer nothing. */
     @Volatile var brokenWith: Int? = null
+
+    /** Answers a route, like "GET /v1/moments", with this instead of its file. */
+    val instead: MutableMap<String, String> = ConcurrentHashMap()
 
     /** Like "GET /v1/forecast", oldest first. */
     val asked: MutableList<String> = CopyOnWriteArrayList()
@@ -42,6 +46,7 @@ class Fixtures(private val assets: AssetManager) {
         val status = brokenWith
         if (status == 0) throw IOException("no signal")
         if (status != null) return response(request, status, """{"type": "about:blank", "title": "Broken", "status": $status, "code": "internal"}""")
+        instead[route]?.let { return response(request, 200, it) }
         val name = when (route) {
             "GET /v1/forecast" -> "forecast"
             "GET /v1/outlook" -> "outlook"

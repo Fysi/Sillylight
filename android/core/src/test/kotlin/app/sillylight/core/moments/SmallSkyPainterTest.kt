@@ -43,7 +43,7 @@ class SmallSkyPainterTest {
     private fun SmallSkyPainter.brightness(sky: SmallSky, from: Double, to: Double): Double {
         val pixels = paint(sky, seed = 1)
         val columns = (width * from).toInt() until (width * to).toInt()
-        return columns.map { x -> Rgb.srgb(pixels[(height - 1) * width + x]).luminance }.average()
+        return columns.map { x -> Rgb.srgb(pixels[height * 3 / 4 * width + x]).luminance }.average()
     }
 
     @Test fun `each step is painted where its hours are`() {
@@ -61,7 +61,7 @@ class SmallSkyPainterTest {
 
     @Test fun `a gap is hatched and nothing else is`() {
         val painter = SmallSkyPainter(day, greenwich, steps = 2, dark = false)
-        fun row(sky: SmallSky) = painter.paint(sky, 0).slice(painter.width * (painter.height - 1) until painter.width * painter.height)
+        fun row(sky: SmallSky) = painter.paint(sky, 0).slice(painter.width * (painter.height * 3 / 4) until painter.width * (painter.height * 3 / 4 + 1))
         fun jumps(pixels: List<Int>) = pixels.zipWithNext().count { (a, b) -> Rgb.srgb(a).contrastWith(Rgb.srgb(b)) > 1.4 }
         assertTrue(jumps(row(listOf(Unknown, Unknown))) >= 4)
         for (sky in listOf(listOf(Dry, Dry), listOf(Damp, Wet), listOf(Wet, Dry))) assertEquals("$sky", 0, jumps(row(sky)))

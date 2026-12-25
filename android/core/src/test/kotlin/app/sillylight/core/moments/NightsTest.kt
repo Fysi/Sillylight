@@ -27,4 +27,9 @@ class NightsTest {
         assertEquals("a late server", 0, moonsUntil(FIXTURE_NOW - 3.days, FIXTURE_NOW, london).size)
         assertEquals(1, moonsUntil(Instant.parse("2026-12-25T14:00:00Z"), FIXTURE_NOW, LocalTimes("Australia/Sydney")).size)
     }
+
+    @Test fun `moons and words can be read on the night sky`() = with(NightPalette) {
+        for (sky in listOf(high, low)) assertTrue("${moon.contrastWith(sky)}", moon.contrastWith(sky) >= 7.0)
+        assertTrue("a new moon is dark, not lit", moon.contrastWith(earthshine) >= 7.0)
+    }
 }

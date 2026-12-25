@@ -1,6 +1,7 @@
 package app.sillylight.core.moments
 
 import app.sillylight.core.FIXTURE_NOW
+import app.sillylight.core.api.CellPoint
 import app.sillylight.core.api.Suggestions
 import app.sillylight.core.api.Window
 import app.sillylight.core.api.decodeOrNull
@@ -42,6 +43,33 @@ class HoursTest {
             assertTrue("$day $from to $to is $hours", hours in 1.hours..24.hours)
             assertEquals("whole", 0L, window.from.epochSeconds % 3600 + window.to.epochSeconds % 3600)
         }
+    }
+
+    @Test fun `moving one end takes the other along when it must`() {
+        val day = DayAndHours(LocalDate(2026, 12, 31), 20, 26)
+        fun DayAndHours.hours() = from to to
+        assertEquals(10 to 26, day.startingAt(10).hours())
+        assertEquals("no longer than a day", 0 to 24, day.startingAt(0).hours())
+        assertEquals("never empty", 23 to 26, day.startingAt(30).hours())
+        assertEquals(22 to 23, DayAndHours(day.date, 9, 17).startingAt(22).hours())
+        assertEquals(20 to 21, day.endingAt(21).hours())
+        assertEquals(4 to 5, day.endingAt(5).hours())
+        assertEquals(6 to 30, DayAndHours(day.date, 0, 17).endingAt(30).hours())
+        assertEquals(0 to 1, day.endingAt(-1).hours())
+        for (hour in -1..31) { day.startingAt(hour); day.endingAt(hour) }
+    }
+
+    @Test fun `the light tells noon from midnight`() {
+        val light = daylight(LocalDate(2027, 1, 1), CellPoint(51.48, 0.0), london, dark = false)
+        assertEquals(31, light.size)
+        assertTrue(light[12].luminance > 5 * light[24].luminance && light[0].luminance < light[9].luminance)
+    }
+
+    @Test fun `a day of their own starts as the next Saturday that can still be watched`() {
+        fun after(at: String) = nextSaturday(Instant.parse(at), london).toString()
+        assertEquals("tomorrow", "2026-12-26", after("2026-12-25T09:12:00Z"))
+        assertEquals("today has begun", "2027-01-02", after("2026-12-26T09:12:00Z"))
+        assertEquals("2027-01-02", after("2026-12-27T09:12:00Z"))
     }
 
     @Test fun `only what is to come within a year can be watched`() {

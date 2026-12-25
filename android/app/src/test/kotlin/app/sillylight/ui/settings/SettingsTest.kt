@@ -26,6 +26,7 @@ import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Reply
 import app.sillylight.core.api.RequestNote
 import app.sillylight.core.api.Suggestions
+import app.sillylight.core.install.MomentLabel
 import app.sillylight.core.store.Garden
 import app.sillylight.core.store.Settings
 import app.sillylight.core.store.Whereabouts
@@ -118,7 +119,7 @@ class SettingsTest {
     private fun fillThePhone() = runBlocking {
         val patch = (fixture(PatchReply.serializer(), "patch") as PatchReply.Ready).patch
         assertTrue(container.whereabouts.update { it.copy(garden = Garden(Pin(51.4779, -0.0015), patch = patch)) })
-        assertTrue(container.labels.name(moment, "Barbecue"))
+        assertTrue(container.labels.name(moment, MomentLabel("Barbecue", place = null)))
         assertTrue(container.install.watch(moment) is Reply.Ok)
         assertTrue(container.replies.save("forecast", app.fixtures.reply("forecast"), Fixtures.NOW))
     }
