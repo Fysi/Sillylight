@@ -579,6 +579,21 @@ class NowTest {
         assertEquals(listOf("garden", "welcomed"), knocks.heard)
     }
 
+    @Test fun `on a serious day they find the same at the end, without the joke`() {
+        val receipts = fixture(Receipts.serializer(), "receipts")
+        var state by mutableStateOf(everything.copy(forecast = fresh(serious), fortnight = fresh(receipts)))
+        compose.setContent { Now(state, knocks = knocks) }
+        compose.onNode(hasScrollAction()).performScrollToIndex(1)
+        val texts = texts()
+        val order = listOf("Next hours", "Next days", receipts.score!!.plain, "About these numbers").map(texts::indexOf)
+        assertEquals("$texts", order.filter { it >= 0 }.sorted(), order)
+        compose.onNodeWithText("Find your garden").performScrollTo().performClick()
+        assertEquals(listOf("garden"), knocks.heard)
+        state = state.copy(fortnight = null)
+        compose.waitForIdle()
+        doesNotRead("Find your garden")
+    }
+
     @Test fun `the picture of the fortnight is there in words, day by day`() {
         val receipts = fixture(Receipts.serializer(), "receipts")
         show(everything.copy(fortnight = fresh(receipts)))

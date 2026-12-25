@@ -84,6 +84,7 @@ internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
                         }
                         Part(state.answers) { AnswerList(it) }
                         Part(state.outlook) { AfterThat(it, state.forecast, state.place.cell) }
+                        state.fortnight?.let { Fortnight(it, doors) }
                         About(state, sky, doors)
                     }
                 }
