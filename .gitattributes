@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.nc binary
+*.tif binary
+*.bin binary
+*.png binary
+*.jar binary
+fixtures/recorded/** -text
+api/openapi.json linguist-generated

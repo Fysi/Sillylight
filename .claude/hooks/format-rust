@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Format the Rust file Claude just edited. Goes through stdin so rustfmt can't follow
+# `mod` lines into files other agents are editing.
+f=$(jq -r '.tool_input.file_path // empty')
+[[ $f == *.rs && -f $f ]] || exit 0
+if out=$(rustfmt --edition 2024 <"$f" 2>/dev/null); then
+  [[ $out == "$(cat "$f")" ]] || printf '%s\n' "$out" >"$f"
+else
+  rustfmt --edition 2024 <"$f" 2>&1 >/dev/null | head -12 >&2
+  exit 2
+fi

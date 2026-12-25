@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# The one check that agents and CI share.
+# Usage: ./verify [all|api|android|secrets] [--quick] [--bless] [--strict]
+#   --quick   skip the wasm build and Worker tests, fewer property-test cases
+#   --bless   rewrite api/openapi.json and accept snapshots, then read the diff
+#   --strict  a skipped check is a failure (always on in CI)
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+root=$PWD scope=all quick='' bless='' strict=${CI:+1} failed='' skipped=''
+for a in "$@"; do
+  case $a in
+    all | api | android | secrets) scope=$a ;;
+    --quick) quick=1 ;; --bless) bless=1 ;; --strict) strict=1 ;;
+    *) sed -n '3,6p' "$0"; exit 64 ;;
+  esac
+done
+
+run() { # label, command...: one line when it passes, the end of the output when it fails
+  local label=$1 out start=$SECONDS
+  shift
+  if out=$("$@" 2>&1); then
+    echo "ok    $label $((SECONDS - start))s"
+  else
+    echo "ERROR $label $((SECONDS - start))s: $*"
+    tail -n "${VERIFY_LINES:-60}" <<<"$out"
+    failed+=" $label"
+  fi
+}
+skip() { echo "SKIP  $1: $2"; skipped+=" $1"; }
+
+openapi_check() { diff -u openapi.json <(cargo run -q --locked -p sl-api --bin openapi); }
+openapi_bless() { local new; new=$(cargo run -q --locked -p sl-api --bin openapi) && printf '%s\n' "$new" >openapi.json; }
+migrations_unchanged() { # a migration on main may already have run in production
+  git rev-parse -q --verify origin/main >/dev/null || { echo "origin/main is not fetched"; return 1; }
+  local edited
+  edited=$(git diff --name-only --diff-filter=MDR origin/main -- worker/migrations)
+  [[ -z $edited ]] || { echo "add a new migration instead of changing: $edited"; return 1; }
+}
+
+api() {
+  [[ -f $root/api/Cargo.toml ]] || { skip api "no Rust workspace yet"; return; }
+  cd "$root/api" || return
+  export INSTA_UPDATE=no
+  [[ -z $bless ]] || INSTA_UPDATE=always
+  [[ -z $quick ]] || export PROPTEST_CASES=32
+  run fmt cargo fmt --all --check
+  run clippy cargo clippy --locked --all-targets --message-format short -- -D warnings
+  run test cargo test --locked --quiet
+  if [[ -n $bless ]]; then run openapi openapi_bless; else run openapi openapi_check; fi
+  run migrations migrations_unchanged
+  if [[ -n $quick ]]; then
+    skip wasm "--quick"
+    skip worker "--quick"
+  elif rustup target list --installed | grep -qx wasm32-unknown-unknown; then
+    run wasm cargo clippy --locked -p sl-worker --target wasm32-unknown-unknown --message-format short -- -D warnings
+    if [[ -d worker/node_modules ]]; then run worker npm --prefix worker test --silent
+    else skip worker "run: npm --prefix api/worker ci"; fi
+  else
+    skip wasm "run: rustup target add wasm32-unknown-unknown"
+    skip worker "needs the wasm target"
+  fi
+  cd "$root" || return
+}
+android() {
+  [[ -x $root/android/gradlew ]] || { skip android "no Android project yet"; return; }
+  if [[ -n ${ANDROID_HOME:-} ]]; then
+    run android android/gradlew -p android --console=plain --quiet check assembleDebug assembleRelease
+  else
+    skip android "set ANDROID_HOME to an installed Android SDK"
+  fi
+}
+
+run secrets scripts/scan-secrets
+case $scope in all) api; android ;; api) api ;; android) android ;; esac
+
+[[ -z $failed ]] || { echo "verify: FAILED:$failed"; exit 1; }
+[[ -z $skipped ]] || { echo "verify: the rest passed, NOT CHECKED:$skipped"; [[ -z $strict ]]; exit; }
+echo "verify: passed"
