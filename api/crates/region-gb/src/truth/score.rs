@@ -1,16 +1,20 @@
 //! Compares the forecast of the evening before with what fell.
 //!
 //! **What is compared.** The 12 hours from 08:00 local time, on every day and at every place. It counts as rain when at
-//! least 0.2 mm fell. That is one tip of a gauge, so the gauge answers exactly the question that the forecast was
-//! asked, and the forecast's chance for 0.2 mm lies on a line between its published ones for 0.1 and 0.25 mm.
+//! least 0.2 mm fell, which is one tip of a gauge. The forecast's chance for 0.2 mm lies on a line between its published
+//! ones for 0.1 and 0.25 mm.
+//!
+//! **One tip is not always rain.** On 18 to 24 December 2026, 56 of 1,618 gauge windows had a single tip where the radar
+//! saw nothing. Of those, 41 came between 08:00 and 12:00, as dew or melting frost would. They count as rain here, because
+//! leaving out only such windows would make the score look better than we can prove.
 //!
 //! **Who says what happened** is settled without looking at how much fell. A site belongs to its nearest gauge within
 //! 5 km. If that gauge missed too many minutes, the day is undecided even when it caught rain: counting only the wet
 //! ones among such days would make every forecast look too dry. The radar speaks for a site without a gauge that worked.
 //!
-//! **What the radar may say.** Only that it rained. On 18 to 24 December 2026 we compared it with 1,624 gauge windows:
-//! * where it saw nothing at all in 12 hours, the gauge had tipped in 69 of 446 windows, 15%;
-//! * where it saw at least [`RADAR_WET_MM`], the gauge had tipped in 747 of 781, 96%. That finds 73% of wet windows.
+//! **What the radar may say.** Only that it rained. In the same 1,618 windows:
+//! * where it saw nothing at all in 12 hours, the gauge had tipped in 68 of 441 windows, 15%;
+//! * where it saw at least [`RADAR_WET_MM`], the gauge had tipped in 752 of 786, 96%. That finds 74% of wet windows.
 //!
 //! Only gauges count towards the region's score, because the radar would add wet days and no dry ones.
 
