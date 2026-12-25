@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sillylight API",
-    "description": "Weather that says how sure it is. Times are UTC. Places are rounded to 0.01 degrees; an exact position goes only in the body of a patch request, is used once and is not kept. Every data response credits its sources, and clients must show those credits.",
+    "description": "Weather that says how sure it is. Times are UTC. Places are rounded to 0.01 degrees; an exact position goes only in the body of a patch request, is used once and is not kept. Every data response credits its sources, and clients must show those credits. Sentences hold until the next local midnight unless `valid_until` says otherwise; after that, show the numbers and their age. Within v1, responses may gain fields, enum values and union tags. Clients must ignore the ones they do not know, including inside lists.",
     "license": {
       "name": ""
     },
@@ -302,7 +302,7 @@
             }
           },
           "5XX": {
-            "description": "Something broke",
+            "description": "Something broke, or today's allowance is used up",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -426,7 +426,7 @@
         "tags": [
           "moments"
         ],
-        "summary": "Watch a time and place.",
+        "summary": "Watch a time and place. Safe to repeat: the same request gets the same moment.",
         "operationId": "create",
         "parameters": [
           {
@@ -463,6 +463,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "Already watching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moment"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Watching",
             "content": {
@@ -790,7 +800,7 @@
             }
           },
           "5XX": {
-            "description": "No outlook is available, or today's allowance is used up",
+            "description": "No outlook is available, today's allowance is used up, or it is being fetched",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1323,7 +1333,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Window",
-                "description": "The time it is about."
+                "description": "The time it is about. Null whenever `line` is."
               },
               {
                 "type": "null"
@@ -1343,7 +1353,10 @@
       "Answers": {
         "type": "object",
         "required": [
+          "time_zone",
           "mood",
+          "oldest_at",
+          "calibrated",
           "answers",
           "sources"
         ],
@@ -1355,14 +1368,25 @@
             },
             "description": "One of each kind, in the order to show them."
           },
+          "calibrated": {
+            "type": "boolean",
+            "description": "False when a raw model stands in for the usual forecast."
+          },
           "mood": {
             "$ref": "#/components/schemas/Mood"
+          },
+          "oldest_at": {
+            "$ref": "#/components/schemas/Utc",
+            "description": "When the oldest forecast input behind them was made."
           },
           "sources": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Source"
             }
+          },
+          "time_zone": {
+            "type": "string"
           }
         }
       },
@@ -1478,7 +1502,7 @@
           "issued_at",
           "event",
           "said_pct",
-          "measured_by",
+          "pending",
           "replayed"
         ],
         "properties": {
@@ -1495,13 +1519,25 @@
               "boolean",
               "null"
             ],
-            "description": "Null when the measurements were not good enough to tell. Never count those either way."
+            "description": "Null while `pending`, and when the measurements were not good enough to tell. Never count those either way."
           },
           "issued_at": {
             "$ref": "#/components/schemas/Utc"
           },
           "measured_by": {
-            "$ref": "#/components/schemas/MeasuredBy"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MeasuredBy",
+                "description": "Null when nothing measured it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "Still waiting for the measurements."
           },
           "replayed": {
             "type": "boolean",
@@ -1597,6 +1633,7 @@
           "calibrated",
           "mood",
           "headline",
+          "valid_until",
           "beside",
           "warnings",
           "days",
@@ -1682,6 +1719,21 @@
             "type": "string",
             "description": "For showing local times."
           },
+          "track_record": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Sentence",
+                "description": "How calls like this one turned out. Link it to the receipts. Null until there are enough days."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid_until": {
+            "$ref": "#/components/schemas/Utc",
+            "description": "After this the sentences may be wrong. Show the hours and their age instead."
+          },
           "warnings": {
             "$ref": "#/components/schemas/Warnings"
           }
@@ -1691,6 +1743,7 @@
         "type": "object",
         "description": "One day in one patch.",
         "required": [
+          "time_zone",
           "mood",
           "from",
           "lit_pct",
@@ -1707,12 +1760,19 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Seat",
-                "description": "Where to put the chair."
+                "description": "Where to put the chair. Null when `mood` is `hazard`: nobody should be sitting out."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "calibrated": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "False when a raw model stands in for the usual forecast."
           },
           "from": {
             "$ref": "#/components/schemas/Utc",
@@ -1748,6 +1808,17 @@
           "mood": {
             "$ref": "#/components/schemas/Mood"
           },
+          "oldest_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "When the oldest forecast input behind `clear_pct` was made. Null without a forecast."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "season": {
             "$ref": "#/components/schemas/Season"
           },
@@ -1761,6 +1832,9 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "time_zone": {
+            "type": "string"
           },
           "windows": {
             "type": "array",
@@ -1827,7 +1901,7 @@
       },
       "Hour": {
         "type": "object",
-        "description": "Amounts and chances cover the hour from `at`. The rest is for `at` itself. Null means not known.",
+        "description": "Amounts, chances and gusts cover the hour from `at`. The rest is for `at` itself. Null means not known.",
         "required": [
           "at"
         ],
@@ -1977,6 +2051,7 @@
           "radar",
           "warnings",
           "outlook",
+          "versions",
           "patch"
         ]
       },
@@ -2128,12 +2203,15 @@
         "required": [
           "id",
           "cell",
+          "time_zone",
           "window",
           "kind",
+          "mood",
           "state",
           "next_look_at",
           "lines",
           "notices",
+          "missing",
           "sources"
         ],
         "properties": {
@@ -2184,6 +2262,16 @@
               }
             ]
           },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input"
+            },
+            "description": "What the last look should have had and did not. Say so: it is not the same as being too far ahead."
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
           "next_look_at": {
             "$ref": "#/components/schemas/Utc"
           },
@@ -2192,7 +2280,7 @@
             "items": {
               "$ref": "#/components/schemas/Notice"
             },
-            "description": "At most three in a moment's life. Show each once; `kind` and `at` together identify it."
+            "description": "At most three in a moment's life, oldest first and only ever added to. Remember how many you have shown and\nshow the rest, each once."
           },
           "sources": {
             "type": "array",
@@ -2203,11 +2291,14 @@
           "state": {
             "$ref": "#/components/schemas/MomentState"
           },
+          "time_zone": {
+            "type": "string"
+          },
           "versions": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Versions",
-                "description": "The day as each forecast version sees it. Null until it comes into range."
+                "description": "The day as each forecast version sees it. Null until it comes into range, and when `missing` says so."
               },
               {
                 "type": "null"
@@ -2266,7 +2357,7 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "Shown once. Keep it on the phone and send it as `Authorization: Bearer`."
+            "description": "Shown once. Keep it on the phone and send it as `Authorization: Bearer`. Ask for a new one if it is ever\nrefused with 401: tokens that never watched or reported anything are deleted after 30 days."
           }
         }
       },
@@ -2379,7 +2470,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Sentence",
-                "description": "Where it disagrees with the forecast for the same hours."
+                "description": "Where it disagrees with the forecast for the same hours. Two numbers side by side, each with its credit."
               },
               {
                 "type": "null"
@@ -2468,6 +2559,7 @@
           "version",
           "made_at",
           "survey",
+          "sources",
           "standing_on",
           "coverage_pct",
           "points"
@@ -2495,6 +2587,13 @@
               "$ref": "#/components/schemas/PatchPoint"
             },
             "description": "The middle first."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "description": "Everything that went into it, the survey under the pin first."
           },
           "standing_on": {
             "$ref": "#/components/schemas/StandingOn"
@@ -2665,6 +2764,17 @@
             "$ref": "#/components/schemas/CellPoint",
             "description": "Already rounded, ready to use in the other requests."
           },
+          "centre": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Pin",
+                "description": "The middle of a postcode, null for anything bigger. Exact enough to be somebody's home: keep it on the\nphone and send it only as the first pin of a patch preview."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/PlaceKind"
           },
@@ -2707,7 +2817,8 @@
       "PlacesFound": {
         "type": "object",
         "required": [
-          "places"
+          "places",
+          "sources"
         ],
         "properties": {
           "places": {
@@ -2716,6 +2827,12 @@
               "$ref": "#/components/schemas/Place"
             },
             "description": "Best match first. Empty when nothing matches."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
           }
         }
       },
@@ -2724,6 +2841,7 @@
         "description": "Heights around the pin, for drawing the relief and its moving shade.",
         "required": [
           "survey",
+          "sources",
           "width",
           "height",
           "cell_m",
@@ -2776,6 +2894,13 @@
             "type": "string",
             "description": "Base64 PNG of the same view, shaded, for clients that do not draw their own."
           },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "description": "Everything that went into it, the survey under the pin first."
+          },
           "survey": {
             "$ref": "#/components/schemas/Survey"
           },
@@ -2816,7 +2941,7 @@
           },
           {
             "type": "object",
-            "description": "This area's scan is being fetched. Send the same request again after the wait; nothing was kept.",
+            "description": "This area's scan is being fetched. Send the same request again after the wait. Nothing was kept, and it\ndoes not count towards any limit but the one on requests.",
             "required": [
               "retry_after_secs",
               "status"
@@ -2930,7 +3055,10 @@
           "not_covered",
           "method_not_allowed",
           "rate_limited",
+          "limit_reached",
+          "patch_outdated",
           "over_budget",
+          "try_again",
           "upstream_unavailable",
           "internal"
         ]
@@ -2991,8 +3119,8 @@
         "type": "object",
         "description": "What we said the evening before, against what fell.",
         "required": [
+          "time_zone",
           "mood",
-          "lines",
           "here",
           "region",
           "sources"
@@ -3005,13 +3133,6 @@
             },
             "description": "The last fortnight here, newest first."
           },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Sentence"
-            },
-            "description": "The score, then the worst recent miss."
-          },
           "mood": {
             "$ref": "#/components/schemas/Mood"
           },
@@ -3022,11 +3143,35 @@
             },
             "description": "The whole region, which has enough days to mean something. Live and replayed are kept apart."
           },
+          "score": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sources": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Source"
             }
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "worst_miss": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Sentence",
+                "description": "Show this first. Null until something has been scored."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3084,6 +3229,7 @@
         "type": "object",
         "required": [
           "replayed",
+          "event",
           "days",
           "bins"
         ],
@@ -3099,6 +3245,9 @@
             "format": "int32",
             "description": "Below 30, show counts and no percentages.",
             "minimum": 0
+          },
+          "event": {
+            "$ref": "#/components/schemas/RainEvent"
           },
           "replayed": {
             "type": "boolean"
@@ -3148,7 +3297,9 @@
             ],
             "properties": {
               "earliest": {
-                "$ref": "#/components/schemas/Utc"
+                "type": "string",
+                "format": "date",
+                "example": "2027-02-08"
               },
               "kind": {
                 "type": "string",
@@ -3157,7 +3308,9 @@
                 ]
               },
               "latest": {
-                "$ref": "#/components/schemas/Utc"
+                "type": "string",
+                "format": "date",
+                "example": "2027-02-14"
               }
             }
           },
@@ -3170,7 +3323,9 @@
             ],
             "properties": {
               "earliest": {
-                "$ref": "#/components/schemas/Utc"
+                "type": "string",
+                "format": "date",
+                "example": "2027-10-30"
               },
               "kind": {
                 "type": "string",
@@ -3179,7 +3334,9 @@
                 ]
               },
               "latest": {
-                "$ref": "#/components/schemas/Utc"
+                "type": "string",
+                "format": "date",
+                "example": "2027-11-04"
               }
             }
           },
@@ -3214,7 +3371,7 @@
             }
           }
         ],
-        "description": "When the sun leaves the patch and comes back. Dates are a range when nearby points disagree."
+        "description": "When the sun leaves the patch and comes back. Local dates, and a range when nearby points disagree."
       },
       "Seat": {
         "type": "object",
@@ -3288,6 +3445,7 @@
         "type": "object",
         "description": "The sky now, and anything worth looking up for.",
         "required": [
+          "time_zone",
           "mood",
           "sun",
           "live",
@@ -3296,6 +3454,13 @@
           "sources"
         ],
         "properties": {
+          "calibrated": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "False when a raw model stands in for the usual forecast."
+          },
           "live": {
             "$ref": "#/components/schemas/LiveSky"
           },
@@ -3313,6 +3478,17 @@
           },
           "mood": {
             "$ref": "#/components/schemas/Mood"
+          },
+          "oldest_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "When the oldest forecast input behind it was made. Null without a forecast."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "radar_at": {
             "oneOf": [
@@ -3333,6 +3509,9 @@
           },
           "sun": {
             "$ref": "#/components/schemas/Sun"
+          },
+          "time_zone": {
+            "type": "string"
           }
         }
       },
@@ -3453,15 +3632,26 @@
       "Suggestions": {
         "type": "object",
         "required": [
-          "suggestions"
+          "time_zone",
+          "suggestions",
+          "sources"
         ],
         "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
           "suggestions": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Suggestion"
             },
             "description": "Soonest first."
+          },
+          "time_zone": {
+            "type": "string"
           }
         }
       },
@@ -3542,12 +3732,12 @@
       },
       "Survey": {
         "type": "object",
+        "description": "The scan under the pin.",
         "required": [
           "id",
           "name",
           "flown",
-          "cell_m",
-          "source"
+          "cell_m"
         ],
         "properties": {
           "cell_m": {
@@ -3564,9 +3754,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "source": {
-            "$ref": "#/components/schemas/Source"
           }
         }
       },
@@ -3579,17 +3766,32 @@
       "Versions": {
         "type": "object",
         "required": [
+          "covers",
           "step_h",
           "dry",
           "of",
           "skies"
         ],
         "properties": {
+          "covers": {
+            "$ref": "#/components/schemas/Window",
+            "description": "What the steps cover. Global models have fixed six-hour steps, so it can be longer than the moment."
+          },
           "dry": {
             "type": "integer",
             "format": "int32",
             "description": "How many stay dry throughout.",
             "minimum": 0
+          },
+          "issued_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "of": {
             "type": "integer",
@@ -3609,7 +3811,7 @@
           "step_h": {
             "type": "integer",
             "format": "int32",
-            "description": "Hours in one step.",
+            "description": "Hours in one step, the first from `covers.from`.",
             "minimum": 0
           }
         }
@@ -3644,7 +3846,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Official titles, word for word."
+            "description": "Official titles, word for word. With status `stale` they are from the last check that worked."
           },
           "checked_at": {
             "oneOf": [

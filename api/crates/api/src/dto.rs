@@ -132,6 +132,11 @@ impl<'a> Asked<'a> {
         Ok(Self { region, cell, now: app.now(), plain: voice == Voice::Plain, book })
     }
 
+    /// IANA name, for clients to show local times.
+    pub fn time_zone(&self) -> String {
+        self.region.info().time_zone.to_owned()
+    }
+
     pub fn scene(&self) -> Scene<'a> {
         crate::app::scene(self.region, self.cell, self.now)
     }

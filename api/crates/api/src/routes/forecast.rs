@@ -3,13 +3,12 @@ use crate::{
     client::RateLimited,
     dto::{CellPoint, Here, Range, Sentence, Utc, pct, round},
     extract::{Json, Query},
+    gather::{near_forecast, optional},
     problem::{Problem, ProblemBody},
 };
 use axum::extract::State;
 use serde::Serialize;
-use sl_core::{
-    Error, Hour, Input, Mood, NearForecast, Result, Source, WarningStatus, Warnings, source::credit,
-};
+use sl_core::{Error, Hour, Input, Mood, NearForecast, Source, WarningStatus, Warnings, source::credit};
 use sl_engine::{forecast::Day, voice};
 use utoipa::ToSchema;
 
@@ -34,6 +33,10 @@ pub(crate) struct Forecast {
     /// The chance behind the headline, in 5% steps from 5 to 95.
     #[schema(minimum = 5, maximum = 95, example = 70)]
     chance_pct: Option<u8>,
+    /// How calls like this one turned out. Link it to the receipts. Null until there are enough days.
+    track_record: Option<Sentence>,
+    /// After this the sentences may be wrong. Show the hours and their age instead.
+    valid_until: Utc,
     /// Shown under the headline, most useful first.
     beside: Vec<Sentence>,
     warnings: WarningsDto,
@@ -61,7 +64,7 @@ pub(crate) struct WarningsDto {
     checked_at: Option<Utc>,
     /// The official page.
     url: String,
-    /// Official titles, word for word.
+    /// Official titles, word for word. With status `stale` they are from the last check that worked.
     active: Vec<String>,
 }
 
@@ -82,7 +85,7 @@ pub(crate) struct DayDto {
     sunset: Option<Utc>,
 }
 
-/// Amounts and chances cover the hour from `at`. The rest is for `at` itself. Null means not known.
+/// Amounts, chances and gusts cover the hour from `at`. The rest is for `at` itself. Null means not known.
 #[derive(Serialize, ToSchema)]
 #[schema(as = Hour)]
 pub(crate) struct HourDto {
@@ -163,21 +166,21 @@ pub(crate) async fn forecast(
 ) -> Result<Json<Forecast>, Problem> {
     let asked = here.resolve(&app)?;
     let (region, cell, now) = (asked.region, asked.cell, asked.now);
-    let near = region.forecast(&app.ports, cell, now).await?;
-    let warnings = region.warnings(&app.ports, cell, now).await?;
+    let near = near_forecast(&app, region, cell, now).await?;
+    let warnings = region.warnings(&app.ports, cell, now).await;
     let receipts = optional(&app, "receipts", region.receipts(&app.ports, cell, now).await).flatten();
 
     let mood = voice::mood(asked.scene(), Some(&near), &warnings, asked.plain);
     let speaker = asked.speaker(mood);
-    let brief = sl_engine::forecast::brief(asked.scene(), &near, receipts.as_ref());
+    let brief = sl_engine::forecast::brief(asked.scene(), &near, &warnings, mood, receipts.as_ref());
     let headline = speaker.line(&brief.headline).ok_or(Error::Internal("the headline may not be said"))?;
 
     let NearForecast { site, issued_at, oldest_at, calibrated, hours, missing, mut sources, .. } = near;
+    credit(&mut sources, warnings.sources.iter().cloned());
     credit(&mut sources, receipts.into_iter().flat_map(|r| r.sources));
-    let info = region.info();
     Ok(Json(Forecast {
-        region: info.id.to_owned(),
-        time_zone: info.time_zone.to_owned(),
+        region: region.info().id.to_owned(),
+        time_zone: asked.time_zone(),
         cell: cell.into(),
         site: SiteDto {
             name: site.name,
@@ -190,6 +193,8 @@ pub(crate) async fn forecast(
         mood: speaker.mood(),
         headline,
         chance_pct: brief.chance.map(pct),
+        track_record: brief.track_record.and_then(|say| speaker.line(&say)),
+        valid_until: brief.valid_until.into(),
         beside: speaker.lines(&brief.beside),
         warnings: warnings.into(),
         days: brief.days.into_iter().map(DayDto::from).collect(),
@@ -197,9 +202,4 @@ pub(crate) async fn forecast(
         missing,
         sources,
     }))
-}
-
-/// Something the response can do without. The failure is counted and the response says what is missing.
-pub(crate) fn optional<T>(app: &App, what: &'static str, outcome: Result<T>) -> Option<T> {
-    outcome.map_err(|error| app.ports.telemetry.fault(what, &error)).ok()
 }

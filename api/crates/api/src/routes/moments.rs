@@ -1,21 +1,21 @@
 use crate::{
     App,
-    client::{Install, RateLimited},
-    dto::{Asked, CellPoint, Here, Sentence, Speaker, Utc, Voice, Window, pct},
+    client::{CostlyRateLimited, Install, RateLimited},
+    dto::{Asked, CellPoint, Here, Sentence, Utc, Voice, Window, pct},
     extract::{Json, Path, Query},
+    gather::mood_at,
     jobs::{look_at, read_progress},
     problem::{Problem, ProblemBody},
 };
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use sl_core::{
-    Between, Cell, Error, Mood, Result, Source,
+    Between, Cell, Error, Input, Mood, Result, Source,
     ports::{Moment, MomentKind},
     time::{DAY, HOUR},
 };
-use sl_engine::moments::{
-    Look, MomentState, Notice, NoticeKind, Progress, SkyStep, describe, describe_notice,
-};
+use sl_engine::moments::{Look, MomentState, NoticeKind, SkyStep, describe, describe_notice};
+use std::collections::HashMap;
 use utoipa::{IntoParams, ToSchema};
 
 const MAX_AHEAD: i64 = 366 * DAY;
@@ -35,13 +35,15 @@ pub(crate) struct NewMoment {
 pub(crate) struct MomentDto {
     id: String,
     cell: CellPoint,
+    time_zone: String,
     window: Window,
     kind: MomentKind,
+    mood: Mood,
     state: MomentState,
     /// Chance that it stays dry.
     #[schema(minimum = 5, maximum = 95)]
     dry_pct: Option<u8>,
-    /// The day as each forecast version sees it. Null until it comes into range.
+    /// The day as each forecast version sees it. Null until it comes into range, and when `missing` says so.
     versions: Option<VersionsDto>,
     /// When it comes into range, if it is not there yet.
     answer_from: Option<Utc>,
@@ -49,15 +51,21 @@ pub(crate) struct MomentDto {
     looked_at: Option<Utc>,
     next_look_at: Utc,
     lines: Vec<Sentence>,
-    /// At most three in a moment's life. Show each once; `kind` and `at` together identify it.
+    /// At most three in a moment's life, oldest first and only ever added to. Remember how many you have shown and
+    /// show the rest, each once.
     notices: Vec<NoticeDto>,
+    /// What the last look should have had and did not. Say so: it is not the same as being too far ahead.
+    missing: Vec<Input>,
     sources: Vec<Source>,
 }
 
 #[derive(Serialize, ToSchema)]
 #[schema(as = Versions)]
 pub(crate) struct VersionsDto {
-    /// Hours in one step.
+    issued_at: Option<Utc>,
+    /// What the steps cover. Global models have fixed six-hour steps, so it can be longer than the moment.
+    covers: Window,
+    /// Hours in one step, the first from `covers.from`.
     step_h: u8,
     /// How many stay dry throughout.
     dry: u32,
@@ -94,8 +102,10 @@ pub(crate) struct Words {
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Suggestions {
+    time_zone: String,
     /// Soonest first.
     suggestions: Vec<Suggestion>,
+    sources: Vec<Source>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -105,20 +115,43 @@ pub(crate) struct Suggestion {
     window: Window,
 }
 
-fn show(app: &App, moment: &Moment, words: &Words) -> Result<MomentDto> {
+/// Moments in the order given. Those at the same place share one look at the mood.
+async fn show_all(app: &App, moments: &[Moment], words: &Words) -> Result<Vec<MomentDto>> {
+    let mut moods = HashMap::new();
+    let mut shown = Vec::with_capacity(moments.len());
+    for moment in moments {
+        let asked = Asked::new(app, moment.cell, words.voice, words.locale.as_deref())?;
+        let mood = match moods.get(&moment.cell) {
+            Some(mood) => *mood,
+            None => mood_at(app, &asked).await,
+        };
+        moods.insert(moment.cell, mood);
+        shown.push(show(&asked, moment, mood)?);
+    }
+    Ok(shown)
+}
+
+async fn show_one(app: &App, moment: &Moment, words: &Words) -> Result<MomentDto> {
     let asked = Asked::new(app, moment.cell, words.voice, words.locale.as_deref())?;
-    // A count of versions is neither a warning nor a comfort, so only the user's own setting matters.
-    let speaker = asked.speaker(if asked.plain { Mood::Plain } else { Mood::Witty });
+    show(&asked, moment, mood_at(app, &asked).await)
+}
+
+fn show(asked: &Asked<'_>, moment: &Moment, mood: Mood) -> Result<MomentDto> {
+    let speaker = asked.speaker(mood);
     let progress = read_progress(moment);
-    let notice = |n: Notice| {
-        Some(NoticeDto { kind: n.kind, at: Utc(n.at), line: say_notice(&speaker, &progress, &n)? })
-    };
+    let notices = progress.notices.iter().map(|n| {
+        // A notice may never be left out, because clients count them.
+        let line = speaker.line(&describe_notice(n)).ok_or(Error::Internal("a notice may not be said"))?;
+        Ok(NoticeDto { kind: n.kind, at: Utc(n.at), line })
+    });
     let look = progress.looks.last();
     Ok(MomentDto {
         id: moment.id.clone(),
         cell: moment.cell.into(),
+        time_zone: asked.time_zone(),
         window: moment.window.into(),
         kind: moment.kind,
+        mood,
         state: match look {
             _ if asked.now >= moment.window.to => MomentState::Over,
             Some(look) => look.state,
@@ -130,18 +163,22 @@ fn show(app: &App, moment: &Moment, words: &Words) -> Result<MomentDto> {
         looked_at: look.map(|l| Utc(l.at)),
         next_look_at: moment.next_check_at.into(),
         lines: speaker.lines(&describe(asked.scene(), moment.window, &progress)),
-        notices: progress.notices.iter().copied().filter_map(notice).collect(),
+        notices: notices.collect::<Result<_>>()?,
+        missing: look.map(|l| l.missing.clone()).unwrap_or_default(),
         sources: look.map(|l| l.sources.clone()).unwrap_or_default(),
     })
 }
 
-fn say_notice(speaker: &Speaker<'_>, progress: &Progress, notice: &Notice) -> Option<Sentence> {
-    speaker.line(&describe_notice(progress, notice)?)
-}
-
 fn versions(look: &Look) -> Option<VersionsDto> {
     let of = u32::try_from(look.skies.len()).ok().filter(|n| *n > 0)?;
-    Some(VersionsDto { step_h: look.step_h, dry: look.dry_versions, of, skies: look.skies.clone() })
+    Some(VersionsDto {
+        issued_at: look.issued_at.map(Utc),
+        covers: look.covers?.into(),
+        step_h: look.step_h,
+        dry: look.dry_versions,
+        of,
+        skies: look.skies.clone(),
+    })
 }
 
 /// Dates worth watching near here, such as the next bank holiday.
@@ -155,9 +192,13 @@ pub(crate) async fn suggestions(
     Query(here): Query<Here>,
 ) -> Result<Json<Suggestions>, Problem> {
     let asked = here.resolve(&app)?;
-    let days = asked.region.special_days(asked.now);
-    let suggestions = days.into_iter().map(|d| Suggestion { name: d.name, window: d.window.into() });
-    Ok(Json(Suggestions { suggestions: suggestions.collect() }))
+    let days = asked.region.special_days(asked.cell, asked.now);
+    let suggestions = days.items.into_iter().map(|d| Suggestion { name: d.name, window: d.window.into() });
+    Ok(Json(Suggestions {
+        time_zone: asked.time_zone(),
+        suggestions: suggestions.collect(),
+        sources: days.sources,
+    }))
 }
 
 /// Everything this install is watching.
@@ -173,19 +214,19 @@ pub(crate) async fn list(
     Query(words): Query<Words>,
 ) -> Result<Json<Moments>, Problem> {
     let moments = app.ports.db.moments_of(&install).await?;
-    let moments = moments.iter().map(|m| show(&app, m, &words)).collect::<Result<_>>()?;
-    Ok(Json(Moments { moments }))
+    Ok(Json(Moments { moments: show_all(&app, &moments, &words).await? }))
 }
 
-/// Watch a time and place.
+/// Watch a time and place. Safe to repeat: the same request gets the same moment.
 #[utoipa::path(post, path = "/v1/moments", tag = "moments", params(Words), request_body = NewMoment, security(("install" = [])), responses(
+    (status = 200, description = "Already watching", body = MomentDto),
     (status = 201, description = "Watching", body = MomentDto),
     (status = "4XX", description = "The request needs fixing, is over the limit, or the token is wrong", body = ProblemBody, content_type = "application/problem+json"),
     (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn create(
     State(app): State<App>,
-    _limit: RateLimited,
+    _limit: CostlyRateLimited,
     Install(install_id): Install,
     Query(words): Query<Words>,
     Json(new): Json<NewMoment>,
@@ -199,8 +240,14 @@ pub(crate) async fn create(
     if window.from <= now || window.from.since(now) > MAX_AHEAD {
         return Err(Error::InvalidInput("window must start in the future and within a year").into());
     }
-    if app.ports.db.moments_of(&install_id).await?.len() >= app.limits.moments_per_install {
-        return Err(Error::InvalidInput("too many moments; delete one first").into());
+    let watching = app.ports.db.moments_of(&install_id).await?;
+    // The first reply may have been lost on a train. Two of the same would mean every notice twice.
+    let same = |m: &&Moment| m.cell == cell && m.window == window && m.kind == new.kind;
+    if let Some(moment) = watching.iter().find(same) {
+        return Ok((StatusCode::OK, Json(show_one(&app, moment, &words).await?)));
+    }
+    if watching.len() >= app.limits.moments_per_install {
+        return Err(Error::LimitReached("too many moments; delete one first").into());
     }
     let mut moment = Moment {
         id: app.ports.ids.new_id(),
@@ -216,7 +263,7 @@ pub(crate) async fn create(
     // Shown at once if anything is known. The jobs worker takes it from there.
     look_at(&app, &mut moment).await?;
     app.ports.db.add_moment(&moment).await?;
-    Ok((StatusCode::CREATED, Json(show(&app, &moment, &words)?)))
+    Ok((StatusCode::CREATED, Json(show_one(&app, &moment, &words).await?)))
 }
 
 /// One moment.
@@ -233,7 +280,7 @@ pub(crate) async fn read(
     Query(words): Query<Words>,
 ) -> Result<Json<MomentDto>, Problem> {
     let moment = app.ports.db.moment(&install, &id).await?.ok_or(Error::NotFound)?;
-    Ok(Json(show(&app, &moment, &words)?))
+    Ok(Json(show_one(&app, &moment, &words).await?))
 }
 
 /// Stop watching.

@@ -2,7 +2,7 @@
 
 use crate::{Label, Scene};
 use serde::{Deserialize, Serialize};
-use sl_core::{Between, Input, NearForecast, Outlook, Patch, Say};
+use sl_core::{Between, Input, NearForecast, Patch, Say, Sunshine};
 
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,12 +27,12 @@ pub struct Answer {
     pub used_patch: bool,
 }
 
-/// What the answers may use. Sunshine for drying comes from [`Outlook::sunshine`], which has no WeatherNext 3
-/// in it.
+/// What the answers may use. The outlook itself is not here, because it can have WeatherNext 3 in it and `near` is
+/// share-alike.
 #[derive(Clone, Copy)]
 pub struct Inputs<'a> {
     pub near: &'a NearForecast,
-    pub outlook: Option<&'a Outlook>,
+    pub sunshine: Option<&'a Sunshine>,
     pub patch: Option<&'a Patch>,
 }
 

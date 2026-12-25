@@ -3,12 +3,12 @@ use crate::{
     client::{Country, RateLimited},
     dto::{Here, Sentence, Utc, pct},
     extract::{Json, Query},
+    gather::near_forecast,
     problem::{Problem, ProblemBody},
-    routes::forecast::optional,
 };
 use axum::extract::State;
 use serde::Serialize;
-use sl_core::{Input, Mood, OutlookPart, Source};
+use sl_core::{Input, Mood, OutlookPart, Source, source::credit};
 use sl_engine::{forecast::second_opinion, voice};
 use utoipa::ToSchema;
 
@@ -19,7 +19,7 @@ pub(crate) struct OutlookDto {
     time_zone: String,
     issued_at: Utc,
     mood: Mood,
-    /// Where it disagrees with the forecast for the same hours.
+    /// Where it disagrees with the forecast for the same hours. Two numbers side by side, each with its credit.
     second_opinion: Option<Sentence>,
     parts: Vec<PartDto>,
     /// Whether any part includes Google WeatherNext 3. If so, show its credit line from `sources`.
@@ -65,7 +65,7 @@ impl From<OutlookPart> for PartDto {
 #[utoipa::path(get, path = "/v1/outlook", tag = "forecast", params(Here), responses(
     (status = 200, description = "The outlook", body = OutlookDto),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
-    (status = "5XX", description = "No outlook is available, or today's allowance is used up", body = ProblemBody, content_type = "application/problem+json"),
+    (status = "5XX", description = "No outlook is available, today's allowance is used up, or it is being fetched", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn outlook(
     State(app): State<App>,
@@ -76,19 +76,24 @@ pub(crate) async fn outlook(
     let asked = here.resolve(&app)?;
     let (region, cell, now) = (asked.region, asked.cell, asked.now);
     let outlook = app.outlook.outlook(&app.ports, cell, country.as_deref(), now).await?;
-    let near = optional(&app, "forecast", region.forecast(&app.ports, cell, now).await);
-    let warnings = region.warnings(&app.ports, cell, now).await?;
+    let near = near_forecast(&app, region, cell, now).await.ok();
+    let warnings = region.warnings(&app.ports, cell, now).await;
 
     let speaker = asked.speaker(voice::mood(asked.scene(), near.as_ref(), &warnings, asked.plain));
     let differs = near.as_ref().and_then(|near| second_opinion(asked.scene(), near, &outlook));
+    let differs = differs.and_then(|say| speaker.line(&say));
+    let mut sources = outlook.sources;
+    if differs.is_some() {
+        credit(&mut sources, near.into_iter().flat_map(|n| n.sources));
+    }
     Ok(Json(OutlookDto {
-        time_zone: region.info().time_zone.to_owned(),
+        time_zone: asked.time_zone(),
         issued_at: outlook.issued_at.into(),
         mood: speaker.mood(),
-        second_opinion: differs.and_then(|say| speaker.line(&say)),
+        second_opinion: differs,
         parts: outlook.parts.into_iter().map(PartDto::from).collect(),
         includes_weathernext: outlook.includes_weathernext,
         missing: outlook.missing,
-        sources: outlook.sources,
+        sources,
     }))
 }

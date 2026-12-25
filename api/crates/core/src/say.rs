@@ -42,7 +42,7 @@ pub trait LocalClock: Send + Sync {
     }
 }
 
-/// A fact, ready for words.
+/// A fact, ready for words. A `chance` is of the bad thing happening; a `dry` chance is of it staying dry.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Say {
     // The headline: one of these leads the forecast.
@@ -98,6 +98,8 @@ pub enum Say {
         feels_c: i16,
         day: UnixTime,
     },
+    /// There is an official warning. Points at it and grades nothing.
+    WarningInForce,
     NoForecast,
 
     // Beside the headline.
@@ -112,10 +114,11 @@ pub enum Say {
         happened: u32,
         of: u32,
     },
+    /// Two forecasts of the same rain in the same hours, side by side.
     Disagreement {
         forecast: Chance,
         outlook: Chance,
-        day: UnixTime,
+        window: Between,
     },
     OldForecast {
         hours: u32,
@@ -136,7 +139,7 @@ pub enum Say {
         dry_in_h: f32,
     },
     WashingIndoors,
-    WindscreenClear,
+    /// Always with its number, however small: there is no all-clear.
     WindscreenMaybe {
         chance: Chance,
     },
@@ -177,10 +180,13 @@ pub enum Say {
     MomentTooFar {
         answer_from: UnixTime,
     },
+    /// `covers` can be longer than the time asked about, so the words name it.
     MomentCount {
         dry: u32,
         of: u32,
+        covers: Between,
     },
+    /// Here and below, `of` is 0 when there were no versions to count.
     MomentSettled {
         dry: bool,
         dry_versions: u32,
@@ -196,7 +202,7 @@ pub enum Say {
         of: u32,
     },
     MomentFinal {
-        chance: Chance,
+        dry: Chance,
     },
 
     // Receipts.
@@ -227,27 +233,44 @@ pub enum Say {
         earliest: UnixTime,
         latest: UnixTime,
     },
+    SunLeaves {
+        earliest: UnixTime,
+        latest: UnixTime,
+    },
     SunNeverLeaves,
+    /// Not on any day of the year.
+    NoDirectSun,
     BestSeat {
         window: Between,
     },
+    /// Gaps count as open sky, so the sun hours may be too kind.
+    ScanHasGaps {
+        coverage_pct: u8,
+    },
+    /// The scan saw something above this spot: a roof, a tree or a parked van.
+    Overhead {
+        height_m: f32,
+    },
 }
+
+/// A chance this low reads as "you'll be fine". Our judgement.
+const LOW_CHANCE_PCT: u8 = 20;
 
 impl Say {
     /// Whether it could make someone feel safe. These are left out when the mood is [`Mood::Hazard`].
     pub const fn reassures(&self) -> bool {
-        matches!(
-            self,
+        match self {
             Self::Dry { .. }
-                | Self::RainEasing { .. }
-                | Self::WashingOut { .. }
-                | Self::WashingSlow { .. }
-                | Self::WindscreenClear
-                | Self::DriestHour { .. }
-                | Self::BestSeat { .. }
-                | Self::SunsetGood { .. }
-                | Self::RainbowNow { .. }
-        )
+            | Self::RainEasing { .. }
+            | Self::WashingOut { .. }
+            | Self::WashingSlow { .. }
+            | Self::DriestHour { .. }
+            | Self::BestSeat { .. }
+            | Self::SunsetGood { .. }
+            | Self::RainbowNow { .. } => true,
+            Self::WindscreenMaybe { chance } => chance.percent() <= LOW_CHANCE_PCT,
+            _ => false,
+        }
     }
 }
 
@@ -342,9 +365,11 @@ mod tests {
 
     #[test]
     fn hazards_silence_jokes_and_comfort() {
-        assert_eq!(line(9, Mood::Hazard, 1, &Say::WindscreenClear), None);
-        assert_eq!(line(9, Mood::Hazard, 1, &Say::NoForecast).unwrap().text, "plain");
-        assert_eq!(line(9, Mood::Plain, 1, &Say::WindscreenClear).unwrap().text, "plain");
+        let frost = |pct: u8| Say::WindscreenMaybe { chance: pct.try_into().unwrap() };
+        assert_eq!(line(9, Mood::Hazard, 1, &frost(5)), None);
+        assert_eq!(line(9, Mood::Hazard, 1, &frost(40)).unwrap().text, "plain");
+        assert_eq!(line(9, Mood::Hazard, 1, &Say::WarningInForce).unwrap().text, "plain");
+        assert_eq!(line(9, Mood::Plain, 1, &frost(5)).unwrap().text, "plain");
     }
 
     #[test]

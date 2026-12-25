@@ -11,8 +11,8 @@ use http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sl_api::{App, Limits, Parts, problem::PROBLEM_JSON};
-use sl_core::Job;
-use sl_testkit::{TestOutlook, Testland, TestlandWords, World};
+use sl_core::{Job, time::DAY};
+use sl_testkit::{TestOutlook, TestScan, Testland, TestlandWords, World};
 use tower::ServiceExt;
 
 struct Api {
@@ -28,14 +28,18 @@ struct Reply {
 
 impl Api {
     fn new() -> Self {
-        Self::with(Limits::default(), TestOutlook { down: false })
+        Self::with(Testland::default())
     }
 
-    fn with(limits: Limits, outlook: TestOutlook) -> Self {
+    fn with(region: Testland) -> Self {
+        Self::made_of(region, TestOutlook { down: false }, Limits::default())
+    }
+
+    fn made_of(region: Testland, outlook: TestOutlook, limits: Limits) -> Self {
         let world = World::new();
         let app = App::new(Parts {
             ports: world.ports(),
-            regions: vec![Box::new(Testland)],
+            regions: vec![Box::new(region)],
             books: vec![Box::new(TestlandWords)],
             outlook: Box::new(outlook),
             limits,
@@ -49,7 +53,10 @@ impl Api {
             request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
         }
         let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
-        let request = request.header(header::CONTENT_TYPE, "application/json").body(body).unwrap();
+        self.send(request.header(header::CONTENT_TYPE, "application/json").body(body).unwrap()).await
+    }
+
+    async fn send(&self, request: Request<Body>) -> Reply {
         let response = sl_api::router(self.app.clone()).oneshot(request).await.unwrap();
         let (parts, body) = response.into_parts();
         let bytes = body.collect().await.unwrap().to_bytes();
@@ -73,9 +80,33 @@ impl Api {
         assert_eq!(reply.status, StatusCode::CREATED);
         reply.json["token"].as_str().unwrap().to_owned()
     }
+
+    /// Watches an afternoon three days ahead.
+    async fn watch(&self, token: &str) -> Reply {
+        self.call("POST", "/v1/moments", Some(token), Some(afternoon())).await
+    }
+
+    fn wait(&self, secs: i64) {
+        self.world.state().now_ms += secs * 1000;
+    }
+
+    async fn run_jobs(&self) {
+        let jobs = std::mem::take(&mut self.world.state().jobs);
+        for job in jobs {
+            sl_api::jobs::run(&self.app, job).await.unwrap();
+        }
+    }
 }
 
 const HERE: &str = "lat=42.5&lon=-35.5";
+
+fn afternoon() -> Value {
+    json!({
+        "cell": {"lat": 42.5, "lon": -35.5},
+        "window": {"from": "2026-12-28T12:00:00Z", "to": "2026-12-28T18:00:00Z"},
+        "kind": "stays_dry",
+    })
+}
 
 #[tokio::test]
 async fn every_read_works_for_a_country_that_only_has_a_forecast() {
@@ -127,10 +158,47 @@ async fn mistakes_get_a_problem_that_says_what_to_fix() {
 
 #[tokio::test]
 async fn the_outlook_can_fail_without_taking_the_answers_with_it() {
-    let api = Api::with(Limits::default(), TestOutlook { down: true });
+    let api = Api::made_of(Testland::default(), TestOutlook { down: true }, Limits::default());
     assert_eq!(api.get(&format!("/v1/outlook?{HERE}")).await.status, StatusCode::BAD_GATEWAY);
     assert_eq!(api.get(&format!("/v1/answers?{HERE}")).await.status, StatusCode::OK);
     assert_eq!(api.world.state().faults[0].0, "outlook");
+}
+
+#[tokio::test]
+async fn a_raw_model_stands_in_for_the_forecast_and_says_so() {
+    let api = Api::with(Testland { forecast_down: true, ..Testland::default() });
+    for path in ["forecast", "answers", "sky"] {
+        let reply = api.get(&format!("/v1/{path}?{HERE}")).await;
+        assert_eq!((reply.status, &reply.json["calibrated"]), (StatusCode::OK, &json!(false)), "{path}");
+    }
+    let region = Testland { forecast_down: true, ..Testland::default() };
+    let api = Api::made_of(region, TestOutlook { down: true }, Limits::default());
+    let nothing = api.get(&format!("/v1/forecast?{HERE}")).await;
+    assert!(nothing.status.is_server_error(), "no forecast is an error, never an empty one");
+}
+
+/// Testland is dry for the next six hours, so its own headline would be a comfort.
+#[tokio::test]
+async fn a_warning_on_a_dry_day_still_gets_a_headline() {
+    let title = "Yellow warning of wind";
+    let api = Api::with(Testland { warning: Some(title.into()), ..Testland::default() });
+    let reply = api.get(&format!("/v1/forecast?{HERE}")).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.json);
+    assert_eq!(reply.json["warnings"]["active"], json!([title]));
+    assert!(reply.json["sources"].to_string().contains("testland-warnings"));
+}
+
+#[tokio::test]
+async fn weathernext_3_needs_a_country_we_know() {
+    let api = Api::new();
+    for (country, included) in [(Some("GB"), true), (Some("US"), false), (Some("XX"), false), (None, false)] {
+        let mut request = Request::get(format!("/v1/outlook?{HERE}"));
+        if let Some(country) = country {
+            request = request.header("cf-ipcountry", country);
+        }
+        let reply = api.send(request.body(Body::empty()).unwrap()).await;
+        assert_eq!(reply.json["includes_weathernext"], included, "{country:?}");
+    }
 }
 
 #[tokio::test]
@@ -145,20 +213,29 @@ async fn a_busy_client_is_slowed_down() {
 
 #[tokio::test]
 async fn moments_belong_to_one_install() {
-    let api = Api::with(Limits { moments_per_install: 1, ..Limits::default() }, TestOutlook { down: false });
+    let limits = Limits { moments_per_install: 1, ..Limits::default() };
+    let api = Api::made_of(Testland::default(), TestOutlook { down: false }, limits);
     let (mine, theirs) = (api.install().await, api.install().await);
-    let body = json!({
-        "cell": {"lat": 42.5, "lon": -35.5},
-        "window": {"from": "2026-12-28T12:00:00Z", "to": "2026-12-28T18:00:00Z"},
-        "kind": "stays_dry",
-    });
-    let made = api.call("POST", "/v1/moments", Some(&mine), Some(body.clone())).await;
+    let made = api.watch(&mine).await;
     assert_eq!(made.status, StatusCode::CREATED, "{}", made.json);
     let one = format!("/v1/moments/{}", made.json["id"].as_str().unwrap());
-    let again = api.call("POST", "/v1/moments", Some(&mine), Some(body)).await;
-    assert_eq!(again.status, StatusCode::BAD_REQUEST);
 
-    assert_eq!(api.call("GET", &one, Some(&mine), None).await.status, StatusCode::OK);
+    let repeat = api.watch(&mine).await;
+    assert_eq!(
+        (repeat.status, &repeat.json["id"]),
+        (StatusCode::OK, &made.json["id"]),
+        "a lost reply is safe"
+    );
+    let mut other = afternoon();
+    other["window"]["to"] = json!("2026-12-28T19:00:00Z");
+    let second = api.call("POST", "/v1/moments", Some(&mine), Some(other)).await;
+    assert_eq!((second.status.as_u16(), &second.json["code"]), (429, &json!("limit_reached")));
+
+    let read = api.call("GET", &one, Some(&mine), None).await;
+    assert_eq!(
+        (read.status, &read.headers[header::CACHE_CONTROL]),
+        (StatusCode::OK, &"no-store".parse().unwrap())
+    );
     for method in ["GET", "DELETE"] {
         let reply = api.call(method, &one, Some(&theirs), None).await;
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{method}");
@@ -168,6 +245,72 @@ async fn moments_belong_to_one_install() {
     assert!(api.world.state().db.moments.is_empty());
     let kept = format!("{:?}", api.world.state().db);
     assert!(!kept.contains(&theirs), "tokens are stored as hashes");
+}
+
+/// Runs keep coming, so asking once is not enough.
+#[tokio::test]
+async fn every_look_asks_for_newer_runs() {
+    let api = Api::new();
+    let token = api.install().await;
+    api.watch(&token).await;
+    for _ in 0..3 {
+        api.wait(DAY / 2);
+        api.world.state().jobs.push(Job::CheckMoments);
+        api.run_jobs().await;
+    }
+    let events = &api.world.state().events;
+    assert_eq!(events.iter().filter(|(what, _)| *what == "testland.gather").count(), 4);
+}
+
+#[tokio::test]
+async fn a_moment_that_is_over_is_left_alone() {
+    let api = Api::new();
+    let token = api.install().await;
+    api.watch(&token).await;
+    api.wait(5 * DAY);
+    api.world.state().jobs.push(Job::CheckMoments);
+    api.run_jobs().await;
+    let state = api.world.state();
+    assert!(state.jobs.is_empty(), "it queued itself again");
+    assert!(state.db.moments[0].next_check_at.0 * 1000 > state.now_ms);
+}
+
+/// A phone can be off for a week. What it is told then is what was true when the notice was sent.
+#[tokio::test]
+async fn a_notice_keeps_its_own_facts() {
+    let api = Api::new();
+    let token = api.install().await;
+    api.watch(&token).await;
+    api.world.state().db.moments[0].progress = json!({
+        "looks": [],
+        "notices": [{"kind": "settled", "at": 1_798_200_000, "dry": 90, "dry_versions": 17, "of": 18}],
+    })
+    .to_string();
+    let reply = api.call("GET", "/v1/moments", Some(&token), None).await;
+    let notice = &reply.json["moments"][0]["notices"][0];
+    assert_eq!(notice["kind"], "settled", "{}", reply.json);
+    assert!(notice["line"]["plain"].as_str().unwrap().contains("dry_versions: 17, of: 18"));
+}
+
+#[tokio::test]
+async fn reports_have_a_daily_limit_that_dies_with_the_install() {
+    let limits = Limits { reports_per_install_per_day: 2, ..Limits::default() };
+    let api = Api::made_of(Testland::default(), TestOutlook { down: false }, limits);
+    let token = api.install().await;
+    let body =
+        json!({"cell": {"lat": 42.5, "lon": -35.5}, "kind": "washing_dried", "at": "2026-12-25T11:50:00Z"});
+    let report = async || api.call("POST", "/v1/reports", Some(&token), Some(body.clone())).await;
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        seen.push(report().await.status.as_u16());
+    }
+    assert_eq!(seen, [204, 204, 429]);
+    api.wait(DAY);
+    assert_eq!(report().await.status, StatusCode::NO_CONTENT);
+    api.call("DELETE", "/v1/installs/me", Some(&token), None).await;
+    let state = api.world.state();
+    assert!(state.db.reports.is_empty());
+    assert!(!state.db.spent.keys().any(|(account, _, _)| account.contains("report")));
 }
 
 #[tokio::test]
@@ -187,20 +330,75 @@ async fn windows_that_make_no_sense_are_refused() {
     }
 }
 
+fn pin() -> Value {
+    json!({"pin": {"lat": 42.512345, "lon": -35.512345}})
+}
+
+#[tokio::test]
+async fn a_country_without_scans_says_so() {
+    let api = Api::new();
+    for path in ["/v1/patches/preview", "/v1/patches"] {
+        let reply = api.post(path, pin()).await;
+        assert_eq!((reply.status, &reply.json["status"]), (StatusCode::OK, &json!("not_covered")), "{path}");
+    }
+}
+
 /// Pins and postcodes go in, and nothing that leaves or is kept may show them.
 #[tokio::test]
 async fn pins_and_postcodes_leave_no_trace() {
-    let api = Api::new();
-    let pin = json!({"pin": {"lat": 42.512345, "lon": -35.512345}});
-    let preview = api.post("/v1/patches/preview", pin.clone()).await;
-    assert_eq!((preview.status, &preview.json["status"]), (StatusCode::OK, &json!("not_covered")));
-    api.post("/v1/patches", pin).await;
-    api.post("/v1/places/search", json!({"region": "xx", "text": "ZZ9 9ZZ"})).await;
+    let api = Api::with(Testland { scan: Some(TestScan::default()), ..Testland::default() });
+    let preview = api.post("/v1/patches/preview", pin()).await;
+    assert_eq!(preview.json["status"], "ready");
+    let patch = api.post("/v1/patches", pin()).await.json["patch"].take();
+    let day =
+        api.post("/v1/patches/sun", json!({"cell": {"lat": 42.51, "lon": -35.51}, "patch": patch})).await;
+    assert!(day.status != StatusCode::UNPROCESSABLE_ENTITY, "{}", day.json);
+    let found = api.post("/v1/places/search", json!({"region": "xx", "text": "ZZ9 9ZZ"})).await;
+    assert_eq!(found.json["places"][0]["centre"]["lat"], 42.5012, "so a preview opens on the right street");
+
+    // What went wrong must not repeat what was sent, because clients log problems.
+    let mangled = json!({"pin": {"lat": "42.512345", "lon": -35.512345}, "SE108XJ": 1});
+    for (path, body) in
+        [("patches/preview", mangled), ("places/search", json!({"text": "ZZ9 9ZZ", "ZZ9": 2}))]
+    {
+        let refused = api.post(&format!("/v1/{path}"), body).await;
+        assert!(refused.status.is_client_error());
+        let text = refused.json.to_string();
+        assert!(!["42.51", "SE108XJ", "ZZ9"].iter().any(|secret| text.contains(secret)), "{text}");
+    }
+
     let said = api.world.everything_said();
     assert!(said.contains("/v1/patches/preview"), "the log is there to search");
-    for secret in ["42.51", "35.51", "ZZ9"] {
+    for secret in ["42.51", "35.51", "42.501", "ZZ9"] {
         assert!(!said.contains(secret), "{secret} in {said}");
     }
+}
+
+/// Everybody shares the daily allowance, so waiting for a scan must not use it up.
+#[tokio::test]
+async fn waiting_for_a_scan_costs_nothing() {
+    let scan = TestScan { not_ready_for: 5.into() };
+    let limits = Limits { patches_per_day: 1.0, ..Limits::default() };
+    let region = Testland { scan: Some(scan), ..Testland::default() };
+    let api = Api::made_of(region, TestOutlook { down: false }, limits);
+    for _ in 0..5 {
+        let reply = api.post("/v1/patches", pin()).await;
+        assert_eq!((reply.status, &reply.json["status"]), (StatusCode::ACCEPTED, &json!("preparing")));
+    }
+    assert_eq!(api.post("/v1/patches", pin()).await.json["status"], "ready");
+    let over = api.post("/v1/patches", pin()).await;
+    assert_eq!((over.status.as_u16(), &over.json["code"]), (503, &json!("over_budget")));
+    assert!(over.headers.contains_key(header::RETRY_AFTER));
+}
+
+#[tokio::test]
+async fn a_patch_from_another_version_asks_to_be_made_again() {
+    let api = Api::with(Testland { scan: Some(TestScan::default()), ..Testland::default() });
+    let mut patch = api.post("/v1/patches", pin()).await.json["patch"].take();
+    patch["version"] = json!(99);
+    let body = json!({"cell": {"lat": 42.51, "lon": -35.51}, "patch": patch});
+    let reply = api.post("/v1/patches/sun", body).await;
+    assert_eq!((reply.status.as_u16(), &reply.json["code"]), (400, &json!("patch_outdated")));
 }
 
 #[tokio::test]
@@ -213,6 +411,30 @@ async fn the_cron_plans_and_the_queue_runs() {
     for job in jobs {
         sl_api::jobs::run(&api.app, job).await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn a_broken_queue_does_not_cost_a_day_of_tidying() {
+    let api = Api::new();
+    api.world.state().queue_down = true;
+    sl_api::jobs::plan(&api.app).await.unwrap_err();
+    api.world.state().queue_down = false;
+    sl_api::jobs::plan(&api.app).await.unwrap();
+    assert_eq!(api.world.state().jobs, [Job::Tidy]);
+}
+
+#[tokio::test]
+async fn tidying_keeps_installs_that_are_used() {
+    let api = Api::new();
+    let (used, idle) = (api.install().await, api.install().await);
+    let mut far = afternoon();
+    far["window"] = json!({"from": "2027-06-19T12:00:00Z", "to": "2027-06-19T18:00:00Z"});
+    api.call("POST", "/v1/moments", Some(&used), Some(far)).await;
+    api.wait(40 * DAY);
+    api.world.state().jobs = vec![Job::Tidy];
+    api.run_jobs().await;
+    let status = async |token: &str| api.call("GET", "/v1/moments", Some(token), None).await.status;
+    assert_eq!((status(&used).await, status(&idle).await), (StatusCode::OK, StatusCode::UNAUTHORIZED));
 }
 
 #[test]

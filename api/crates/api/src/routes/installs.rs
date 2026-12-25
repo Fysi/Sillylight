@@ -1,6 +1,7 @@
 use crate::{
     App,
-    client::{Install, RateLimited, token_hash},
+    app::spend,
+    client::{CostlyRateLimited, Install, RateLimited, token_hash},
     extract::Json,
     problem::{Problem, ProblemBody},
 };
@@ -10,7 +11,8 @@ use utoipa::ToSchema;
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct NewInstall {
-    /// Shown once. Keep it on the phone and send it as `Authorization: Bearer`.
+    /// Shown once. Keep it on the phone and send it as `Authorization: Bearer`. Ask for a new one if it is ever
+    /// refused with 401: tokens that never watched or reported anything are deleted after 30 days.
     token: String,
 }
 
@@ -18,12 +20,13 @@ pub(crate) struct NewInstall {
 #[utoipa::path(post, path = "/v1/installs", tag = "installs", responses(
     (status = 201, description = "A new token", body = NewInstall),
     (status = "4XX", description = "Over the limit", body = ProblemBody, content_type = "application/problem+json"),
-    (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
+    (status = "5XX", description = "Something broke, or today's allowance is used up", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn create(
     State(app): State<App>,
-    _limit: RateLimited,
+    _limit: CostlyRateLimited,
 ) -> Result<(StatusCode, Json<NewInstall>), Problem> {
+    spend(&app, "installs", app.limits.installs_per_day).await?;
     let token = app.ports.ids.new_secret();
     app.ports.db.add_install(&app.ports.ids.new_id(), &token_hash(&token), app.now()).await?;
     Ok((StatusCode::CREATED, Json(NewInstall { token })))

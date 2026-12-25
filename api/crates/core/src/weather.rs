@@ -58,10 +58,12 @@ pub enum Input {
     Radar,
     Warnings,
     Outlook,
+    /// The different ways an ensemble says it could go.
+    Versions,
     Patch,
 }
 
-/// One forecast hour. Amounts and chances cover `at` to an hour later; the rest is for `at` itself.
+/// One forecast hour. Amounts, chances and gusts cover `at` to an hour later; the rest is for `at` itself.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Hour {
     pub at: UnixTime,
@@ -187,8 +189,11 @@ pub struct Warnings {
     pub checked_at: Option<UnixTime>,
     /// The official page. Always shown.
     pub url: String,
-    /// Official titles, word for word.
+    /// Official titles, word for word. When the check goes stale, those from the last good one stay until
+    /// `active_until`: silence is not an all-clear.
     pub active: Vec<String>,
+    pub active_until: Option<UnixTime>,
+    pub sources: Vec<Source>,
 }
 
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -203,10 +208,12 @@ pub enum WarningStatus {
     Stale,
 }
 
-/// The same window as each ensemble member sees it.
+/// The same stretch of time as each ensemble member sees it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Versions {
-    pub window: Between,
+    /// What the steps cover, from the start of the first. Global models have fixed six-hour steps, so this can
+    /// be longer than the window asked for.
+    pub covers: Between,
     pub issued_at: UnixTime,
     /// Length of one step.
     pub step_h: u8,
@@ -226,7 +233,10 @@ pub struct Check {
     pub said: Probability,
     /// `None` when the measurements were not good enough to tell. Such days are never scored.
     pub happened: Option<bool>,
-    pub truth: Truth,
+    /// Still waiting for measurements. `happened` is `None` until they are in.
+    pub pending: bool,
+    /// `None` when nothing measured it.
+    pub truth: Option<Truth>,
     /// Worked out afterwards from archived forecasts, before this service was running.
     pub replayed: bool,
 }
@@ -274,8 +284,7 @@ pub struct Outlook {
     pub issued_at: UnixTime,
     /// Six-hour parts in time order.
     pub parts: Vec<OutlookPart>,
-    /// Hourly sunshine energy from open models only, for drying washing.
-    pub sunshine: Vec<SunshineHour>,
+    pub sunshine: Sunshine,
     /// Whether any part includes WeatherNext 3.
     pub includes_weathernext: bool,
     pub missing: Vec<Input>,
@@ -296,6 +305,14 @@ pub struct OutlookPart {
     /// Independent forecasting systems behind it.
     pub systems: u8,
     pub includes_weathernext: bool,
+}
+
+/// Hourly sunshine energy from open models only, so it may be joined to anyone's forecast. Has its own credits,
+/// because the outlook's include sources that may not be.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Sunshine {
+    pub hours: Vec<SunshineHour>,
+    pub sources: Vec<Source>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

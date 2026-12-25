@@ -3,8 +3,8 @@ use crate::{
     client::RateLimited,
     dto::{Here, Sentence, Utc, Window, pct, round},
     extract::{Json, Query},
+    gather::{near_forecast, optional},
     problem::{Problem, ProblemBody},
-    routes::forecast::optional,
 };
 use axum::extract::State;
 use serde::Serialize;
@@ -19,7 +19,12 @@ use utoipa::ToSchema;
 /// The sky now, and anything worth looking up for.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct SkyDto {
+    time_zone: String,
     mood: Mood,
+    /// When the oldest forecast input behind it was made. Null without a forecast.
+    oldest_at: Option<Utc>,
+    /// False when a raw model stands in for the usual forecast.
+    calibrated: Option<bool>,
     sun: SunDto,
     live: LiveDto,
     moments: Vec<SkyMomentDto>,
@@ -99,11 +104,12 @@ pub(crate) async fn sky(
 ) -> Result<Json<SkyDto>, Problem> {
     let asked = here.resolve(&app)?;
     let (region, cell, now) = (asked.region, asked.cell, asked.now);
-    let near = optional(&app, "forecast", region.forecast(&app.ports, cell, now).await);
+    let near = near_forecast(&app, region, cell, now).await.ok();
     let radar = optional(&app, "radar", region.radar(&app.ports, cell, now).await).flatten();
-    let warnings = region.warnings(&app.ports, cell, now).await?;
+    let frost_seen = optional(&app, "frost", region.frost_seen(&app.ports, cell, now).await).flatten();
+    let warnings = region.warnings(&app.ports, cell, now).await;
 
-    let sky = sl_engine::sky::sky(asked.scene(), near.as_ref(), radar.as_ref());
+    let sky = sl_engine::sky::sky(asked.scene(), near.as_ref(), radar.as_ref(), frost_seen);
     let speaker = asked.speaker(voice::mood(asked.scene(), near.as_ref(), &warnings, asked.plain));
     let moments = sky.moments.into_iter().filter_map(|m| {
         Some(SkyMomentDto {
@@ -119,11 +125,15 @@ pub(crate) async fn sky(
         missing.push(Input::Radar);
     }
     let radar_at = radar.as_ref().map(|r| Utc(r.at));
+    let (oldest_at, calibrated) = near.as_ref().map(|n| (Utc(n.oldest_at), n.calibrated)).unzip();
     let mut sources = Vec::new();
     credit(&mut sources, near.into_iter().flat_map(|n| n.sources));
     credit(&mut sources, radar.into_iter().flat_map(|r| r.sources));
     Ok(Json(SkyDto {
+        time_zone: asked.time_zone(),
         mood: speaker.mood(),
+        oldest_at,
+        calibrated,
         sun: sky.sun.into(),
         live: sky.live.into(),
         moments,

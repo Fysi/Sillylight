@@ -14,10 +14,21 @@ pub struct Tables {
     /// (account, window length, window start) to amount spent.
     pub spent: BTreeMap<(String, i64, i64), f64>,
     pub held: BTreeMap<String, UnixTime>,
-    /// Token hash to install id.
-    pub installs: BTreeMap<String, String>,
+    /// Token hash to install id and when it was made.
+    pub installs: BTreeMap<String, (String, UnixTime)>,
     pub moments: Vec<Moment>,
     pub reports: Vec<Report>,
+}
+
+impl Tables {
+    /// What a foreign key does in the real database.
+    fn needs_install(&self, id: &str) -> Result<()> {
+        if self.installs.values().any(|(known, _)| known == id) { Ok(()) } else { Err(Error::NotFound) }
+    }
+}
+
+fn shrunk(before: usize, after: usize) -> u32 {
+    u32::try_from(before - after).unwrap()
 }
 
 impl World {
@@ -57,6 +68,20 @@ impl States for World {
         self.open()?.db.leases.remove(key);
         Ok(())
     }
+
+    async fn forget_states(&self, prefix: &str, before: UnixTime) -> Result<u32> {
+        let states = &mut self.open()?.db.states;
+        let count = states.len();
+        states.retain(|key, (_, at)| !key.starts_with(prefix) || *at >= before);
+        Ok(shrunk(count, states.len()))
+    }
+
+    async fn forget_leases(&self, before: UnixTime) -> Result<u32> {
+        let leases = &mut self.open()?.db.leases;
+        let count = leases.len();
+        leases.retain(|_, until| *until >= before);
+        Ok(shrunk(count, leases.len()))
+    }
 }
 
 #[async_trait]
@@ -93,32 +118,52 @@ impl Budgets for World {
         let key = (account.to_owned(), DAY, now.day_floor().0);
         Ok(self.open()?.db.spent.get(&key).copied().unwrap_or(0.0))
     }
+
+    async fn forget_spent(&self, before: UnixTime) -> Result<u32> {
+        let db = &mut self.open()?.db;
+        let count = db.spent.len() + db.held.len();
+        db.spent.retain(|(_, len, start), _| start + len >= before.0);
+        db.held.retain(|_, until| *until >= before);
+        Ok(shrunk(count, db.spent.len() + db.held.len()))
+    }
 }
 
 #[async_trait]
 impl Installs for World {
-    async fn add_install(&self, id: &str, token_hash: &str, _now: UnixTime) -> Result<()> {
-        self.open()?.db.installs.insert(token_hash.to_owned(), id.to_owned());
+    async fn add_install(&self, id: &str, token_hash: &str, now: UnixTime) -> Result<()> {
+        self.open()?.db.installs.insert(token_hash.to_owned(), (id.to_owned(), now));
         Ok(())
     }
 
     async fn install_by_token(&self, token_hash: &str) -> Result<Option<String>> {
-        Ok(self.open()?.db.installs.get(token_hash).cloned())
+        Ok(self.open()?.db.installs.get(token_hash).map(|(id, _)| id.clone()))
     }
 
     async fn delete_install(&self, id: &str) -> Result<()> {
         let mut world = self.open()?;
-        world.db.installs.retain(|_, install| install != id);
+        world.db.installs.retain(|_, (install, _)| install != id);
         world.db.moments.retain(|m| m.install_id != id);
         world.db.reports.retain(|r| r.install_id != id);
         Ok(())
+    }
+
+    async fn forget_idle_installs(&self, made_before: UnixTime) -> Result<u32> {
+        let db = &mut self.open()?.db;
+        let count = db.installs.len();
+        let busy = |id: &String| {
+            db.moments.iter().any(|m| m.install_id == *id) || db.reports.iter().any(|r| r.install_id == *id)
+        };
+        db.installs.retain(|_, (id, made)| *made >= made_before || busy(id));
+        Ok(shrunk(count, db.installs.len()))
     }
 }
 
 #[async_trait]
 impl Moments for World {
     async fn add_moment(&self, moment: &Moment) -> Result<()> {
-        self.open()?.db.moments.push(moment.clone());
+        let db = &mut self.open()?.db;
+        db.needs_install(&moment.install_id)?;
+        db.moments.push(moment.clone());
         Ok(())
     }
 
@@ -139,12 +184,17 @@ impl Moments for World {
         Ok(world.db.moments.len() < before)
     }
 
-    async fn due_moments(&self, now: UnixTime, limit: u32) -> Result<Vec<Moment>> {
-        let world = self.open()?;
-        let mut due: Vec<_> = world.db.moments.iter().filter(|m| m.next_check_at <= now).cloned().collect();
-        due.sort_by_key(|m| m.next_check_at);
-        due.truncate(limit as usize);
-        Ok(due)
+    async fn any_moment_due(&self, now: UnixTime) -> Result<bool> {
+        Ok(self.open()?.db.moments.iter().any(|m| m.next_check_at <= now))
+    }
+
+    async fn claim_moment(&self, now: UnixTime, again_at: UnixTime) -> Result<Option<Moment>> {
+        let mut world = self.open()?;
+        let due = world.db.moments.iter_mut().filter(|m| m.next_check_at <= now);
+        Ok(due.min_by_key(|m| m.next_check_at).map(|moment| {
+            moment.next_check_at = again_at;
+            moment.clone()
+        }))
     }
 
     async fn save_progress(&self, id: &str, progress: &str, next_check_at: UnixTime) -> Result<()> {
@@ -157,17 +207,31 @@ impl Moments for World {
     }
 
     async fn forget_moments(&self, before: UnixTime) -> Result<u32> {
-        let mut world = self.open()?;
-        let count = world.db.moments.len();
-        world.db.moments.retain(|m| m.window.to >= before);
-        Ok(u32::try_from(count - world.db.moments.len()).unwrap())
+        let moments = &mut self.open()?.db.moments;
+        let count = moments.len();
+        moments.retain(|m| m.window.to >= before);
+        Ok(shrunk(count, moments.len()))
     }
 }
 
 #[async_trait]
 impl Reports for World {
-    async fn add_report(&self, report: &Report) -> Result<()> {
-        self.open()?.db.reports.push(report.clone());
-        Ok(())
+    async fn add_report(&self, report: &Report, limit: u32, since: UnixTime) -> Result<bool> {
+        let db = &mut self.open()?.db;
+        db.needs_install(&report.install_id)?;
+        let recent =
+            db.reports.iter().filter(|r| r.install_id == report.install_id && r.made_at > since).count();
+        if recent >= limit as usize {
+            return Ok(false);
+        }
+        db.reports.push(report.clone());
+        Ok(true)
+    }
+
+    async fn forget_reports(&self, before: UnixTime) -> Result<u32> {
+        let reports = &mut self.open()?.db.reports;
+        let count = reports.len();
+        reports.retain(|r| r.made_at >= before);
+        Ok(shrunk(count, reports.len()))
     }
 }

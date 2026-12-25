@@ -1,10 +1,11 @@
 use crate::{
     App,
     client::{Country, RateLimited},
-    dto::{Asked, CellPoint, Here, Sentence, Voice, Window},
+    dto::{Asked, CellPoint, Here, Sentence, Utc, Voice, Window},
     extract::{Json, Query},
+    gather::{near_forecast, optional},
     problem::{Problem, ProblemBody},
-    routes::{forecast::optional, patches::PatchDto},
+    routes::patches::PatchDto,
 };
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
@@ -18,7 +19,12 @@ use utoipa::ToSchema;
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Answers {
+    time_zone: String,
     mood: Mood,
+    /// When the oldest forecast input behind them was made.
+    oldest_at: Utc,
+    /// False when a raw model stands in for the usual forecast.
+    calibrated: bool,
     /// One of each kind, in the order to show them.
     answers: Vec<AnswerDto>,
     sources: Vec<Source>,
@@ -31,7 +37,7 @@ pub(crate) struct AnswerDto {
     label: Label,
     /// Null when an input it needs is missing, or when saying it would reassure someone during a hazard.
     line: Option<Sentence>,
-    /// The time it is about.
+    /// The time it is about. Null whenever `line` is.
     window: Option<Window>,
     missing: Vec<Input>,
     /// Whether the patch you sent changed it.
@@ -88,24 +94,36 @@ async fn answer(
     patch: Option<Patch>,
 ) -> Result<Json<Answers>, Problem> {
     let (region, cell, now) = (asked.region, asked.cell, asked.now);
-    let near = region.forecast(&app.ports, cell, now).await?;
+    let near = near_forecast(app, region, cell, now).await?;
     let outlook =
         optional(app, "outlook", app.outlook.outlook(&app.ports, cell, country.as_deref(), now).await);
-    let warnings = region.warnings(&app.ports, cell, now).await?;
+    let sunshine = outlook.map(|o| o.sunshine);
+    let warnings = region.warnings(&app.ports, cell, now).await;
 
     let speaker = asked.speaker(voice::mood(asked.scene(), Some(&near), &warnings, asked.plain));
-    let inputs = Inputs { near: &near, outlook: outlook.as_ref(), patch: patch.as_ref() };
-    let answers = sl_engine::answers::answers(asked.scene(), inputs).into_iter().map(|a| AnswerDto {
-        kind: a.kind,
-        label: a.label,
-        line: a.say.and_then(|say| speaker.line(&say)),
-        window: a.window.map(Window::from),
-        missing: a.missing,
-        used_patch: a.used_patch,
+    let inputs = Inputs { near: &near, sunshine: sunshine.as_ref(), patch: patch.as_ref() };
+    let answers = sl_engine::answers::answers(asked.scene(), inputs).into_iter().map(|a| {
+        let line = a.say.and_then(|say| speaker.line(&say));
+        AnswerDto {
+            kind: a.kind,
+            label: a.label,
+            // A bare time slot under a warning would still read as advice.
+            window: a.window.filter(|_| line.is_some()).map(Window::from),
+            line,
+            missing: a.missing,
+            used_patch: a.used_patch,
+        }
     });
     let answers = answers.collect();
     let mut sources = near.sources;
-    credit(&mut sources, outlook.into_iter().flat_map(|o| o.sources));
-    credit(&mut sources, patch.map(|p| p.survey.source));
-    Ok(Json(Answers { mood: speaker.mood(), answers, sources }))
+    credit(&mut sources, sunshine.into_iter().flat_map(|s| s.sources));
+    credit(&mut sources, patch.into_iter().flat_map(|p| p.sources));
+    Ok(Json(Answers {
+        time_zone: asked.time_zone(),
+        mood: speaker.mood(),
+        oldest_at: near.oldest_at.into(),
+        calibrated: near.calibrated,
+        answers,
+        sources,
+    }))
 }

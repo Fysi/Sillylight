@@ -11,6 +11,11 @@ pub async fn radar(_ports: &Ports, _cell: Cell, _now: UnixTime) -> Result<Option
     Ok(None)
 }
 
+/// Whether any station near here has seen an air frost since the summer.
+pub async fn frost_seen(_ports: &Ports, _cell: Cell, _now: UnixTime) -> Result<Option<bool>> {
+    Ok(None)
+}
+
 pub async fn receipts(_ports: &Ports, _cell: Cell, _now: UnixTime) -> Result<Option<Receipts>> {
     Ok(None)
 }

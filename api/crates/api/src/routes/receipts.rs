@@ -3,6 +3,7 @@ use crate::{
     client::RateLimited,
     dto::{Here, Sentence, Utc, Window, pct, round},
     extract::{Json, Query},
+    gather::mood_at,
     problem::{Problem, ProblemBody},
 };
 use axum::extract::State;
@@ -14,9 +15,11 @@ use utoipa::ToSchema;
 /// What we said the evening before, against what fell.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct ReceiptsDto {
+    time_zone: String,
     mood: Mood,
-    /// The score, then the worst recent miss.
-    lines: Vec<Sentence>,
+    /// Show this first. Null until something has been scored.
+    worst_miss: Option<Sentence>,
+    score: Option<Sentence>,
     /// The last fortnight here, newest first.
     here: Vec<CheckDto>,
     /// The whole region, which has enough days to mean something. Live and replayed are kept apart.
@@ -34,9 +37,12 @@ pub(crate) struct CheckDto {
     event: RainEventDto,
     #[schema(minimum = 5, maximum = 95)]
     said_pct: u8,
-    /// Null when the measurements were not good enough to tell. Never count those either way.
+    /// Null while `pending`, and when the measurements were not good enough to tell. Never count those either way.
     happened: Option<bool>,
-    measured_by: MeasuredBy,
+    /// Still waiting for the measurements.
+    pending: bool,
+    /// Null when nothing measured it.
+    measured_by: Option<MeasuredBy>,
     /// Worked out afterwards from archived forecasts. Label it.
     replayed: bool,
 }
@@ -66,6 +72,7 @@ pub(crate) enum MeasuredBy {
 #[schema(as = Reliability)]
 pub(crate) struct ReliabilityDto {
     replayed: bool,
+    event: RainEventDto,
     /// Below 30, show counts and no percentages.
     days: u32,
     bins: Vec<BinDto>,
@@ -91,12 +98,13 @@ impl From<Check> for CheckDto {
             event: c.event.into(),
             said_pct: pct(c.said),
             happened: c.happened,
-            measured_by: match c.truth {
+            pending: c.pending,
+            measured_by: c.truth.map(|truth| match truth {
                 Truth::Gauge { name, distance_km } => {
                     MeasuredBy::Gauge { name, distance_km: round(distance_km.into(), 0.1) }
                 }
                 Truth::Radar => MeasuredBy::Radar,
-            },
+            }),
             replayed: c.replayed,
         }
     }
@@ -111,6 +119,7 @@ impl From<Reliability> for ReliabilityDto {
         });
         Self {
             replayed: r.replayed,
+            event: r.event.into(),
             days: r.days,
             bins: bins.collect(),
             skill_pct: r.skill.map(|s| round(s * 100.0, 1.0)),
@@ -133,11 +142,12 @@ pub(crate) async fn receipts(
     let receipts = asked.region.receipts(&app.ports, asked.cell, asked.now).await?;
     let receipts = receipts.unwrap_or(Receipts { here: Vec::new(), region: Vec::new(), sources: Vec::new() });
     let marks = marks(asked.scene(), &receipts);
-    // Nothing here is advice about the weather to come, so only the user's own setting matters.
-    let speaker = asked.speaker(if asked.plain { Mood::Plain } else { Mood::Witty });
+    let speaker = asked.speaker(mood_at(&app, &asked).await);
     Ok(Json(ReceiptsDto {
+        time_zone: asked.time_zone(),
         mood: speaker.mood(),
-        lines: speaker.lines(&marks.lines),
+        worst_miss: marks.worst_miss.and_then(|say| speaker.line(&say)),
+        score: marks.score.and_then(|say| speaker.line(&say)),
         here: marks.fortnight.into_iter().map(CheckDto::from).collect(),
         region: marks.region.into_iter().map(ReliabilityDto::from).collect(),
         sources: receipts.sources,

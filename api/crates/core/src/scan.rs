@@ -6,6 +6,7 @@
 use crate::{ExactPin, Ports, Result, Source, UnixTime};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 /// The answer to a request that may need a scan we have not fetched yet.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,21 +35,22 @@ impl<T> Scan<T> {
     }
 }
 
-/// Which scan was used, and how old it is.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// The scan under the pin, and how old it is.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Survey {
     pub id: String,
     pub name: String,
     /// As its publisher puts it: `2016 to 2022`.
     pub flown: String,
     pub cell_m: f32,
-    pub source: Source,
 }
 
 /// Heights around a pin, so that a phone can draw moving shade.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Preview {
     pub survey: Survey,
+    /// Everything that went into it, the survey under the pin first.
+    pub sources: Vec<Source>,
     pub width: u16,
     pub height: u16,
     pub cell_m: f32,
@@ -80,13 +82,16 @@ pub enum StandingOn {
     Roof,
 }
 
-/// The sky as seen from an area about 5 m across.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// The sky as seen from an area about 5 m across. Like [`Preview`], it cannot be printed or serialised, so that
+/// it does not end up in a log or a cache.
+#[derive(Clone, PartialEq)]
 pub struct Patch {
     /// Raised when the meaning of a field changes. An older one is refused, and the phone makes a new patch.
     pub version: u16,
     pub made_at: UnixTime,
     pub survey: Survey,
+    /// Everything that went into it, the survey under the pin first. Hills usually come from another source.
+    pub sources: Vec<Source>,
     pub standing_on: StandingOn,
     /// Set when something is overhead at ground level: a roof, a tree or a parked van.
     pub covered_by_m: Option<f32>,
@@ -104,7 +109,7 @@ impl Patch {
     pub const MAX_POINTS: usize = 32;
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq)]
 pub struct PatchPoint {
     /// Metres from the middle.
     pub east_m: f32,
@@ -115,9 +120,25 @@ pub struct PatchPoint {
     pub skyline_cdeg: Vec<u16>,
 }
 
+macro_rules! hidden {
+    ($($name:ident),+) => {$(
+        impl fmt::Debug for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str(concat!(stringify!($name), "(hidden)"))
+            }
+        }
+    )+};
+}
+
+// Each of them gives away the pin.
+hidden!(Preview, Patch, PatchPoint);
+
 /// What a region does to turn a pin into a scan.
 #[async_trait]
 pub trait PatchMaker: Send + Sync {
+    /// Whether the scans around the pin are here and ready. Queues the fetch when they are not. Cheap enough to
+    /// ask again and again: the day's allowance is spent only on what comes after a `Ready`.
+    async fn check(&self, ports: &Ports, pin: &ExactPin) -> Result<Scan<()>>;
     /// The view people place their pin on.
     async fn preview(&self, ports: &Ports, pin: &ExactPin) -> Result<Scan<Preview>>;
     async fn build(&self, ports: &Ports, pin: &ExactPin, standing_on: StandingOn) -> Result<Scan<Patch>>;

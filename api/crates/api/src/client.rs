@@ -4,7 +4,7 @@ use crate::{App, problem::Problem};
 use axum::extract::FromRequestParts;
 use http::{HeaderMap, header::AUTHORIZATION, request::Parts};
 use sha2::{Digest, Sha256};
-use sl_core::Error;
+use sl_core::{Error, ports::Pace};
 use std::{fmt::Write, net::IpAddr};
 
 const CLIENT_IP_HEADER: &str = "cf-connecting-ip";
@@ -20,18 +20,33 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 /// A broken limiter lets the request through.
 pub struct RateLimited;
 
+/// The same for requests that use up something everybody shares. Counted apart, with a lower limit.
+pub struct CostlyRateLimited;
+
+async fn count(parts: &Parts, app: &App, pace: Pace) -> Result<(), Problem> {
+    match app.ports.limiter.allow(pace, &client_key(&parts.headers)).await {
+        Ok(false) => Err(Error::RateLimited { retry_after_secs: RETRY_AFTER_SECS }.into()),
+        Ok(true) => Ok(()),
+        Err(error) => {
+            app.ports.telemetry.fault("limiter", &error);
+            Ok(())
+        }
+    }
+}
+
 impl FromRequestParts<App> for RateLimited {
     type Rejection = Problem;
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, Problem> {
-        match app.ports.limiter.allow(&client_key(&parts.headers)).await {
-            Ok(false) => Err(Error::RateLimited { retry_after_secs: RETRY_AFTER_SECS }.into()),
-            Ok(true) => Ok(Self),
-            Err(error) => {
-                app.ports.telemetry.fault("limiter", &error);
-                Ok(Self)
-            }
-        }
+        count(parts, app, Pace::Ordinary).await.map(|()| Self)
+    }
+}
+
+impl FromRequestParts<App> for CostlyRateLimited {
+    type Rejection = Problem;
+
+    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, Problem> {
+        count(parts, app, Pace::Costly).await.map(|()| Self)
     }
 }
 
@@ -48,13 +63,22 @@ fn client_key(headers: &HeaderMap) -> String {
 }
 
 /// The caller's two-letter country, as Cloudflare sees it. Only used for licence terms, and never logged.
+///
+/// `None` when nobody knows, which includes Cloudflare's `XX` for unknown and `T1` for Tor. The Worker sets the
+/// header itself, over anything the caller sent.
 pub struct Country(pub Option<String>);
+
+fn country(headers: &HeaderMap) -> Option<String> {
+    let code = header(headers, COUNTRY_HEADER)?.to_ascii_uppercase();
+    let known = code.len() == 2 && code.bytes().all(|b| b.is_ascii_uppercase()) && code != "XX";
+    known.then_some(code)
+}
 
 impl FromRequestParts<App> for Country {
     type Rejection = Problem;
 
     async fn from_request_parts(parts: &mut Parts, _app: &App) -> Result<Self, Problem> {
-        Ok(Self(header(&parts.headers, COUNTRY_HEADER).map(str::to_ascii_uppercase)))
+        Ok(Self(country(&parts.headers)))
     }
 }
 
@@ -109,6 +133,20 @@ mod tests {
     fn missing_or_silly_addresses_share_one_key() {
         assert_eq!(client_key(&HeaderMap::new()), "unknown");
         assert_eq!(key("banana"), "unknown");
+    }
+
+    #[test]
+    fn a_country_is_two_letters_or_unknown() {
+        let read = |value: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(COUNTRY_HEADER, value.parse().unwrap());
+            country(&headers)
+        };
+        assert_eq!(read("gb").as_deref(), Some("GB"));
+        for unknown in ["XX", "T1", "", "G", "GBR", "G1"] {
+            assert_eq!(read(unknown), None, "{unknown}");
+        }
+        assert_eq!(country(&HeaderMap::new()), None);
     }
 
     #[test]

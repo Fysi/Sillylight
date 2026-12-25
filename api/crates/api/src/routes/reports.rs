@@ -4,7 +4,6 @@ use crate::{
     dto::{CellPoint, Utc},
     extract::Json,
     problem::{Problem, ProblemBody},
-    routes::patches::spend,
 };
 use axum::{extract::State, http::StatusCode};
 use serde::Deserialize;
@@ -43,8 +42,10 @@ pub(crate) async fn create(
     if at > now || now.since(at) > 7 * DAY {
         return Err(Error::InvalidInput("at must be within the last week").into());
     }
-    spend(&app, &format!("reports:{install_id}"), "reports", app.limits.reports_per_install_per_day).await?;
-    let id = app.ports.ids.new_id();
-    app.ports.db.add_report(&Report { id, install_id, cell, kind: new.kind, at }).await?;
-    Ok(StatusCode::NO_CONTENT)
+    let report = Report { id: app.ports.ids.new_id(), install_id, cell, kind: new.kind, at, made_at: now };
+    if app.ports.db.add_report(&report, app.limits.reports_per_install_per_day, now.plus(-DAY)).await? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(Error::LimitReached("that is enough reports for one day, thank you").into())
+    }
 }

@@ -41,6 +41,15 @@ pub enum Error {
     Unauthorized,
     #[error("rate limited, retry after {retry_after_secs} s")]
     RateLimited { retry_after_secs: u32 },
+    /// This caller has as many as they may have. Waiting does not help, or not soon. Say what to do instead.
+    #[error("limit reached: {0}")]
+    LimitReached(&'static str),
+    /// Made by another version of the patch code, or damaged. The phone has to make it again.
+    #[error("the patch cannot be read any more")]
+    PatchOutdated,
+    /// Somebody else is fetching the same thing right now.
+    #[error("being fetched, retry after {retry_after_secs} s")]
+    Busy { retry_after_secs: u32 },
     /// Our own daily allowance for `what` is used up.
     #[error("over budget for {what}, retry after {retry_after_secs} s")]
     OverBudget { what: &'static str, retry_after_secs: u32 },

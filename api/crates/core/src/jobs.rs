@@ -20,7 +20,7 @@ pub enum Job {
     CheckMoments,
     /// Deletes what is past its date.
     Tidy,
-    /// Deletes every stored WeatherNext 3 value.
+    /// Deletes every stored WeatherNext 3 value and every stored blend that has one in it.
     PurgeWeatherNext,
 }
 
@@ -37,11 +37,18 @@ const HOUR: u32 = 3_600;
 pub fn disposition(outcome: &Result<()>, attempts: u32) -> Disposition {
     let backoff = 30_u32.saturating_mul(2_u32.saturating_pow(attempts.saturating_sub(1))).min(HOUR);
     match outcome {
-        Ok(()) | Err(Error::InvalidInput(_) | Error::NotFound | Error::NotCovered | Error::Unauthorized) => {
-            Disposition::Ack
-        }
+        Ok(())
+        | Err(
+            Error::InvalidInput(_)
+            | Error::NotFound
+            | Error::NotCovered
+            | Error::Unauthorized
+            | Error::LimitReached(_)
+            | Error::PatchOutdated,
+        ) => Disposition::Ack,
         Err(
             Error::RateLimited { retry_after_secs }
+            | Error::Busy { retry_after_secs }
             | Error::OverBudget { retry_after_secs, .. }
             | Error::Upstream { fault: Fault::Limited { retry_after_secs: Some(retry_after_secs) }, .. },
         ) => Disposition::Retry { delay_secs: (*retry_after_secs).clamp(backoff, 12 * HOUR) },

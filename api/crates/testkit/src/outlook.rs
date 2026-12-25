@@ -1,9 +1,14 @@
-use crate::testland_source;
+use crate::{region::mild_forecast, testland_source};
 use async_trait::async_trait;
 use sl_core::{
-    Between, Cell, Error, Outlook, OutlookPart, OutlookSource, Ports, Probability, Result, SunshineHour,
-    UnixTime, Versions, time::HOUR,
+    Between, Cell, Error, Job, NearForecast, Outlook, OutlookPart, OutlookSource, Ports, Probability, Result,
+    Source, Sunshine, SunshineHour, UnixTime, Versions, time::HOUR,
 };
+
+/// What the outlook credits when it had WeatherNext 3 in it, so that tests can look for it.
+pub fn weathernext_source() -> Source {
+    Source { id: "weathernext".into(), class: sl_core::LicenceClass::WeatherNext, ..testland_source() }
+}
 
 /// Two weeks of mild, mostly dry days and twelve ensemble members, nine of them dry. Nothing is fetched.
 pub struct TestOutlook {
@@ -17,8 +22,8 @@ impl OutlookSource for TestOutlook {
         if self.down {
             return Err(Error::upstream("test", sl_core::Fault::Timeout));
         }
-        // "US" stands for a country the licence leaves out.
-        let weathernext = country != Some("US");
+        // "US" stands for a country the licence leaves out, and nobody knows what `None` is.
+        let weathernext = country.is_some_and(|c| c != "US");
         let part = |n: i64| {
             let from = now.day_floor().plus(n * 6 * HOUR);
             OutlookPart {
@@ -36,21 +41,38 @@ impl OutlookSource for TestOutlook {
         Ok(Outlook {
             issued_at: now.day_floor(),
             parts: (0..56).map(part).collect(),
-            sunshine: (0..72).map(sunny).collect(),
+            sunshine: Sunshine {
+                hours: (0..72).map(sunny).collect(),
+                sources: vec![Source { id: "open-sunshine".into(), ..testland_source() }],
+            },
             includes_weathernext: weathernext,
             missing: Vec::new(),
-            sources: vec![testland_source()],
+            sources: if weathernext {
+                vec![testland_source(), weathernext_source()]
+            } else {
+                vec![testland_source()]
+            },
         })
+    }
+
+    async fn near(&self, _: &Ports, _: Cell, now: UnixTime) -> Result<NearForecast> {
+        if self.down {
+            return Err(Error::upstream("test", sl_core::Fault::Timeout));
+        }
+        Ok(NearForecast { calibrated: false, ..mild_forecast(now) })
     }
 
     async fn versions(&self, _: &Ports, _: Cell, window: Between, now: UnixTime) -> Result<Option<Versions>> {
         if self.down || window.to.since(now) > 14 * 24 * HOUR {
             return Ok(None);
         }
-        let steps = usize::try_from(window.seconds() / (6 * HOUR)).unwrap().max(1);
+        // Steps start at 00, 06, 12 and 18 UTC, whatever was asked for.
+        let six = |t: i64| t.div_euclid(6 * HOUR) * 6 * HOUR;
+        let covers = Between::new(UnixTime(six(window.from.0)), UnixTime(six(window.to.0 - 1) + 6 * HOUR));
+        let steps = usize::try_from(covers.seconds() / (6 * HOUR)).unwrap();
         let member = |n: usize| vec![Some(if n < 9 { 0.0 } else { 3.0 }); steps];
         Ok(Some(Versions {
-            window,
+            covers,
             issued_at: now.day_floor(),
             step_h: 6,
             members: (0..12).map(member).collect(),
@@ -64,5 +86,9 @@ impl OutlookSource for TestOutlook {
 
     async fn purge_weathernext(&self, _: &Ports) -> Result<()> {
         Ok(())
+    }
+
+    async fn plan_jobs(&self, _: &Ports, _: UnixTime) -> Result<Vec<Job>> {
+        Ok(Vec::new())
     }
 }

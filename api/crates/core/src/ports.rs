@@ -191,6 +191,10 @@ pub trait States: Send + Sync {
     /// Takes `key` for `secs` seconds if nobody holds it. One caller wins, however many ask at once.
     async fn lease(&self, key: &str, secs: u32, now: UnixTime) -> Result<bool>;
     async fn release(&self, key: &str) -> Result<()>;
+    /// Deletes rows under `prefix` last written before `before`. Returns how many.
+    async fn forget_states(&self, prefix: &str, before: UnixTime) -> Result<u32>;
+    /// Deletes leases that ran out before `before`. Returns how many.
+    async fn forget_leases(&self, before: UnixTime) -> Result<u32>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -230,6 +234,8 @@ pub trait Budgets: Send + Sync {
     async fn hold(&self, account: &str, until: UnixTime) -> Result<()>;
     /// Spent so far in the UTC day.
     async fn spent_today(&self, account: &str, now: UnixTime) -> Result<f64>;
+    /// Deletes counts and holds that ended before `before`. Returns how many.
+    async fn forget_spent(&self, before: UnixTime) -> Result<u32>;
 }
 
 /// Phones, known only by a random secret.
@@ -237,8 +243,11 @@ pub trait Budgets: Send + Sync {
 pub trait Installs: Send + Sync {
     async fn add_install(&self, id: &str, token_hash: &str, now: UnixTime) -> Result<()>;
     async fn install_by_token(&self, token_hash: &str) -> Result<Option<String>>;
-    /// With everything that belongs to it.
+    /// With everything that belongs to it, in one step.
     async fn delete_install(&self, id: &str) -> Result<()>;
+    /// Deletes installs made before `made_before` that own nothing. Returns how many. A phone whose token stops
+    /// working asks for a new one.
+    async fn forget_idle_installs(&self, made_before: UnixTime) -> Result<u32>;
 }
 
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -265,14 +274,17 @@ pub struct Moment {
 
 #[async_trait]
 pub trait Moments: Send + Sync {
+    /// [`Error::NotFound`] when the install was deleted in the meantime.
     async fn add_moment(&self, moment: &Moment) -> Result<()>;
     /// Newest first.
     async fn moments_of(&self, install_id: &str) -> Result<Vec<Moment>>;
     /// `None` for somebody else's, exactly as for one that never existed.
     async fn moment(&self, install_id: &str, id: &str) -> Result<Option<Moment>>;
     async fn delete_moment(&self, install_id: &str, id: &str) -> Result<bool>;
-    /// Whose next check has come, longest overdue first.
-    async fn due_moments(&self, now: UnixTime, limit: u32) -> Result<Vec<Moment>>;
+    async fn any_moment_due(&self, now: UnixTime) -> Result<bool>;
+    /// Takes the moment that is longest overdue and moves its next check to `again_at`, in one step. So two jobs
+    /// never hold the same one, and one that kills its job does not come straight back.
+    async fn claim_moment(&self, now: UnixTime, again_at: UnixTime) -> Result<Option<Moment>>;
     async fn save_progress(&self, id: &str, progress: &str, next_check_at: UnixTime) -> Result<()>;
     /// Deletes moments that ended before `before`. Returns how many.
     async fn forget_moments(&self, before: UnixTime) -> Result<u32>;
@@ -295,12 +307,19 @@ pub struct Report {
     pub install_id: String,
     pub cell: Cell,
     pub kind: ReportKind,
+    /// When it happened.
     pub at: UnixTime,
+    pub made_at: UnixTime,
 }
 
 #[async_trait]
 pub trait Reports: Send + Sync {
-    async fn add_report(&self, report: &Report) -> Result<()>;
+    /// Adds it unless the install already has `limit` reports newer than `since`; then the answer is false.
+    /// Counted from the rows themselves, so deleting an install leaves nothing behind. [`Error::NotFound`] when
+    /// the install was deleted in the meantime.
+    async fn add_report(&self, report: &Report, limit: u32, since: UnixTime) -> Result<bool>;
+    /// Deletes reports made before `before`. Returns how many.
+    async fn forget_reports(&self, before: UnixTime) -> Result<u32>;
 }
 
 // ---- The rest ----
@@ -310,10 +329,19 @@ pub trait JobQueue: Send + Sync {
     async fn send(&self, jobs: &[Job]) -> Result<()>;
 }
 
+/// How often one address may ask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pace {
+    /// Enough for every screen of the app.
+    Ordinary,
+    /// For requests that use up something shared: patches, new installs, new moments.
+    Costly,
+}
+
 #[async_trait]
 pub trait RateLimiter: Send + Sync {
-    /// Counts one hit for `key` and says whether it is still within the limit.
-    async fn allow(&self, key: &str) -> Result<bool>;
+    /// Counts one hit for `key` and says whether it is still within the limit for that pace.
+    async fn allow(&self, pace: Pace, key: &str) -> Result<bool>;
 }
 
 /// One finished request. It has no URL, query or address, so nothing that names a place can reach the logs.

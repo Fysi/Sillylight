@@ -52,9 +52,15 @@ pub struct SkyMoment {
     pub window: Option<Between>,
 }
 
-/// The live sky and anything worth looking up for.
+/// The live sky and anything worth looking up for. A first frost can only be promised when `frost_seen` is known
+/// to be false.
 #[allow(clippy::cast_possible_truncation, reason = "angles")]
-pub fn sky(scene: Scene<'_>, _near: Option<&NearForecast>, _radar: Option<&RadarLook>) -> Sky {
+pub fn sky(
+    scene: Scene<'_>,
+    _near: Option<&NearForecast>,
+    _radar: Option<&RadarLook>,
+    _frost_seen: Option<bool>,
+) -> Sky {
     let sun = sun_position(scene.now.0, scene.cell.centre());
     Sky {
         sun: Sun {

@@ -1,13 +1,14 @@
 //! Marking our own homework.
 
 use crate::Scene;
-use sl_core::{Check, Receipts, Say};
+use sl_core::{Check, RainEvent, Receipts, Say};
 
 /// The Receipts screen.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Marks {
-    /// The score, then the worst recent miss, in the order to show them.
-    pub lines: Vec<Say>,
+    /// Shown first, never hidden. [`Say::NoMisses`] when there was none in a fortnight that was scored.
+    pub worst_miss: Option<Say>,
+    pub score: Option<Say>,
     /// The last fortnight at this place, newest first.
     pub fortnight: Vec<Check>,
     /// How chances turned out across the whole region, live and replayed kept apart.
@@ -18,6 +19,8 @@ pub struct Marks {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reliability {
     pub replayed: bool,
+    /// What counted as rain. One entry for each event and each of live and replayed.
+    pub event: RainEvent,
     /// Independent days behind it. Below 30, clients show counts and no percentages.
     pub days: u32,
     pub bins: Vec<Bin>,

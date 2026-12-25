@@ -14,6 +14,10 @@ pub struct Lidar;
 
 #[async_trait]
 impl PatchMaker for Lidar {
+    async fn check(&self, _ports: &Ports, _pin: &ExactPin) -> Result<Scan<()>> {
+        Ok(Scan::NotCovered)
+    }
+
     async fn preview(&self, _ports: &Ports, _pin: &ExactPin) -> Result<Scan<Preview>> {
         Ok(Scan::NotCovered)
     }

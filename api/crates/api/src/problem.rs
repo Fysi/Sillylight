@@ -25,10 +25,16 @@ pub enum ProblemCode {
     /// No region covers this place.
     NotCovered,
     MethodNotAllowed,
-    /// Too many requests from this client, or too many stored items.
+    /// Too many requests from this address. Wait as long as `Retry-After` says.
     RateLimited,
-    /// The service has used up its own allowance for today.
+    /// This install has as many as it may have. `detail` says of what.
+    LimitReached,
+    /// The patch was made by another version of the service, or it is damaged. Make it again.
+    PatchOutdated,
+    /// The service has used up its own allowance for today. Wait as long as `Retry-After` says.
     OverBudget,
+    /// Being fetched for somebody else right now. Wait as long as `Retry-After` says.
+    TryAgain,
     UpstreamUnavailable,
     Internal,
 }
@@ -103,6 +109,18 @@ impl From<Error> for Problem {
                 retry_after_secs: Some(retry_after_secs),
                 ..Self::new(StatusCode::TOO_MANY_REQUESTS, ProblemCode::RateLimited)
             },
+            Error::LimitReached(detail) => Self {
+                detail: Some(detail.to_owned()),
+                ..Self::new(StatusCode::TOO_MANY_REQUESTS, ProblemCode::LimitReached)
+            },
+            Error::PatchOutdated => Self {
+                detail: Some("make this patch again".to_owned()),
+                ..Self::new(StatusCode::BAD_REQUEST, ProblemCode::PatchOutdated)
+            },
+            Error::Busy { retry_after_secs } => Self {
+                retry_after_secs: Some(retry_after_secs),
+                ..Self::new(StatusCode::SERVICE_UNAVAILABLE, ProblemCode::TryAgain)
+            },
             Error::OverBudget { retry_after_secs, .. } => Self {
                 retry_after_secs: Some(retry_after_secs),
                 log,
@@ -118,17 +136,22 @@ impl From<Error> for Problem {
     }
 }
 
+/// axum's own texts quote what was sent, and that can be a pin or a postcode.
 macro_rules! from_rejection {
-    ($($rejection:ty),+) => {$(
+    ($($rejection:ty => $detail:literal),+ $(,)?) => {$(
         impl From<$rejection> for Problem {
             fn from(rejection: $rejection) -> Self {
-                Self::invalid(rejection.status(), rejection.body_text())
+                Self::invalid(rejection.status(), $detail)
             }
         }
     )+};
 }
 
-from_rejection!(JsonRejection, PathRejection, QueryRejection);
+from_rejection!(
+    JsonRejection => "the body must be JSON with exactly the documented fields, sent as application/json",
+    PathRejection => "the path does not match the documentation",
+    QueryRejection => "the query must have exactly the documented parameters",
+);
 
 impl IntoResponse for Problem {
     fn into_response(self) -> Response {

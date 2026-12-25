@@ -6,8 +6,8 @@ mod db;
 mod outlook;
 mod region;
 
-pub use outlook::TestOutlook;
-pub use region::{Testland, TestlandWords, testland_source};
+pub use outlook::{TestOutlook, weathernext_source};
+pub use region::{TestScan, Testland, TestlandWords, testland_source};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -15,7 +15,7 @@ use sl_core::{
     Error, Fault, Job, Ports, Result, UnixTime,
     ports::{
         BlobStore, ByteStream, Cache, Clock, HttpClient, HttpReply, HttpRequest, IdSource, JobQueue, Method,
-        RateLimiter, RequestRecord, Telemetry, Upload,
+        Pace, RateLimiter, RequestRecord, Telemetry, Upload,
     },
 };
 use std::{
@@ -44,11 +44,12 @@ pub struct State {
     pub records: Vec<RequestRecord>,
     pub events: Vec<(&'static str, Vec<(&'static str, i64)>)>,
     pub faults: Vec<(&'static str, Error)>,
-    /// `None` means no limit.
+    /// `None` means no limit. A costly request takes ten.
     pub hits_left: Option<u32>,
     pub cache_down: bool,
     pub blobs_down: bool,
     pub db_down: bool,
+    pub queue_down: bool,
     pub db: db::Tables,
 }
 
@@ -325,19 +326,24 @@ impl Upload for Parts {
 #[async_trait]
 impl JobQueue for Queue {
     async fn send(&self, jobs: &[Job]) -> Result<()> {
-        self.0.state().jobs.extend_from_slice(jobs);
+        let mut state = self.0.state();
+        if state.queue_down {
+            return Err(Error::Storage("queue"));
+        }
+        state.jobs.extend_from_slice(jobs);
         Ok(())
     }
 }
 
 #[async_trait]
 impl RateLimiter for World {
-    async fn allow(&self, _key: &str) -> Result<bool> {
+    async fn allow(&self, pace: Pace, _key: &str) -> Result<bool> {
+        let cost = if pace == Pace::Costly { 10 } else { 1 };
         Ok(match self.state().hits_left.as_mut() {
             None => true,
-            Some(0) => false,
+            Some(n) if *n < cost => false,
             Some(n) => {
-                *n -= 1;
+                *n -= cost;
                 true
             }
         })

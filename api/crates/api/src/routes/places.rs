@@ -4,10 +4,11 @@ use crate::{
     dto::CellPoint,
     extract::Json,
     problem::{Problem, ProblemBody},
+    routes::patches::Pin,
 };
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
-use sl_core::{Error, region::PlaceKind};
+use sl_core::{Error, Source, region::PlaceKind};
 use utoipa::ToSchema;
 
 /// Sent in a body because it is often a home postcode.
@@ -26,6 +27,7 @@ pub(crate) struct PlaceSearch {
 pub(crate) struct PlacesFound {
     /// Best match first. Empty when nothing matches.
     places: Vec<PlaceDto>,
+    sources: Vec<Source>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -35,6 +37,9 @@ pub(crate) struct PlaceDto {
     kind: PlaceKind,
     /// Already rounded, ready to use in the other requests.
     cell: CellPoint,
+    /// The middle of a postcode, null for anything bigger. Exact enough to be somebody's home: keep it on the
+    /// phone and send it only as the first pin of a patch preview.
+    centre: Option<Pin>,
 }
 
 /// Find a place by postcode or name.
@@ -52,7 +57,12 @@ pub(crate) async fn search(
     if !(2..=60).contains(&text.chars().count()) {
         return Err(Error::InvalidInput("text must be 2 to 60 characters").into());
     }
-    let places = app.region(&asked.region)?.find_places(&app.ports, text).await?;
-    let places = places.into_iter().map(|p| PlaceDto { name: p.name, kind: p.kind, cell: p.cell.into() });
-    Ok(Json(PlacesFound { places: places.collect() }))
+    let found = app.region(&asked.region)?.find_places(&app.ports, text).await?;
+    let places = found.items.into_iter().map(|p| PlaceDto {
+        name: p.name,
+        kind: p.kind,
+        cell: p.cell.into(),
+        centre: p.centre.map(Pin::from),
+    });
+    Ok(Json(PlacesFound { places: places.collect(), sources: found.sources }))
 }

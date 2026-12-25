@@ -3,18 +3,18 @@
 
 use crate::{
     App,
-    client::RateLimited,
-    dto::{CellPoint, Sentence, Utc, Voice, Window, pct, round},
+    app::spend,
+    client::{CostlyRateLimited, RateLimited},
+    dto::{Asked, CellPoint, Sentence, Utc, Voice, Window, pct, round},
     extract::Json,
+    gather::near_forecast,
     problem::{Problem, ProblemBody},
-    routes::forecast::optional,
 };
 use axum::{extract::State, http::StatusCode};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde::{Deserialize, Serialize};
 use sl_core::{
-    Cell, Error, ExactPin, Input, Mood, Patch, Preview, Result, Scan, Source, UnixTime,
-    ports::{Caps, Spend},
+    Cell, Error, ExactPin, Input, Mood, Patch, PatchMaker, Preview, Region, Result, Scan, Source, UnixTime,
     scan::{PatchPoint, StandingOn, Survey},
     source::credit,
     time::HOUR,
@@ -47,13 +47,20 @@ fn ground() -> StandingOn {
 }
 
 /// An exact position in degrees, as many decimals as you have.
-#[derive(ToSchema)]
-#[allow(dead_code, reason = "only describes ExactPin")]
+#[derive(Serialize, ToSchema)]
 pub(crate) struct Pin {
     #[schema(minimum = -90, maximum = 90, example = 51.4779)]
     lat: f64,
     #[schema(minimum = -180, maximum = 180, example = -0.0015)]
     lon: f64,
+}
+
+/// Only for telling a caller about the place they just named.
+impl From<ExactPin> for Pin {
+    fn from(pin: ExactPin) -> Self {
+        let at = pin.expose();
+        Self { lat: at.lat, lon: at.lon }
+    }
 }
 
 /// Switch on `status`.
@@ -63,7 +70,8 @@ pub(crate) enum PreviewReply {
     Ready {
         preview: Box<PreviewDto>,
     },
-    /// This area's scan is being fetched. Send the same request again after the wait; nothing was kept.
+    /// This area's scan is being fetched. Send the same request again after the wait. Nothing was kept, and it
+    /// does not count towards any limit but the one on requests.
     Preparing {
         retry_after_secs: u32,
     },
@@ -89,6 +97,8 @@ pub(crate) enum PatchReply {
 #[schema(as = Preview)]
 pub(crate) struct PreviewDto {
     survey: SurveyDto,
+    /// Everything that went into it, the survey under the pin first.
+    sources: Vec<Source>,
     width: u16,
     height: u16,
     cell_m: f64,
@@ -109,6 +119,7 @@ pub(crate) struct PreviewDto {
     relief_png: String,
 }
 
+/// The scan under the pin.
 #[derive(Serialize, Deserialize, ToSchema)]
 #[schema(as = Survey)]
 pub(crate) struct SurveyDto {
@@ -118,7 +129,6 @@ pub(crate) struct SurveyDto {
     #[schema(example = "2016 to 2022")]
     flown: String,
     cell_m: f64,
-    source: Source,
 }
 
 /// The sky from an area about 5 m across. Keep it on the phone and send it back with questions about it. It can
@@ -129,6 +139,8 @@ pub(crate) struct PatchDto {
     version: u16,
     made_at: Utc,
     survey: SurveyDto,
+    /// Everything that went into it, the survey under the pin first.
+    sources: Vec<Source>,
     standing_on: StandingOn,
     /// Height of what is overhead at ground level: a roof, a tree or a parked van.
     covered_by_m: Option<f64>,
@@ -156,13 +168,7 @@ fn pack(numbers: &[u16]) -> String {
 
 impl From<Survey> for SurveyDto {
     fn from(s: Survey) -> Self {
-        Self {
-            id: s.id,
-            name: s.name,
-            flown: s.flown,
-            cell_m: round(s.cell_m.into(), 0.01),
-            source: s.source,
-        }
+        Self { id: s.id, name: s.name, flown: s.flown, cell_m: round(s.cell_m.into(), 0.01) }
     }
 }
 
@@ -170,6 +176,7 @@ impl From<Preview> for PreviewDto {
     fn from(p: Preview) -> Self {
         Self {
             survey: p.survey.into(),
+            sources: p.sources,
             width: p.width,
             height: p.height,
             cell_m: round(p.cell_m.into(), 0.01),
@@ -201,20 +208,23 @@ impl From<Patch> for PatchDto {
             coverage_pct: round(f64::from(p.coverage) * 100.0, 1.0),
             points: points.collect(),
             survey: p.survey.into(),
+            sources: p.sources,
         }
     }
 }
 
+/// Far more than any patch has.
+const MAX_SOURCES: usize = 8;
+
+/// Anything wrong with it means the same thing to the phone: make it again.
 impl TryFrom<PatchDto> for Patch {
     type Error = Error;
 
     #[allow(clippy::cast_possible_truncation, reason = "f32 is plenty for metres")]
     fn try_from(p: PatchDto) -> Result<Self> {
-        if p.version != Self::VERSION {
-            return Err(Error::InvalidInput("this patch was made by another version; make it again"));
-        }
-        if p.points.is_empty() || p.points.len() > Self::MAX_POINTS {
-            return Err(Error::InvalidInput("a patch has 1 to 32 points"));
+        let countable = (1..=Self::MAX_POINTS).contains(&p.points.len()) && p.sources.len() <= MAX_SOURCES;
+        if p.version != Self::VERSION || !countable {
+            return Err(Error::PatchOutdated);
         }
         let share = |v: f64| (0.0..=100.0).contains(&v).then_some((v / 100.0) as f32);
         let metres = |v: f64| (-50.0..=50.0).contains(&v).then_some(v as f32);
@@ -230,7 +240,6 @@ impl TryFrom<PatchDto> for Patch {
                 skyline_cdeg: whole.then_some(skyline_cdeg)?,
             })
         };
-        let damaged = Error::InvalidInput("this patch is damaged; make it again");
         Ok(Self {
             version: p.version,
             made_at: p.made_at.0,
@@ -239,35 +248,50 @@ impl TryFrom<PatchDto> for Patch {
                 name: p.survey.name,
                 flown: p.survey.flown,
                 cell_m: p.survey.cell_m as f32,
-                source: p.survey.source,
             },
+            sources: p.sources,
             standing_on: p.standing_on,
             covered_by_m: p.covered_by_m.map(|m| m as f32),
-            coverage: share(p.coverage_pct).ok_or(damaged.clone())?,
-            points: p.points.into_iter().map(point).collect::<Option<_>>().ok_or(damaged)?,
+            coverage: share(p.coverage_pct).ok_or(Error::PatchOutdated)?,
+            points: p.points.into_iter().map(point).collect::<Option<_>>().ok_or(Error::PatchOutdated)?,
         })
     }
 }
 
-/// The region's patch maker, once today's allowance has been checked.
-async fn admit(app: &App, pin: &ExactPin) -> Result<Option<Cell>> {
-    let cell = pin.cell();
-    if app.region_at(cell)?.patch_maker().is_none() {
-        return Ok(None);
+/// The maker to ask, once the scan is here and today's allowance has been checked. Waiting for a scan costs
+/// nothing, or a few minutes of asking would use up everybody's day.
+async fn admit<'a>(app: &App, region: &'a dyn Region, pin: &ExactPin) -> Result<Scan<&'a dyn PatchMaker>> {
+    let Some(maker) = region.patch_maker() else { return Ok(Scan::NotCovered) };
+    let scan = maker.check(&app.ports, pin).await?;
+    if scan == Scan::Ready(()) {
+        spend(app, "patches", app.limits.patches_per_day).await?;
     }
-    spend(app, "patches", "patches", app.limits.patches_per_day).await?;
-    Ok(Some(cell))
+    Ok(scan.map(|()| maker))
 }
 
-/// Takes one from a daily allowance, or says when to come back.
-pub(crate) async fn spend(app: &App, account: &str, what: &'static str, per_day: f64) -> Result<()> {
-    let now = app.now();
-    match app.ports.db.spend(account, 1.0, Caps::daily(per_day), now).await? {
-        Spend::Granted => Ok(()),
-        Spend::Refused { retry_at } => {
-            let retry_after_secs = u32::try_from(retry_at.since(now)).unwrap_or(1).max(1);
-            Err(Error::OverBudget { what, retry_after_secs })
-        }
+impl PreviewReply {
+    fn of(scan: Scan<Preview>) -> (StatusCode, Json<Self>) {
+        let reply = match scan {
+            Scan::Ready(p) => Self::Ready { preview: Box::new(p.into()) },
+            Scan::Preparing { retry_after_secs } => Self::Preparing { retry_after_secs },
+            Scan::NotCovered => Self::NotCovered,
+            Scan::Busy { retry_after_secs } => Self::SourceBusy { retry_after_secs },
+        };
+        let waiting = matches!(reply, Self::Preparing { .. });
+        (if waiting { StatusCode::ACCEPTED } else { StatusCode::OK }, Json(reply))
+    }
+}
+
+impl PatchReply {
+    fn of(scan: Scan<Patch>) -> (StatusCode, Json<Self>) {
+        let reply = match scan {
+            Scan::Ready(p) => Self::Ready { patch: Box::new(p.into()) },
+            Scan::Preparing { retry_after_secs } => Self::Preparing { retry_after_secs },
+            Scan::NotCovered => Self::NotCovered,
+            Scan::Busy { retry_after_secs } => Self::SourceBusy { retry_after_secs },
+        };
+        let waiting = matches!(reply, Self::Preparing { .. });
+        (if waiting { StatusCode::ACCEPTED } else { StatusCode::OK }, Json(reply))
     }
 }
 
@@ -280,23 +304,15 @@ pub(crate) async fn spend(app: &App, account: &str, what: &'static str, per_day:
 ))]
 pub(crate) async fn preview(
     State(app): State<App>,
-    _limit: RateLimited,
+    _limit: CostlyRateLimited,
     Json(asked): Json<PreviewRequest>,
 ) -> Result<(StatusCode, Json<PreviewReply>), Problem> {
-    let Some(cell) = admit(&app, &asked.pin).await? else {
-        return Ok((StatusCode::OK, Json(PreviewReply::NotCovered)));
-    };
-    let maker = app.region_at(cell)?.patch_maker().ok_or(Error::NotCovered)?;
-    Ok(match maker.preview(&app.ports, &asked.pin).await? {
-        Scan::Ready(p) => (StatusCode::OK, Json(PreviewReply::Ready { preview: Box::new(p.into()) })),
-        Scan::Preparing { retry_after_secs } => {
-            (StatusCode::ACCEPTED, Json(PreviewReply::Preparing { retry_after_secs }))
-        }
-        Scan::NotCovered => (StatusCode::OK, Json(PreviewReply::NotCovered)),
-        Scan::Busy { retry_after_secs } => {
-            (StatusCode::OK, Json(PreviewReply::SourceBusy { retry_after_secs }))
-        }
-    })
+    Ok(PreviewReply::of(match admit(&app, app.region_at(asked.pin.cell())?, &asked.pin).await? {
+        Scan::Ready(maker) => maker.preview(&app.ports, &asked.pin).await?,
+        Scan::Preparing { retry_after_secs } => Scan::Preparing { retry_after_secs },
+        Scan::NotCovered => Scan::NotCovered,
+        Scan::Busy { retry_after_secs } => Scan::Busy { retry_after_secs },
+    }))
 }
 
 /// Work out the sky from a pin. The server keeps neither the pin nor the answer.
@@ -308,23 +324,15 @@ pub(crate) async fn preview(
 ))]
 pub(crate) async fn build(
     State(app): State<App>,
-    _limit: RateLimited,
+    _limit: CostlyRateLimited,
     Json(asked): Json<PatchRequest>,
 ) -> Result<(StatusCode, Json<PatchReply>), Problem> {
-    let Some(cell) = admit(&app, &asked.pin).await? else {
-        return Ok((StatusCode::OK, Json(PatchReply::NotCovered)));
-    };
-    let maker = app.region_at(cell)?.patch_maker().ok_or(Error::NotCovered)?;
-    Ok(match maker.build(&app.ports, &asked.pin, asked.standing_on).await? {
-        Scan::Ready(p) => (StatusCode::OK, Json(PatchReply::Ready { patch: Box::new(p.into()) })),
-        Scan::Preparing { retry_after_secs } => {
-            (StatusCode::ACCEPTED, Json(PatchReply::Preparing { retry_after_secs }))
-        }
-        Scan::NotCovered => (StatusCode::OK, Json(PatchReply::NotCovered)),
-        Scan::Busy { retry_after_secs } => {
-            (StatusCode::OK, Json(PatchReply::SourceBusy { retry_after_secs }))
-        }
-    })
+    Ok(PatchReply::of(match admit(&app, app.region_at(asked.pin.cell())?, &asked.pin).await? {
+        Scan::Ready(maker) => maker.build(&app.ports, &asked.pin, asked.standing_on).await?,
+        Scan::Preparing { retry_after_secs } => Scan::Preparing { retry_after_secs },
+        Scan::NotCovered => Scan::NotCovered,
+        Scan::Busy { retry_after_secs } => Scan::Busy { retry_after_secs },
+    }))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -345,7 +353,12 @@ pub(crate) struct SunRequest {
 /// One day in one patch.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct GardenDayDto {
+    time_zone: String,
     mood: Mood,
+    /// When the oldest forecast input behind `clear_pct` was made. Null without a forecast.
+    oldest_at: Option<Utc>,
+    /// False when a raw model stands in for the usual forecast.
+    calibrated: Option<bool>,
     /// Local midnight.
     from: Utc,
     /// Share of the patch in sun under a clear sky, 0 to 100, one for each `step_min` minutes from `from`.
@@ -355,7 +368,7 @@ pub(crate) struct GardenDayDto {
     /// Stretches when most of the patch is lit.
     windows: Vec<Window>,
     hours: Vec<GardenHourDto>,
-    /// Where to put the chair.
+    /// Where to put the chair. Null when `mood` is `hazard`: nobody should be sitting out.
     best_seat: Option<SeatDto>,
     season: SeasonDto,
     lines: Vec<Sentence>,
@@ -383,7 +396,7 @@ pub(crate) struct SeatDto {
     window: Window,
 }
 
-/// When the sun leaves the patch and comes back. Dates are a range when nearby points disagree.
+/// When the sun leaves the patch and comes back. Local dates, and a range when nearby points disagree.
 #[derive(Serialize, ToSchema)]
 #[schema(as = Season)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -391,12 +404,16 @@ pub(crate) enum SeasonDto {
     /// Some sun every day of the year.
     AllYear,
     Returns {
-        earliest: Utc,
-        latest: Utc,
+        #[schema(format = Date, example = "2027-02-08")]
+        earliest: String,
+        #[schema(format = Date, example = "2027-02-14")]
+        latest: String,
     },
     Leaves {
-        earliest: Utc,
-        latest: Utc,
+        #[schema(format = Date, example = "2027-10-30")]
+        earliest: String,
+        #[schema(format = Date, example = "2027-11-04")]
+        latest: String,
     },
     /// No direct sun all year.
     Never,
@@ -404,15 +421,17 @@ pub(crate) enum SeasonDto {
     Unknown,
 }
 
-impl From<Season> for SeasonDto {
-    fn from(s: Season) -> Self {
-        match s {
+impl SeasonDto {
+    fn of(season: Season, clock: &dyn Region) -> Self {
+        // The local day as if it were UTC, so that its date can be written out.
+        let date = |t: UnixTime| t.plus(clock.offset_secs(t)).date();
+        match season {
             Season::AllYear => Self::AllYear,
             Season::Returns { earliest, latest } => {
-                Self::Returns { earliest: earliest.into(), latest: latest.into() }
+                Self::Returns { earliest: date(earliest), latest: date(latest) }
             }
             Season::Leaves { earliest, latest } => {
-                Self::Leaves { earliest: earliest.into(), latest: latest.into() }
+                Self::Leaves { earliest: date(earliest), latest: date(latest) }
             }
             Season::Never => Self::Never,
             Season::Unknown => Self::Unknown,
@@ -449,31 +468,35 @@ pub(crate) async fn sun(
     Json(body): Json<SunRequest>,
 ) -> Result<Json<GardenDayDto>, Problem> {
     let cell = Cell::try_from(body.cell)?;
-    let asked = crate::dto::Asked::new(&app, cell, body.voice, body.locale.as_deref())?;
+    let asked = Asked::new(&app, cell, body.voice, body.locale.as_deref())?;
     let patch = Patch::try_from(body.patch)?;
     let day = match &body.date {
         // Noon UTC falls on the same date everywhere within 12 hours of Greenwich.
         Some(date) => UnixTime::parse_date(date)?.plus(12 * HOUR),
         None => asked.now,
     };
-    let near = optional(&app, "forecast", asked.region.forecast(&app.ports, cell, asked.now).await);
-    let warnings = asked.region.warnings(&app.ports, cell, asked.now).await?;
-    let day = garden(asked.scene(), &patch, day, near.as_ref());
-    let day = day.ok_or(Error::InvalidInput("this patch cannot be read; make it again"))?;
+    let near = near_forecast(&app, asked.region, cell, asked.now).await.ok();
+    let warnings = asked.region.warnings(&app.ports, cell, asked.now).await;
+    let day = garden(asked.scene(), &patch, day, near.as_ref()).ok_or(Error::PatchOutdated)?;
 
     let speaker = asked.speaker(voice::mood(asked.scene(), near.as_ref(), &warnings, asked.plain));
-    let mut sources = vec![patch.survey.source];
+    let mood = speaker.mood();
+    let (oldest_at, calibrated) = near.as_ref().map(|n| (Utc(n.oldest_at), n.calibrated)).unzip();
+    let mut sources = patch.sources;
     let missing = if near.is_none() { vec![Input::Cloud] } else { Vec::new() };
     credit(&mut sources, near.into_iter().flat_map(|n| n.sources));
     Ok(Json(GardenDayDto {
-        mood: speaker.mood(),
+        time_zone: asked.time_zone(),
+        mood,
+        oldest_at,
+        calibrated,
         from: day.from.into(),
         lit_pct: day.lit_pct.into_iter().map(u16::from).collect(),
         step_min: 5,
         windows: day.windows.into_iter().map(Window::from).collect(),
         hours: day.hours.into_iter().map(GardenHourDto::from).collect(),
-        best_seat: day.best_seat.map(SeatDto::from),
-        season: day.season.into(),
+        best_seat: day.best_seat.filter(|_| mood != Mood::Hazard).map(SeatDto::from),
+        season: SeasonDto::of(day.season, asked.region),
         lines: speaker.lines(&day.lines),
         missing,
         sources,

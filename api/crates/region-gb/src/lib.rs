@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use sl_core::{
     Between, Bounds, Cell, Error, LocalClock, NearForecast, PatchMaker, Ports, RadarLook, Receipts, Region,
     Result, UnixTime, Versions, Warnings,
-    region::{Place, RegionInfo, SpecialDay, Vital},
+    region::{Credited, Place, RegionInfo, SpecialDay, Vital},
 };
 
 static INFO: RegionInfo = RegionInfo {
@@ -46,7 +46,12 @@ impl Region for Gb {
         &INFO
     }
 
-    async fn find_places(&self, ports: &Ports, text: &str) -> Result<Vec<Place>> {
+    /// Dublin and Dieppe are inside the box.
+    fn covers(&self, cell: Cell) -> bool {
+        INFO.bounds.contains(cell.centre()) && places::is_british(cell)
+    }
+
+    async fn find_places(&self, ports: &Ports, text: &str) -> Result<Credited<Place>> {
         places::find(ports, text).await
     }
 
@@ -54,12 +59,16 @@ impl Region for Gb {
         spot::forecast(ports, cell, now).await
     }
 
-    async fn warnings(&self, ports: &Ports, cell: Cell, now: UnixTime) -> Result<Warnings> {
+    async fn warnings(&self, ports: &Ports, cell: Cell, now: UnixTime) -> Warnings {
         warnings::check(ports, cell, now).await
     }
 
     async fn radar(&self, ports: &Ports, cell: Cell, now: UnixTime) -> Result<Option<RadarLook>> {
         truth::radar(ports, cell, now).await
+    }
+
+    async fn frost_seen(&self, ports: &Ports, cell: Cell, now: UnixTime) -> Result<Option<bool>> {
+        truth::frost_seen(ports, cell, now).await
     }
 
     async fn gather_versions(&self, ports: &Ports, cell: Cell, window: Between, now: UnixTime) -> Result<()> {
@@ -84,8 +93,8 @@ impl Region for Gb {
         Some(&self.lidar)
     }
 
-    fn special_days(&self, after: UnixTime) -> Vec<SpecialDay> {
-        days::special_days(after)
+    fn special_days(&self, cell: Cell, after: UnixTime) -> Credited<SpecialDay> {
+        days::special_days(cell, after)
     }
 
     async fn plan_jobs(&self, ports: &Ports, now: UnixTime) -> Result<Vec<serde_json::Value>> {

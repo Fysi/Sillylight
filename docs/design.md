@@ -117,24 +117,27 @@ Left out of the first version: frizz, petrichor, garden evening, settling snow, 
 
 | Failure | Behaviour |
 |---|---|
-| BPF late | Serve the last run with its age for up to 12 hours, then Open-Meteo's UK models marked uncalibrated |
+| BPF late | Serve the last run with its age for up to 12 hours, then Open-Meteo's UK models marked uncalibrated, never blended |
 | Open-Meteo down or over quota | Days 0 to 5 carry on. The outlook serves its last run with its age. Answers name the input they lack |
 | WeatherNext 3 down or off | Dropped. The outlook carries on with the other models and loses the label |
 | Station late | The receipt stays pending and is retried for 24 hours |
 | Radar missing | Use a station within 5 km, otherwise leave it unscored |
 | LiDAR busy | The patch stays pending, with a retry time |
-| Postcode service down | Cached results only |
-| Warnings check stale | Plain voice, and say the check failed |
+| Postcode service down | Names still work, because the list is in the binary. A postcode search says to try again later |
+| Warnings check stale | Plain voice, and say the check failed. A warning from the last good check stays until its end time and keeps the voice at `Hazard` |
+| Nobody knows the caller's country | Treated as one Google's terms exclude: no WeatherNext 3 |
 
 Nothing is ever filled in with a plausible number.
+
+A dry day under a warning still gets a first line: that there is a warning. Sentences carry the time they stop being true, so a phone that has been offline shows hours and their age instead of yesterday's "dry until 3".
 
 ## Privacy
 
 - No accounts. An install gets a random secret; only its hash is stored. Moments and reports need it, and someone else's id returns 404.
-- Exact pins and postcodes travel in request bodies. Upstream LiDAR requests are snapped to a fixed 500 m grid and cropped in memory, so the centre of the box says nothing.
+- Exact pins and postcodes travel in request bodies. The postcode goes on to one service, postcodes.io, also in a body. The middle of the postcode comes back to the phone, so that the garden scan opens on the right street. Upstream LiDAR requests are snapped to a fixed 500 m grid and cropped in memory, so the centre of the box says nothing.
 - Workers invocation logs and traces are off. One structured line per request: id, route template, status, duration.
 - A stored moment is a cell, a time window and a type. The user's own label stays on the phone. Deleted 7 days after it passes.
-- One-tap reports tune things privately and never feed public scores.
+- One-tap reports tune things privately, never feed public scores and are deleted after 180 days. An install that owns nothing is deleted 30 days after it was made.
 - `DELETE /v1/installs/me` removes everything. Backups keep it for up to 30 days, and the privacy notice says so.
 - On Android, pins and patches are excluded from cloud backup and device transfer.
 
@@ -142,4 +145,8 @@ A test records every outbound request and log line for a known pin and postcode,
 
 ## Limits
 
-An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches a day in total, moments and reports per install. Patches need no token, so nothing links one to a phone; the per-address rate limit covers them. Over the limit, serve the Met Office part marked `partial`, or 429. Points outside the region are refused before any upstream call.
+An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches and new installs a day in total, moments and reports per install. Waiting for a laser scan to arrive costs nothing.
+
+Patches need no token, so nothing links one to a phone. A rate limit per address covers them instead, with a lower limit for whatever uses up something shared: patches, new installs and new moments.
+
+Over a shared limit, serve the Met Office part and list what is absent in `missing`, or answer 503 `over_budget` with `Retry-After`. Over a limit of the caller's own, 429. Points outside the region, which includes Dublin and Dieppe, are refused before any upstream call.
