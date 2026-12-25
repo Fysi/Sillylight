@@ -32,8 +32,8 @@ fn easing(now: &str, b: Between) -> String {
 
 fn frost(now: &str, night: &str) -> String {
     let text = plain(now, Say::Ice { night: utc(night), chance: pct(40) });
-    let night = text.strip_prefix("There is a 40% chance of ice ").unwrap();
-    night.strip_suffix(", including on roads and pavements.").unwrap().to_owned()
+    let night = text.strip_prefix("There is a 40% chance the ground freezes ").unwrap();
+    night.strip_suffix(", which turns wet roads and pavements icy.").unwrap().to_owned()
 }
 
 #[test]

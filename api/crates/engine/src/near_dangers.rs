@@ -17,7 +17,7 @@ use sl_core::{
 /// How far ahead a hazard sets the mood.
 const HAZARD_HOURS: usize = 24;
 /// "1 in 10 or more", for limits given as an amount.
-const CAUTIOUS: f64 = 0.10;
+pub const CAUTIOUS: f64 = 0.10;
 /// Dangers of one kind this many hours apart are one stretch. Our judgement.
 const GAP_H: usize = 2;
 
@@ -205,13 +205,13 @@ impl Check {
 
 /// Holds every limit against the next 24 hours.
 pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
-    let slots: Vec<Slot<'_>> = ahead(scene, near).into_iter().take(HAZARD_HOURS + 1).collect();
+    let slots = ahead(scene, near);
     let end = scene.now.plus(HAZARD_HOURS as i64 * HOUR);
+    let soon = slots.iter().take_while(|slot| slot.at < end).count();
     let mut found = Dangers { met: Vec::new(), unknown: Vec::new(), calm: true };
     for check in &CHECKS {
-        let slots: Vec<&Slot<'_>> = slots.iter().filter(|slot| slot.at < end).collect();
-        let values: Vec<Result<f64, Input>> = slots.iter().map(|slot| (check.read)(slot)).collect();
-        for (slot, value) in slots.iter().zip(&values) {
+        let values: Vec<Result<f64, Input>> = slots.iter().map(check.read).collect();
+        for (slot, value) in slots.iter().zip(&values).take(soon) {
             // What was true at the start of this hour is in the past, so it need not be known.
             let is_past = check.covers == Covers::ItsStart && slot.at < scene.now;
             match value {
@@ -220,23 +220,28 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
                 Err(input) => found.lacks(*input),
             }
         }
-        found.met.extend(stretches_that_meet(check, scene, near, &slots, &values));
+        found.met.extend(stretches_that_meet(check, scene, near, &slots, &values, soon));
     }
     found.add_day_rain(near, &slots);
     found.met.sort_by_key(|met| met.danger);
     found
 }
 
-/// Worst first: a small chance of snow tonight must not hide a big one in the morning.
+/// Those that begin within the first `soon` slots, however long they last, and the worst of each by then. Worst first:
+/// a small chance of snow tonight must not hide a big one in the morning.
 fn stretches_that_meet(
     check: &Check,
     scene: Scene<'_>,
     near: &NearForecast,
-    slots: &[&Slot<'_>],
+    slots: &[Slot<'_>],
     values: &[Result<f64, Input>],
+    soon: usize,
 ) -> Vec<Met> {
     let meets = |value: &Result<f64, Input>| value.as_ref().is_ok_and(|v| check.meets(*v));
-    let known = || slots.iter().zip(values).filter_map(|(slot, value)| Some((*slot, (*value).ok()?)));
+    let known = || {
+        let soon = slots.iter().zip(values).take(soon);
+        soon.filter_map(|(slot, value)| Some((slot, (*value).ok()?)))
+    };
     let stretch = |run: std::ops::Range<usize>| {
         let window = Between::new(slots.get(run.start)?.at, slots.get(run.end.checked_sub(1)?)?.end());
         let (peak, worst) = known()
@@ -254,7 +259,8 @@ fn stretches_that_meet(
     let in_afternoon = |slot: &Slot<'_>| check.danger == Danger::Ice && is_afternoon(scene.clock, slot.at);
     let hours: Vec<_> = slots.iter().zip(values).collect();
     let runs_in = |part| runs(&hours, GAP_H, |(slot, value)| in_afternoon(slot) == part && meets(value));
-    let mut met: Vec<Met> = [true, false].into_iter().flat_map(runs_in).filter_map(stretch).collect();
+    let runs = [true, false].into_iter().flat_map(runs_in).filter(|run| run.start < soon);
+    let mut met: Vec<Met> = runs.filter_map(stretch).collect();
     met.sort_by(|a, b| check.badness(b.worst).total_cmp(&check.badness(a.worst)));
     met
 }

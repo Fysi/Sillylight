@@ -147,6 +147,67 @@ fn unlikely_rain_is_possible_and_vague_rain_is_showers() {
     assert_eq!(slow.headline, Say::Showers { window: hours(NOON, 1, 9), chance: pct(80) });
 }
 
+/// As at 54.10, -5.60 on 25 December 2026, where "showers on and off" stood for hours of 80 to 100% in a row.
+#[test]
+fn hours_of_likely_rain_are_not_showers_because_the_start_is_vague() {
+    let vague = [0.0, 0.0, 0.25, 0.3, 0.3, 0.35, 0.4, 0.45];
+    let then = |rest: &[f32]| brief_with(NOON, |near| odds(near, &[&vague[..], rest].concat())).headline;
+    // A fifth of the peak is 18% and four fifths are 72%: between the second hour and the end of the tenth.
+    let steady = then(&[0.55, 0.7, 0.9, 0.9, 0.8]);
+    assert_eq!(steady, Say::RainLikely { starts: hours(NOON, 2, 11), chance: pct(90) });
+    let with_a_break = then(&[0.55, 0.7, 0.9, 0.9, 0.5]);
+    assert_eq!(with_a_break, Say::Showers { window: hours(NOON, 2, 11), chance: pct(90) });
+}
+
+/// As on Cairngorm on 26 December 2026: no version of the forecast was above freezing, and every wet hour was as
+/// likely to bring snow.
+#[test]
+fn snow_is_not_told_again_as_rain() {
+    let told = |rain_first: bool, snow: f64| {
+        let brief = brief_with(NOON, |near| {
+            change(near, 4..9, |h| (h.rain, h.snow) = (hourly(0.8), chance(snow)));
+            near.windows.push(window(at(NOON).plus(4 * HOUR), 3, 0.9));
+            if rain_first {
+                change(near, 2..4, |h| h.rain = hourly(0.8));
+            }
+        });
+        std::iter::once(brief.headline).chain(brief.beside).collect::<Vec<_>>()
+    };
+    let snow = |percent| Say::Snow { window: hours(NOON, 4, 9), chance: pct(percent) };
+    let rain = |from, percent| Say::RainLikely { starts: hours(NOON, from, from + 2), chance: pct(percent) };
+    let only_snow = told(false, 0.8);
+    assert_eq!(only_snow[0], snow(80));
+    assert!(matches!(only_snow[1..], [Say::Temperatures { .. }]), "{only_snow:?}");
+    assert_eq!(told(true, 0.8)[..2], [snow(80), rain(1, 80)], "it rains before it snows");
+    // Half of the time it is rain or sleet.
+    assert_eq!(told(false, 0.4)[..2], [snow(40), rain(3, 90)]);
+}
+
+/// The sentence covers 12 waking hours, here until 8am. As at 51.70, -1.10 on 25 December 2026, where "showers, with a
+/// 25% chance" ended an hour before rain of 89%.
+#[test]
+fn rain_is_not_cut_off_where_the_sentence_stops_looking() {
+    let front = |near: &mut NearForecast| {
+        change(near, 19..20, |h| h.rain = hourly(0.3));
+        change(near, 20..21, |h| h.rain = hourly(0.7));
+        change(near, 21..24, |h| h.rain = hourly(0.9));
+    };
+    let brief = brief_with(NOON, front);
+    assert_eq!(brief.headline, Say::RainLikely { starts: hours(NOON, 19, 22), chance: pct(90) });
+    assert_eq!(brief.chance.map(|c| c.window), Some(hours(NOON, 19, 24)));
+    // From 7am it looks until 7pm. A window that ends there says more than its hours.
+    let morning = "2026-10-10T06:00:00Z";
+    let showers = brief_with(morning, |near| {
+        change(near, 12..13, |h| h.rain = hourly(0.7));
+        change(near, 13..16, |h| h.rain = hourly(0.9));
+        near.windows.push(window(at(morning).plus(6 * HOUR), 6, 0.25));
+    });
+    assert_eq!(showers.headline, Say::RainLikely { starts: hours(morning, 12, 14), chance: pct(90) });
+    // Nothing to tell yet: dry until it starts.
+    let later = brief_with(NOON, |near| change(near, 21..24, |h| h.rain = hourly(0.9)));
+    assert_eq!(later.headline, Say::Dry { until: at(NOON).plus(21 * HOUR) });
+}
+
 #[test]
 fn a_likely_night_is_never_called_possible() {
     // As at 57.05, -3.04 on 25 December 2026: no waking hour is likely to be wet, but the night they follow is.
@@ -181,6 +242,32 @@ fn a_wet_window_without_a_wet_hour_is_showers_in_the_shortest_window() {
         }
     });
     assert_eq!(brief.headline, Say::Showers { window: hours(NOON, 2, 8), chance: pct(65) });
+}
+
+/// As at 55.30, -3.50 on 29 December 2026: "showers between midday and 3pm, 75%" said nothing of 4 to 7pm with 65%,
+/// and whoever waited until 3pm would have got just as wet.
+#[test]
+fn showers_go_on_while_the_next_ones_are_as_likely() {
+    let day = |windows: &[(i64, u8, f32)]| {
+        let brief = brief_with(NOON, |near| {
+            odds(near, &[0.3; 11]);
+            for (from, period_h, p) in windows {
+                near.windows.push(window(at(NOON).plus(from * HOUR), *period_h, *p));
+            }
+        });
+        assert_eq!(brief.chance.map(|c| c.window.from), Some(at(NOON).plus(HOUR)));
+        brief.headline
+    };
+    let showers = |to, percent| Say::Showers { window: hours(NOON, 1, to), chance: pct(percent) };
+    // The next window begins an hour after the first one ends, and six hours that hold both are likelier still.
+    assert_eq!(day(&[(1, 3, 0.75), (5, 3, 0.65), (2, 6, 0.85)]), showers(8, 85));
+    assert_eq!(
+        day(&[(1, 3, 0.65), (4, 3, 0.75), (7, 3, 0.55)]),
+        showers(10, 75),
+        "from the wettest, both ways"
+    );
+    assert_eq!(day(&[(1, 3, 0.75), (5, 3, 0.50)]), showers(4, 75));
+    assert_eq!(day(&[(1, 3, 0.75), (7, 3, 0.65)]), showers(4, 75), "a break as long as a shower is a break");
 }
 
 #[test]
@@ -307,6 +394,30 @@ fn a_danger_with_a_short_break_is_one_stretch() {
     assert_eq!(foggy([3, 7]), Say::Fog { window: hours(NOON, 3, 4), chance: Some(pct(95)) });
 }
 
+/// Dangers are looked for in the next 24 hours, which is not when they end. At 56.90, -4.10 on 25 December 2026 fog
+/// lasted "until about 4pm tomorrow", and three hours later "until about 7pm tomorrow".
+#[test]
+fn a_danger_ends_when_it_ends() {
+    let foggy = |hours: std::ops::Range<usize>| {
+        brief_with(NOON, |near| {
+            change(near, hours.clone(), |h| h.visibility_m = exactly(150.0));
+            change(near, 26..27, |h| h.visibility_m = exactly(150.0));
+        })
+        .headline
+    };
+    let fog = |to| Say::Fog { window: hours(NOON, 20, to), chance: Some(pct(95)) };
+    assert_eq!(foggy(20..30), fog(30));
+    assert_eq!(foggy(20..24), fog(27), "a short break is still one stretch");
+    assert_eq!(foggy(20..23), fog(23));
+    assert!(matches!(foggy(24..30), Say::Dry { .. }), "it begins too late to lead");
+    let windy = brief_with(NOON, |near| {
+        change(near, 22..24, |h| h.gust_ms = exactly(22.0));
+        change(near, 24..26, |h| h.gust_ms = exactly(30.0));
+    });
+    let peak = at(NOON).plus(22 * HOUR);
+    assert_eq!(windy.headline, Say::StrongWind { gust_ms: 22.0, peak }, "the worst of the next 24 hours");
+}
+
 #[test]
 fn a_small_danger_soon_does_not_hide_a_big_one_later() {
     // The Met Office gave 11% and then up to 94% for snow at 56.34, -4.63 on 25 December 2026.
@@ -334,6 +445,20 @@ fn a_small_danger_soon_does_not_hide_a_big_one_later() {
     });
     assert_eq!(same_day.headline, gusts(30.0, 9));
     assert!(!same_day.beside.contains(&gusts(21.0, 2)), "a day has one strongest gust");
+}
+
+/// The forecast still holds the hour or two before now. "Hot today, reaching 32°C" stood above "between 25 and 30°C
+/// today" once the hottest hour was over.
+#[test]
+fn heat_is_for_the_rest_of_today() {
+    let mut near = calm(at(NOON));
+    for (hour, c) in [(0, 32.0), (1, 31.0), (2, 30.0), (3, 25.0)] {
+        change(&mut near, hour..hour + 1, |h| (h.temp_c, h.feels_c) = (exactly(c), exactly(c + 1.0)));
+    }
+    let now = "2026-10-10T12:20:00Z";
+    let brief = brief_at(now, &near, &no_warnings(at(now)));
+    assert_eq!(brief.headline, Say::Heat { high_c: 31, day: at(now).hour_floor() });
+    assert!(brief.beside.contains(&Say::Temperatures { low_c: 12, high_c: 31, day: at(now) }));
 }
 
 #[test]

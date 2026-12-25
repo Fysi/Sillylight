@@ -2,11 +2,12 @@
 
 use crate::{
     numbers::{
-        calls, chance, compass, count, degrees, hours, is_likely, likely, metres, mph, rained, versions,
+        amount, calls, chance, compass, count, degrees, hours, is_likely, likely, metres, mph, rained,
+        versions,
     },
     when::When,
 };
-use sl_core::{Chance, Input, Say, say::Context};
+use sl_core::{Chance, Input, RainEvent, Say, say::Context};
 
 /// One short sentence for each fact.
 ///
@@ -47,8 +48,10 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("There is {} of fog {}.", chance_or_risk(c), when.during(window))
         }
         Say::Ice { night, chance: c } => {
-            let then = when.afternoon_or_night(night);
-            format!("There is {} of ice {then}, including on roads and pavements.", chance(c))
+            // Nobody knows here whether the ground is wet, so the chance is not one of ice.
+            let freezes =
+                format!("There is {} the ground freezes {}", chance(c), when.afternoon_or_night(night));
+            format!("{freezes}, which turns wet roads and pavements icy.")
         }
         Say::Heat { high_c, day } => format!("Hot {}, reaching {}°C.", when.day(day), degrees(high_c)),
         Say::Cold { feels_c, day } => {
@@ -68,8 +71,10 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             None => format!("We have not checked any calls of about {}% yet.", c.percent()),
         },
         Say::Disagreement { forecast, outlook, window } => format!(
-            "We give rain {} {}, but a second opinion says {}%.",
-            chance(forecast),
+            "We put {} of rain at {}% {}, but a second opinion says {}%.",
+            // Not the amount that the headline is about, which can have quite another chance for the same hours.
+            amount(RainEvent::SIX_HOURS),
+            forecast.percent(),
             when.through(window),
             outlook.percent()
         ),
