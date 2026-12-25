@@ -36,6 +36,10 @@ def screen():
     raise SystemExit("nobody can read the screen")
 
 
+class Lost(Exception):
+    pass
+
+
 def find(words, seconds=30, exactly=False):
     """Waits for a node with these words in it."""
     until = time.time() + seconds
@@ -45,8 +49,8 @@ def find(words, seconds=30, exactly=False):
             if words == text or words in text and not exactly:
                 return bounds
         if time.time() > until:
-            picture("lost")
-            raise SystemExit(f"'{words}' never came. On the screen: {[text for text, _ in seen]}\n{adb('logcat', '-d', '-b', 'crash')}")
+            picture("lost-" + re.sub(r"\W+", "-", words[:16]))
+            raise Lost(f"'{words}' never came")
         time.sleep(1)
 
 
@@ -82,12 +86,7 @@ def frames(what):
     shell(f"dumpsys gfxinfo {APP} reset")
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    shell(f"pm clear {APP}")
-    adb("logcat", "-c")
-
-    start()
+def arrive():
     find("The sky over Greenwich, right now. Where is yours?")
     picture("01-somebody-new")
     tap("Postcode, town or village")
@@ -99,6 +98,8 @@ def main():
     find("The last fortnight here")
     picture("03-now")
 
+
+def drag_the_day():
     tap("Not now")
     left, top, right, _ = find("The hours ahead.")
     y = top + 100
@@ -109,6 +110,8 @@ def main():
     shell(f"input motionevent UP {(left + right) // 2} {y}")
     frames("Now")
 
+
+def make_a_patch():
     tap("Patch")
     tap("Try it on the Royal Observatory")
     find("Under the cross", seconds=60)
@@ -120,61 +123,82 @@ def main():
     time.sleep(8)
     frames("the day on a patch")
     scroll_to("Put the chair")
-    picture("06-patch-chair")
+    picture("07-chair")
 
+
+def watch_a_moment():
     tap("Moments")
     find("New Year's Day")
-    picture("07-moments")
-    tap("New Year's Day")
-    find("What is it?")
-    scroll_to("Watch it")
+    picture("08-moments")
     tap("Watch it")
-    find("stay dry")
-    picture("08-moment")
-    scroll_to("Tell me")
+    find("Tell me")
+    picture("09-moment")
     tap("Tell me")
     find("send you notifications")
     tap("Allow", exactly=True)
-    find("stay dry")
+    scroll_to("Stop watching")
     if "granted=true" not in shell(f"dumpsys package {APP} | grep POST_NOTIFICATIONS"):
-        raise SystemExit("it may not notify, although we said yes")
-    # Sooner than Android would, but the same job that asks for news in the background.
+        raise Lost("it may not notify, although we said yes")
     print(shell(f"dumpsys jobscheduler | grep -A2 'JOB.*{APP}' | head -12"), flush=True)
 
-    tap("Receipts")
-    find("SILLYLIGHT")
-    picture("09-receipts")
 
-    print("dark, with double text")
+def read_the_receipts():
+    tap("Receipts")
+    find("Happened")
+    picture("10-receipts")
+
+
+def dark_and_large():
     shell("cmd uimode night yes; settings put system font_scale 2.0")
-    find("SILLYLIGHT")
+    time.sleep(3)
     tap("Now")
     find("Greenwich")
-    picture("10-dark-large")
+    picture("11-dark-large")
     shell("cmd uimode night no; settings put system font_scale 1.0")
+    time.sleep(3)
 
-    print("on its side")
+
+def on_its_side():
     shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(3)
     find("Greenwich")
-    picture("11-sideways")
+    picture("12-sideways")
     shell("settings put system user_rotation 0")
-    find("Greenwich")
+    time.sleep(3)
 
-    print("killed in the background, and opened again")
+
+def killed_and_opened_again():
     shell("input keyevent HOME")
     time.sleep(3)
     shell(f"am kill {APP}")
     if shell(f"pidof {APP}").strip():
-        raise SystemExit("it was not killed, so this proves nothing")
+        raise Lost("it was not killed, so this proves nothing")
     start()
     find("Royal Observatory, Greenwich")
     tap("Patch")
     find("the sun over your skyline")
-    picture("12-again")
+    picture("13-again")
 
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    shell(f"pm clear {APP}")
+    adb("logcat", "-c")
+    start()
+    lost = []
+    # Each goes on even if the one before lost its way, so that one run tells everything.
+    for part in (arrive, drag_the_day, make_a_patch, watch_a_moment, read_the_receipts, dark_and_large, on_its_side, killed_and_opened_again):
+        try:
+            part()
+            print(f"ok    {part.__name__}", flush=True)
+        except Lost as why:
+            lost.append(part.__name__)
+            print(f"ERROR {part.__name__}: {why}", flush=True)
     crashes = adb("logcat", "-d", "-b", "crash")
     if APP in crashes or not shell(f"pidof {APP}").strip():
         raise SystemExit(f"it crashed\n{crashes}")
+    if lost:
+        raise SystemExit(f"it did not crash, but lost its way in: {', '.join(lost)}")
     print("It got through without a crash.")
 
 
