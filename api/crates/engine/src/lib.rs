@@ -4,9 +4,19 @@
 //! locale turns into sentences. The rules and thresholds come from `docs/design.md`.
 
 pub mod answers;
+mod answers_driest;
+mod answers_washing;
+mod answers_windscreen;
 pub mod forecast;
 pub mod garden;
 pub mod moments;
+mod near_dangers;
+mod near_days;
+mod near_frost;
+mod near_headline;
+mod near_hours;
+mod near_rain;
+mod near_sun;
 pub mod receipts;
 pub mod sky;
 pub mod voice;

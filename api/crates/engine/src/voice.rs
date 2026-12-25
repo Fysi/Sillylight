@@ -1,15 +1,37 @@
 //! Which voice the whole screen uses.
 
-use crate::Scene;
-use sl_core::{Mood, NearForecast, Warnings};
+use crate::{Scene, near_dangers::dangers};
+use sl_core::{Mood, NearForecast, UnixTime, WarningStatus, Warnings, time::MINUTE};
+
+/// How long a look at the official warnings may be relied on. Developers who use the National Severe Weather Warning
+/// Service report that its licence allows 10 minutes of delay at most. We have not read the licence ourselves.
+const WARNINGS_FRESH_S: i64 = 10 * MINUTE;
 
 /// Picks the mood. `plain` is the user's own setting.
 ///
-/// Hazard wins over everything: any title left in `warnings.active`, however old the check is, any hazard limit met,
-/// or an input missing that is needed to rule a hazard out. Plain comes next: the user asked, or the warnings check is stale. With no warnings source
-/// connected, jokes need every hazard number to be well below its limit.
-pub fn mood(_scene: Scene<'_>, near: Option<&NearForecast>, _warnings: &Warnings, _plain: bool) -> Mood {
-    // Nothing is known to be harmless until this is written.
-    let _ = near;
-    Mood::Hazard
+/// Hazard wins over everything: any title left in `warnings.active`, however old the check is, any hazard limit
+/// met, or an input missing that is needed to rule a hazard out. Plain comes next: the user asked, or the warnings
+/// check is stale. With no warnings source connected, jokes need every hazard number to be well below its limit.
+pub fn mood(scene: Scene<'_>, near: Option<&NearForecast>, warnings: &Warnings, plain: bool) -> Mood {
+    let Some(near) = near else { return Mood::Hazard };
+    let found = dangers(scene, near);
+    if warning_in_force(warnings) || !found.met.is_empty() || !found.unknown.is_empty() {
+        return Mood::Hazard;
+    }
+    let may_joke = match warnings.status {
+        WarningStatus::NotConfigured => found.calm,
+        _ => relied_on_until(warnings, scene.now).is_some(),
+    };
+    if plain || !may_joke { Mood::Plain } else { Mood::Witty }
+}
+
+pub(crate) fn warning_in_force(warnings: &Warnings) -> bool {
+    warnings.status == WarningStatus::Active || !warnings.active.is_empty()
+}
+
+/// When a good warnings check gets too old. `None` when there is none to rely on now.
+pub(crate) fn relied_on_until(warnings: &Warnings, now: UnixTime) -> Option<UnixTime> {
+    let was_read = matches!(warnings.status, WarningStatus::Clear | WarningStatus::Active);
+    let until = warnings.checked_at.filter(|_| was_read)?.plus(WARNINGS_FRESH_S);
+    (until > now).then_some(until)
 }

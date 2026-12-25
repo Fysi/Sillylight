@@ -1,0 +1,298 @@
+//! What in the next 24 hours could hurt somebody, judged from the forecast alone.
+//!
+//! A limit counts as met when the chance of reaching it is 1 in 10 or more: gusts, heat and rain are read at the
+//! 90th percentile, cold and visibility at the 10th. Limits without a source are our own judgement, set low on
+//! purpose. None of this replaces an official warning.
+
+use crate::{
+    Scene,
+    near_frost::{Air, GROUND, chance_below_zero},
+    near_hours::{Slot, ahead, runs},
+};
+use sl_core::{Between, Input, NearForecast, RainOdds, UnixTime, WindowOdds, time::HOUR};
+
+/// How far ahead a hazard sets the mood.
+const HAZARD_HOURS: usize = 24;
+/// "1 in 10 or more", for limits given as an amount.
+const CAUTIOUS: f64 = 0.10;
+/// Dangers of one kind this many hours apart are one stretch. Our judgement.
+const GAP_H: usize = 2;
+
+/// In the order they lead the forecast. The first three are wet as well, so they settle the coat too. Our judgement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Danger {
+    Snow,
+    HeavyRain,
+    Thunder,
+    StrongWind,
+    Ice,
+    Fog,
+    Heat,
+    Cold,
+}
+
+/// A limit that is met, and when.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Met {
+    pub danger: Danger,
+    /// A stretch of hours that meet it.
+    pub window: Between,
+    /// The hour it is at its worst.
+    pub peak: UnixTime,
+    /// The value at its worst, in the unit of the limit.
+    pub worst: f64,
+}
+
+/// What the next 24 hours hold.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dangers {
+    /// By kind, and the worst stretch of each kind first.
+    pub met: Vec<Met>,
+    /// Inputs without which a hazard cannot be ruled out, each once.
+    pub unknown: Vec<Input>,
+    /// Every number is known and well below its limit.
+    pub calm: bool,
+}
+
+/// One hazard number and its limits.
+struct Check {
+    danger: Danger,
+    /// At this or worse, somebody could get hurt.
+    limit: f64,
+    /// Up to here it is well short of the limit.
+    calm: f64,
+    worse: Worse,
+    /// Whether the number covers the hour or is for the start of it.
+    covers: Covers,
+    read: fn(&Slot<'_>) -> Result<f64, Input>,
+}
+
+#[derive(PartialEq)]
+enum Worse {
+    High,
+    Low,
+}
+
+#[derive(PartialEq)]
+enum Covers {
+    TheHour,
+    ItsStart,
+}
+
+const CHECKS: [Check; 8] = [
+    // Any measurable snow. There is no depth in the forecast, so 1 cm of settled snow cannot be told apart.
+    Check {
+        danger: Danger::Snow,
+        limit: CAUTIOUS,
+        calm: 0.05,
+        worse: Worse::High,
+        covers: Covers::TheHour,
+        read: |slot| slot.hour.and_then(|h| h.snow).map(f64::from).ok_or(Input::Snow),
+    },
+    // Millimetres in the hour. The Met Office calls a shower heavy from 10 mm an hour (fact sheet 3, "Water in
+    // the atmosphere").
+    Check {
+        danger: Danger::HeavyRain,
+        limit: HOUR_RAIN_MM,
+        calm: 5.0,
+        worse: Worse::High,
+        covers: Covers::TheHour,
+        read: |slot| hourly_mm(slot),
+    },
+    // One member in the 18 of the Met Office's ensemble is 5.6%. Smaller chances exist, because each member is
+    // spread over the points around it: on 25 December 2026 2% of sites had one, and none reached this limit.
+    Check {
+        danger: Danger::Thunder,
+        limit: 0.05,
+        calm: 0.02,
+        worse: Worse::High,
+        covers: Covers::TheHour,
+        read: |slot| slot.hour.and_then(|h| h.lightning).map(f64::from).ok_or(Input::Lightning),
+    },
+    // Metres per second. 20 is 45 mph.
+    Check {
+        danger: Danger::StrongWind,
+        limit: 20.0,
+        calm: 15.0,
+        worse: Worse::High,
+        covers: Covers::TheHour,
+        read: |slot| slot.read(|h| h.gust_ms.map(|s| s.p90), Input::Gusts),
+    },
+    // Chance that the ground freezes. Nobody knows here whether it is wet, so it counts as wet.
+    Check {
+        danger: Danger::Ice,
+        limit: 0.30,
+        calm: CALM_ICE,
+        worse: Worse::High,
+        covers: Covers::ItsStart,
+        read: ice_chance,
+    },
+    // Metres. Anything under 1,000 is fog (WMO International Cloud Atlas).
+    Check {
+        danger: Danger::Fog,
+        limit: 200.0,
+        calm: 1000.0,
+        worse: Worse::Low,
+        covers: Covers::ItsStart,
+        read: |slot| slot.read(|h| h.visibility_m.map(|s| s.p10), Input::Visibility),
+    },
+    Check {
+        danger: Danger::Heat,
+        limit: 30.0,
+        calm: 26.0,
+        worse: Worse::High,
+        covers: Covers::ItsStart,
+        read: |slot| slot.read(|h| h.feels_c.map(|s| s.p90), Input::FeelsLike),
+    },
+    Check {
+        danger: Danger::Cold,
+        limit: -8.0,
+        calm: -4.0,
+        worse: Worse::Low,
+        covers: Covers::ItsStart,
+        read: |slot| slot.read(|h| h.feels_c.map(|s| s.p10), Input::FeelsLike),
+    },
+];
+
+const HOUR_RAIN_MM: f64 = 10.0;
+const CALM_ICE: f64 = 0.15;
+const DAY_RAIN_MM: f64 = 30.0;
+const CALM_DAY_RAIN_MM: f64 = 15.0;
+
+impl Check {
+    fn meets(&self, value: f64) -> bool {
+        match self.worse {
+            Worse::High => value >= self.limit,
+            // "Under 200 m", but "-8 or colder".
+            Worse::Low if self.danger == Danger::Fog => value < self.limit,
+            Worse::Low => value <= self.limit,
+        }
+    }
+
+    fn is_calm(&self, value: f64) -> bool {
+        if self.worse == Worse::High { value < self.calm } else { value > self.calm }
+    }
+
+    fn badness(&self, value: f64) -> f64 {
+        if self.worse == Worse::High { value } else { -value }
+    }
+}
+
+/// Holds every limit against the next 24 hours.
+pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
+    let slots: Vec<Slot<'_>> = ahead(scene, near).into_iter().take(HAZARD_HOURS + 1).collect();
+    let end = scene.now.plus(HAZARD_HOURS as i64 * HOUR);
+    let mut found = Dangers { met: Vec::new(), unknown: Vec::new(), calm: true };
+    for check in &CHECKS {
+        let slots: Vec<&Slot<'_>> = slots.iter().filter(|slot| slot.at < end).collect();
+        let values: Vec<Result<f64, Input>> = slots.iter().map(|slot| (check.read)(slot)).collect();
+        for (slot, value) in slots.iter().zip(&values) {
+            // What was true at the start of this hour is in the past, so it need not be known.
+            let is_past = check.covers == Covers::ItsStart && slot.at < scene.now;
+            match value {
+                Ok(value) => found.calm &= check.is_calm(*value),
+                Err(_) if is_past => {}
+                Err(input) => found.lacks(*input),
+            }
+        }
+        found.met.extend(stretches_that_meet(check, &slots, &values));
+    }
+    found.add_day_rain(near, &slots);
+    found.met.sort_by_key(|met| met.danger);
+    found
+}
+
+/// Worst first: a small chance of snow tonight must not hide a big one in the morning.
+fn stretches_that_meet(check: &Check, slots: &[&Slot<'_>], values: &[Result<f64, Input>]) -> Vec<Met> {
+    let meets = |value: &Result<f64, Input>| value.as_ref().is_ok_and(|v| check.meets(*v));
+    let known = || slots.iter().zip(values).filter_map(|(slot, value)| Some((slot.at, (*value).ok()?)));
+    let stretch = |run: std::ops::Range<usize>| {
+        let window = Between::new(slots.get(run.start)?.at, slots.get(run.end.checked_sub(1)?)?.end());
+        let (peak, worst) = known()
+            .filter(|(at, _)| window.contains(*at))
+            .reduce(|a, b| if check.badness(b.1) > check.badness(a.1) { b } else { a })?;
+        Some(Met { danger: check.danger, window, peak, worst })
+    };
+    let mut met: Vec<Met> = runs(values, GAP_H, meets).into_iter().filter_map(stretch).collect();
+    met.sort_by(|a, b| check.badness(b.worst).total_cmp(&check.badness(a.worst)));
+    met
+}
+
+impl Dangers {
+    fn lacks(&mut self, input: Input) {
+        self.calm = false;
+        if !self.unknown.contains(&input) {
+            self.unknown.push(input);
+        }
+    }
+
+    /// Rain over a whole day. From the published 24-hour windows when they say enough. Otherwise from the hours:
+    /// adding up what each has a 1 in 10 chance of reaching gives more than the day has a 1 in 10 chance of
+    /// reaching, so it errs towards caution.
+    fn add_day_rain(&mut self, near: &NearForecast, slots: &[Slot<'_>]) {
+        let Some(from) = slots.first().map(|slot| slot.at) else { return };
+        let hours = Between::new(from, from.plus(HAZARD_HOURS as i64 * HOUR));
+        let added_up = || slots.iter().take(HAZARD_HOURS).map(hourly_mm).sum::<Result<f64, Input>>();
+        let (window, amount) = match wettest_day(near, hours) {
+            Some((window, mm)) => (window, Ok(mm)),
+            None => (hours, added_up()),
+        };
+        match amount {
+            Ok(mm) if mm >= DAY_RAIN_MM => {
+                self.calm = false;
+                if !self.met.iter().any(|met| met.danger == Danger::HeavyRain) {
+                    self.met.push(Met { danger: Danger::HeavyRain, window, peak: window.from, worst: mm });
+                }
+            }
+            Ok(mm) => self.calm &= mm < CALM_DAY_RAIN_MM,
+            Err(input) => self.lacks(input),
+        }
+    }
+}
+
+/// The published 24-hour window with the most rain, among those at least half inside `hours`. `None` when they
+/// cannot rule out a wetter day: one stops short of saying how much could fall, or none covers nearly all of it.
+fn wettest_day(near: &NearForecast, hours: Between) -> Option<(Between, f64)> {
+    let shared = |w: Between| w.to.min(hours.to).since(w.from.max(hours.from));
+    let is_day = |w: &&WindowOdds| w.odds.period_h == 24 && w.window.seconds() == 24 * HOUR;
+    let days: Vec<&WindowOdds> =
+        near.windows.iter().filter(is_day).filter(|w| shared(w.window) >= 12 * HOUR).collect();
+    let amounts = days.iter().map(|w| Some((w.window, cautious_mm(&w.odds, DAY_RAIN_MM)?)));
+    let amounts = amounts.collect::<Option<Vec<_>>>()?;
+    let wettest = amounts.into_iter().max_by(|a, b| a.1.total_cmp(&b.1));
+    let is_covered = days.iter().any(|w| shared(w.window) >= 23 * HOUR);
+    wettest.filter(|(_, mm)| is_covered || *mm >= DAY_RAIN_MM)
+}
+
+fn hourly_mm(slot: &Slot<'_>) -> Result<f64, Input> {
+    let odds = slot.hour.and_then(|h| h.rain.as_ref()).filter(|odds| odds.period_h == 1);
+    odds.and_then(|odds| cautious_mm(odds, HOUR_RAIN_MM)).ok_or(Input::Rain)
+}
+
+/// The amount with a 1 in 10 chance of being reached, on a straight line between published amounts. `None` when
+/// even the largest of them is likelier than that and it is less than `enough`: nobody said how bad it could get.
+fn cautious_mm(odds: &RainOdds, enough: f64) -> Option<f64> {
+    let curve = odds.curve();
+    let Some(last) = curve.iter().rposition(|(_, p)| f64::from(*p) >= CAUTIOUS) else { return Some(0.0) };
+    let (mm, p) = curve.get(last).map(|(mm, p)| (f64::from(*mm), f64::from(*p)))?;
+    match curve.get(last + 1).map(|(mm, p)| (f64::from(*mm), f64::from(*p))) {
+        Some((next_mm, next_p)) => Some(mm + (p - CAUTIOUS) / (p - next_p) * (next_mm - mm)),
+        None => (mm >= enough).then_some(mm),
+    }
+}
+
+/// Chance that the ground is at or below freezing. By day it is as cold as the air at most.
+fn ice_chance(slot: &Slot<'_>) -> Result<f64, Input> {
+    let temp = slot.read(|h| h.temp_c.map(|s| s.p50), Input::Temperature)?;
+    if !slot.no_sun {
+        return Ok(chance_below_zero(temp));
+    }
+    let on_ground = |air: Air| chance_below_zero(air.surface_c(GROUND, 1.0));
+    let at_worst = on_ground(Air::coldest(temp));
+    match Air::of(slot) {
+        Ok(air) => Ok(on_ground(air)),
+        // Too warm to freeze even on the coldest kind of night, so what is missing is not needed.
+        Err(_) if at_worst < CALM_ICE => Ok(at_worst),
+        Err(input) => Err(input),
+    }
+}
