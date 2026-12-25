@@ -526,3 +526,13 @@ async fn a_day_that_cannot_be_scored_does_not_hold_up_the_others() {
     assert_eq!(uk.catch_up(t(CLOSED).plus(HOUR)).await, []);
     assert_eq!(check(&uk, EDINBURGH).await.happened, Some(true));
 }
+
+/// One picture under 48 names would make 12 dry hours out of a dry moment.
+#[tokio::test]
+async fn a_frame_of_another_time_says_nothing_about_a_day() {
+    let uk = uk_with_radar().await;
+    let old = spot_bucket::fixture("http/013.bin");
+    uk.trouble(move |url| url.contains("radar").then(|| Ok(reply(200, old.clone()))));
+    uk.catch_up(t(FIRST)).await;
+    assert_eq!(check(&uk, GREENWICH).await.happened, None);
+}
