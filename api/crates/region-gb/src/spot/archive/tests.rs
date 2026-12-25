@@ -38,7 +38,7 @@ async fn an_evening_is_kept_as_it_was_known_at_six() {
     archive(&world, "20261224T2000Z").await.unwrap();
     assert_eq!(kept(&world), ["2026-12-25"]);
     let gone = Error::upstream("met-office-spot", Fault::Incomplete("no archived files"));
-    assert_eq!(world.state().faults, vec![("gb.spot.archive", gone); 14]);
+    assert_eq!(world.state().faults, vec![("gb.spot.archive", gone); 4]);
 
     let ports = world.ports();
     let got = archived(&ports, "2026-12-25").await.unwrap().unwrap();
@@ -76,6 +76,21 @@ async fn a_replay_the_next_day_gives_the_same_forecast() {
     assert_eq!(live.windows(site), late.windows(site));
     assert_eq!(live.windows(site).len(), 5);
     assert_ne!(live.made_at(), late.made_at());
+}
+
+/// All fifteen in one job made 1,098 requests.
+#[tokio::test]
+async fn a_long_gap_is_made_up_a_few_evenings_at_a_time() {
+    let (world, _bucket) = world_at(NOW);
+    let requests = |world: &World| world.state().requests.len();
+    archive(&world, "20261224T2000Z").await.unwrap();
+    assert!(requests(&world) < 250, "{}", requests(&world));
+    let before = requests(&world);
+    for day in 11..=24 {
+        world.state().blobs.insert(format!("{FOLDER}2026-12-{day}"), Vec::new().into());
+    }
+    archive(&world, "20261224T2100Z").await.unwrap();
+    assert_eq!(requests(&world), before, "nothing left to do");
 }
 
 /// A replay can see files that nobody could have read that evening.

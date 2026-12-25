@@ -22,6 +22,8 @@ const FOLDER: &str = "gb/spot-archive/";
 const KEEP_DAYS: i64 = 30;
 /// How far back the receipts look.
 const REPLAY_DAYS: i64 = 14;
+/// Each evening takes about 80 requests, and a job may not make too many.
+const AT_A_TIME: usize = 5;
 /// Local hour at which the evening's forecast is taken.
 const EVENING: i64 = 18;
 /// The first of the 12-hour windows starts at 06:00 local time, the last at 10:00.
@@ -61,16 +63,14 @@ pub async fn archived(ports: &Ports, date: &str) -> Result<Option<Archived>> {
     Series::open(bytes.into()).map(|series| Some(Archived { series })).map_err(upstream)
 }
 
-/// Stores every evening that is over and not stored yet, the latest first. One that fails is reported and tried again
+/// Stores the evenings that are over and not stored yet, the latest first. One that fails is reported and tried again
 /// in an hour: a later attempt stores the same forecast.
 pub async fn keep(ports: &Ports, now: UnixTime) -> Result<()> {
     let stored = ports.blobs.list(FOLDER).await?;
     let tomorrow = clock::local_date(now).plus(DAY);
-    for back in 0..=REPLAY_DAYS {
-        let day = tomorrow.plus(-back * DAY);
-        if stored.contains(&key(&day.date())) || clock::at(day.plus(-DAY), EVENING) > now {
-            continue;
-        }
+    let days = (0..=REPLAY_DAYS).map(|back| tomorrow.plus(-back * DAY));
+    let over = days.filter(|day| clock::at(day.plus(-DAY), EVENING) <= now);
+    for day in over.filter(|day| !stored.contains(&key(&day.date()))).take(AT_A_TIME) {
         if let Err(error) = keep_one(ports, day, now).await {
             ports.telemetry.fault("gb.spot.archive", &error);
         }
