@@ -127,6 +127,23 @@ fn nights() {
     }
 }
 
+/// What is said of today is only about what is left of it.
+#[test]
+fn after_midday_today_is_the_rest_of_it() {
+    let (today, tomorrow) = ("2026-11-10T20:00:00Z", "2026-11-11T12:00:00Z");
+    let temps = |now, low_c, day| plain(now, Say::Temperatures { low_c, high_c: 9, day: utc(day) });
+    let wet = |now, day| plain(now, Say::WetAllDay { day: utc(day), chance: pct(80) });
+    assert_eq!(temps("2026-11-10T11:59:59Z", 9, today), "About 9°C all day today.");
+    assert_eq!(temps("2026-11-10T12:00:00Z", 9, today), "About 9°C for the rest of today.");
+    assert_eq!(temps("2026-11-10T11:59:59Z", 7, today), "Between 7 and 9°C today.");
+    assert_eq!(temps("2026-11-10T15:00:00Z", 7, today), "Between 7 and 9°C for the rest of today.");
+    assert_eq!(temps("2026-11-10T20:00:00Z", 9, tomorrow), "About 9°C all day tomorrow.");
+    assert_eq!(temps("2026-11-10T20:00:00Z", 7, tomorrow), "Between 7 and 9°C tomorrow.");
+    assert_eq!(wet("2026-11-10T07:00:00Z", today), "Wet all day today, with an 80% chance of rain.");
+    assert_eq!(wet("2026-11-10T16:00:00Z", today), "Wet for the rest of today, with an 80% chance of rain.");
+    assert_eq!(wet("2026-11-10T16:00:00Z", tomorrow), "Wet all day tomorrow, with an 80% chance of rain.");
+}
+
 #[test]
 fn around_midnight_the_day_changes_with_the_clock_on_the_wall() {
     let window = span("2026-11-11T02:00:00Z", "2026-11-11T05:00:00Z");

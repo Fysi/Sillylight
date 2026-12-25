@@ -24,7 +24,7 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Showers on and off {}, with {} of rain.", when.during(window), chance(c))
         }
         Say::WetAllDay { day, chance: c } => {
-            format!("Wet all day {}, with {} of rain.", when.day(day), chance(c))
+            format!("Wet {}, with {} of rain.", when.all_of(day), chance(c))
         }
         Say::RainEasing { ends } => format!("The rain should ease off {}.", when.loosely(ends)),
         Say::HeavyRain { window, chance: c } => {
@@ -54,10 +54,10 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
         Say::NoForecast => "We have no forecast for here right now.".into(),
 
         Say::Temperatures { low_c, high_c, day } if low_c == high_c => {
-            format!("About {}°C all day {}.", degrees(low_c), when.day(day))
+            format!("About {}°C {}.", degrees(low_c), when.all_of(day))
         }
         Say::Temperatures { low_c, high_c, day } => {
-            format!("Between {} and {}°C {}.", degrees(low_c), degrees(high_c), when.day(day))
+            format!("Between {} and {}°C {}.", degrees(low_c), degrees(high_c), when.rest_of(day))
         }
         Say::TrackRecord { chance: c, happened, of } => match rained(happened, of) {
             Some(rained) => format!("When we said about {}%, it {rained}.", c.percent()),

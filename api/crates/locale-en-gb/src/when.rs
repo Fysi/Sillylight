@@ -41,6 +41,16 @@ impl<'a> When<'a> {
         self.day_name(self.wall(t).day)
     }
 
+    /// For numbers that only cover what is left of a day: "today" until midday, then "for the rest of today".
+    pub fn rest_of(self, t: UnixTime) -> String {
+        if self.is_well_under_way(t) { "for the rest of today".into() } else { self.day(t) }
+    }
+
+    /// The same for something that lasts: "all day today", "for the rest of today".
+    pub fn all_of(self, t: UnixTime) -> String {
+        if self.is_well_under_way(t) { self.rest_of(t) } else { format!("all day {}", self.day(t)) }
+    }
+
     /// The night that holds `t`: "tonight", "tomorrow night", "on Friday night". A time before midday belongs to
     /// the night before it, or is "this morning" once that night is over.
     pub fn night(self, t: UnixTime) -> String {
@@ -127,6 +137,12 @@ impl<'a> When<'a> {
         let (a, z) = (calendar(from), calendar(to));
         let first = if (a.year, a.month) == (z.year, z.month) { a.day.to_string() } else { self.date(from) };
         format!("between {first} and {}", self.date(to))
+    }
+
+    /// Whether `t` is today and the morning is over.
+    fn is_well_under_way(self, t: UnixTime) -> bool {
+        let now = self.wall(self.now);
+        self.wall(t).day == now.day && now.minute >= MIDDAY
     }
 
     fn wall(self, t: UnixTime) -> Wall {
