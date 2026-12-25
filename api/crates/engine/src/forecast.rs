@@ -1,7 +1,18 @@
 //! The first days: one sentence, how sure, and what stands beside it.
 
-use crate::Scene;
-use sl_core::{Chance, Mood, NearForecast, Outlook, Receipts, Say, UnixTime, Warnings, time::DAY};
+use crate::{
+    Scene,
+    near_dangers::dangers,
+    near_days::{days, temperatures},
+    near_headline::{Lead, leads},
+    near_hours::local_day,
+    receipts,
+    voice::relied_on_until,
+};
+use sl_core::{
+    Chance, Input, Mood, NearForecast, Outlook, OutlookPart, RainEvent, Receipts, Say, UnixTime,
+    WarningStatus, Warnings, time::HOUR,
+};
 
 /// What leads the forecast screen.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,27 +49,91 @@ pub struct Day {
     pub sunset: Option<UnixTime>,
 }
 
+/// The near forecast is made every hour, so one from this long ago means that something broke.
+const OLD_ISSUE_S: i64 = 6 * HOUR;
+/// Some of its inputs come only every 6 hours and take a few more to arrive.
+const OLD_INPUT_S: i64 = 12 * HOUR;
+/// The global models run at least twice a day.
+const OLD_OUTLOOK_S: i64 = 24 * HOUR;
+
 /// `mood` is what [`crate::voice::mood`] said for the same inputs.
 pub fn brief(
     scene: Scene<'_>,
-    _near: &NearForecast,
-    _warnings: &Warnings,
-    _mood: Mood,
-    _receipts: Option<&Receipts>,
+    near: &NearForecast,
+    warnings: &Warnings,
+    mood: Mood,
+    receipts: Option<&Receipts>,
 ) -> Brief {
+    let found = dangers(scene, near);
+    let (headline, others) = leads(scene, near, &found, warnings, mood);
+    let mut beside: Vec<Say> = others.into_iter().map(|lead| lead.say).collect();
+    beside.extend(caveats(scene, near, &found.unknown, warnings));
+    beside.extend(temperatures(scene, near));
+    beside.retain(|say| *say != headline.say);
     Brief {
-        headline: Say::NoForecast,
-        chance: None,
-        track_record: None,
-        beside: Vec::new(),
-        days: Vec::new(),
-        valid_until: scene.clock.midnight(scene.now.plus(DAY)),
+        chance: headline.odds.map(|odds| odds.chance.into()),
+        track_record: receipts.zip(headline.odds).and_then(|(r, odds)| receipts::track_record(r, odds)),
+        beside,
+        days: days(scene, near),
+        valid_until: valid_until(scene, &headline, warnings),
+        headline: headline.say,
     }
 }
+
+/// What makes the forecast worth less than it looks, most useful first.
+fn caveats(scene: Scene<'_>, near: &NearForecast, unknown: &[Input], warnings: &Warnings) -> Vec<Say> {
+    let mut said: Vec<Say> = Vec::new();
+    for input in unknown.iter().chain(&near.missing) {
+        let missing = Say::Missing { input: *input };
+        if !said.contains(&missing) {
+            said.push(missing);
+        }
+    }
+    if is_old(scene, near) {
+        let hours = u32::try_from(scene.now.since(near.oldest_at) / HOUR).unwrap_or(0);
+        said.push(Say::OldForecast { hours });
+    }
+    if !near.calibrated {
+        said.push(Say::Uncalibrated);
+    }
+    if matches!(warnings.status, WarningStatus::NotConfigured | WarningStatus::Stale) {
+        said.push(Say::WarningsUnchecked);
+    }
+    said
+}
+
+fn is_old(scene: Scene<'_>, near: &NearForecast) -> bool {
+    scene.now.since(near.issued_at) > OLD_ISSUE_S || scene.now.since(near.oldest_at) > OLD_INPUT_S
+}
+
+fn valid_until(scene: Scene<'_>, headline: &Lead, warnings: &Warnings) -> UnixTime {
+    let midnight = local_day(scene.clock, scene.now).to;
+    let ends = [headline.until, relied_on_until(warnings, scene.now)];
+    ends.into_iter().flatten().filter(|end| *end > scene.now).fold(midnight, UnixTime::min)
+}
+
+/// Chances this many points apart are worth pointing out. An undecided chance moves by less than 23 points in six
+/// hours of new runs 9 times in 10 (measured on the Met Office's MOGREPS-UK, December 2026).
+const MATTERS: u8 = 30;
 
 /// Says so when the global models see a different day from the region's own forecast. The two chances must be for
 /// the same rain event and the same hours. They sit side by side and are never averaged. Silent when either is
 /// old, since then they differ for the wrong reason.
-pub fn second_opinion(_scene: Scene<'_>, _near: &NearForecast, _outlook: &Outlook) -> Option<Say> {
-    None
+pub fn second_opinion(scene: Scene<'_>, near: &NearForecast, outlook: &Outlook) -> Option<Say> {
+    if is_old(scene, near) || scene.now.since(outlook.issued_at) > OLD_OUTLOOK_S {
+        return None;
+    }
+    let differing = outlook.parts.iter().filter(|part| part.window.from >= scene.now).filter_map(|part| {
+        let (forecast, outlook) = (near_chance(near, part)?, part.rain?);
+        let gap = forecast.percent().abs_diff(outlook.percent());
+        (gap >= MATTERS).then_some((gap, Say::Disagreement { forecast, outlook, window: part.window }))
+    });
+    differing.reduce(|a, b| if b.0 > a.0 { b } else { a }).map(|(_, say)| say)
+}
+
+/// The region's own chance of the event that the outlook is about, for exactly the same hours.
+fn near_chance(near: &NearForecast, part: &OutlookPart) -> Option<Chance> {
+    let hours = i64::from(RainEvent::SIX_HOURS.period_h) * HOUR;
+    let mut same = near.windows.iter().filter(|w| w.window == part.window && w.window.seconds() == hours);
+    same.find_map(|w| w.odds.chance_of(RainEvent::SIX_HOURS)).map(Chance::from)
 }

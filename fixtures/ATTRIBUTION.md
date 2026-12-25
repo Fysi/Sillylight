@@ -12,6 +12,7 @@ Every file here came from a public source and is republished under its licence. 
 | `api/crates/patch/tests/fixtures/nrel_spa_2000_2100.csv` | Output of NREL's `spa.c`, by way of the MIT-licensed `solar-positioning` crate | NREL |
 | `api/crates/region-gb/assets/ostn15_5km.bin`, `api/crates/region-gb/tests/fixtures/os_ostn15_points.csv` | Ordnance Survey OSTN15, thinned to 5 km | © Ordnance Survey and the Ministry of Defence 2016, BSD licence in `OSTN15_LICENSE.txt` |
 | `api/crates/region-gb/assets/srsp_index.bin` | Our own list of which Scottish scans exist | None needed |
+| `api/crates/engine/tests/fixtures/greenwich_20261225T0945Z.json` | Met Office blended probabilistic spot forecasts on AWS, the site at the Royal Observatory, run of 09:45 UTC on 25 December 2026. Rewritten as our own JSON | British Crown copyright, the Met Office, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 `synthetic_wn3.json` is invented. No real WeatherNext 3 value is in this repo, and none may be added.
 

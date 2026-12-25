@@ -1,0 +1,295 @@
+//! The one sentence: what a person who reads nothing else needs to know.
+
+use crate::{
+    Scene,
+    near_dangers::{Danger, Dangers, Met},
+    near_days::whole_degrees,
+    near_hours::{Slot, ahead, local_day, runs},
+    near_rain::{Odds, Rain, shown},
+    voice::warning_in_force,
+};
+use sl_core::{
+    Between, Chance, Hour, Input, Mood, NearForecast, Probability, Say, UnixTime, Warnings, time::HOUR,
+};
+use std::ops::Range;
+
+/// The sentence covers this many waking hours. A dry one may reach further.
+const LOOK_AWAKE_H: usize = 12;
+const DRY_AWAKE_H: usize = 18;
+/// A dry spell shorter than this is not worth leading with.
+const MIN_DRY_H: usize = 3;
+/// Chances above this get a mention, in percent as shown. Up to here people hear "you'll be fine", as in
+/// [`Say::reassures`].
+const POSSIBLE: u8 = 20;
+const LIKELY: u8 = 50;
+/// Rain that is only possible for longer than this, or that could start at any time in more hours than this, is
+/// "showers": no one start is worth naming.
+const LONG_H: usize = 6;
+/// Fewer waking hours than this are not "all day".
+const ALL_DAY_H: usize = 6;
+/// A danger less likely than this gives way to rain that is likely, and stands beside it.
+const SLIM: f64 = 0.30;
+
+/// A fact fit to lead, with the odds behind it and the moment it stops being true.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Lead {
+    pub say: Say,
+    pub odds: Option<Odds>,
+    pub until: Option<UnixTime>,
+}
+
+/// Everything fit to say about the hours ahead. The first leads, and the rest stand beside it.
+pub fn leads(
+    scene: Scene<'_>,
+    near: &NearForecast,
+    found: &Dangers,
+    warnings: &Warnings,
+    mood: Mood,
+) -> (Lead, Vec<Lead>) {
+    let slots = ahead(scene, near);
+    let rain = RainLead::new(scene, near, &slots).choose(mood != Mood::Hazard);
+    let is_likely =
+        rain.as_ref().is_some_and(|lead| lead.odds.is_some_and(|odds| shown(odds.chance) > LIKELY));
+    let gives_way = |met: &&Met| is_likely && met.is_slim();
+    let danger = |met: &Met| danger_lead(scene, near, met);
+
+    let mut leads: Vec<Lead> = Vec::new();
+    if warning_in_force(warnings) {
+        leads.push(Lead { say: Say::WarningInForce, odds: None, until: warnings.active_until });
+    }
+    leads.extend(found.met.iter().filter(|met| !gives_way(met)).filter_map(danger));
+    leads.extend(rain);
+    leads.extend(found.met.iter().filter(gives_way).filter_map(danger));
+    let mut leads = leads.into_iter();
+    let first = leads.next().unwrap_or_else(|| nothing_to_say(&slots, found));
+    (first, leads.collect())
+}
+
+/// Nothing is wrong that anyone can see, but it cannot be called dry either.
+fn nothing_to_say(slots: &[Slot<'_>], found: &Dangers) -> Lead {
+    let is_known = |hour: &Hour| hour.rain.is_some() || hour.temp_c.is_some();
+    let has_forecast = slots.iter().any(|slot| slot.hour.is_some_and(is_known));
+    // Rain matters most to whoever reads one line.
+    let input = found.unknown.iter().find(|input| **input == Input::Rain).or(found.unknown.first());
+    let missing = Say::Missing { input: input.copied().unwrap_or(Input::Rain) };
+    Lead { say: if has_forecast { missing } else { Say::NoForecast }, odds: None, until: None }
+}
+
+impl Met {
+    /// Only snow and thunder come with a chance.
+    fn is_slim(&self) -> bool {
+        matches!(self.danger, Danger::Snow | Danger::Thunder) && self.worst < SLIM
+    }
+}
+
+#[allow(clippy::cast_possible_truncation, reason = "back to the f32 it came from")]
+fn danger_lead(scene: Scene<'_>, near: &NearForecast, met: &Met) -> Option<Lead> {
+    let Met { danger, window, peak, worst } = *met;
+    let is_chance = matches!(danger, Danger::Snow | Danger::Thunder);
+    let chance = Probability::clamped(worst).filter(|_| is_chance);
+    let worst = worst as f32;
+    let say = match danger {
+        Danger::Snow => Say::Snow { window, chance: chance?.into() },
+        Danger::HeavyRain => Say::HeavyRain { window },
+        Danger::Thunder => Say::Thunder { window, chance: chance?.into() },
+        Danger::StrongWind => Say::StrongWind { gust_ms: worst, peak },
+        Danger::Ice => Say::Ice { night: night_of(scene, peak) },
+        Danger::Fog => Say::Fog { window },
+        Danger::Heat => Say::Heat { high_c: high_on(scene, near, peak)?, day: peak },
+        Danger::Cold => Say::Cold { feels_c: whole_degrees(worst), day: peak },
+    };
+    // Once the peak is over, "strongest around 3pm" is history.
+    let until = if danger == Danger::StrongWind { peak.plus(HOUR) } else { window.to };
+    Some(Lead { say, odds: chance.map(|chance| Odds { chance, event: None }), until: Some(until) })
+}
+
+/// A moment in the night that `t` belongs to, for words like "tonight". The small hours belong to the evening
+/// before, unless they are already here.
+fn night_of(scene: Scene<'_>, t: UnixTime) -> UnixTime {
+    let is_small_hours = scene.clock.local(t).hour < NOON;
+    if is_small_hours { scene.clock.midnight(t).plus(-1).max(scene.now) } else { t }
+}
+
+const NOON: i64 = 12;
+
+/// The warmest hour of the local day that holds `t`. The limit was met by how it could feel, which is not what
+/// "a high of" means.
+fn high_on(scene: Scene<'_>, near: &NearForecast, t: UnixTime) -> Option<i16> {
+    let temps = near.within(local_day(scene.clock, t)).filter_map(|hour| hour.temp_c);
+    temps.map(|spread| spread.p50).filter(|c| c.is_finite()).reduce(f32::max).map(whole_degrees)
+}
+
+/// Rain or its absence. `None` when nobody published enough to say.
+pub struct RainLead<'a> {
+    scene: Scene<'a>,
+    slots: &'a [Slot<'a>],
+    rain: Rain,
+    /// The hours the sentence is about.
+    look: Range<usize>,
+}
+
+impl<'a> RainLead<'a> {
+    pub fn new(scene: Scene<'a>, near: &NearForecast, slots: &'a [Slot<'a>]) -> Self {
+        let look = 0..waking_hours(slots, LOOK_AWAKE_H);
+        Self { scene, slots, rain: Rain::new(near, slots), look }
+    }
+
+    /// `may_comfort` is false during a hazard, when nothing that [`Say::reassures`] may be said.
+    pub fn choose(&self, may_comfort: bool) -> Option<Lead> {
+        let awake = |hour: usize| hour == 0 || self.slots.get(hour).is_some_and(|slot| slot.awake);
+        self.wet(may_comfort, awake)
+            .or_else(|| self.dry().filter(|_| may_comfort))
+            .or_else(|| self.wet(may_comfort, |_| true))
+            .or_else(|| self.least().filter(|_| may_comfort))
+    }
+
+    /// The first thing that applies, counting only the hours that `counts` picks.
+    fn wet(&self, may_comfort: bool, counts: impl Fn(usize) -> bool) -> Option<Lead> {
+        let hours: Vec<usize> = self.look.clone().collect();
+        let above = |limit: u8| {
+            let is_in = |hour: &usize| counts(*hour) && self.is_above(limit, *hour);
+            runs(&hours, 1, is_in)
+        };
+        let window = |limit: u8| self.window_above(limit, &counts);
+        if let Some(run) = above(LIKELY).into_iter().next() {
+            return self
+                .all_day(&run)
+                .or_else(|| self.easing(&run).filter(|_| may_comfort))
+                .or_else(|| self.starting(&run, |starts, chance| Say::RainLikely { starts, chance }));
+        }
+        if let Some(showers) = window(LIKELY) {
+            return Some(showers);
+        }
+        let possible = above(POSSIBLE);
+        let (first, last) = (possible.first(), possible.last());
+        match first.zip(last).map(|(first, last)| first.start..last.end) {
+            Some(run) if run.len() <= LONG_H => {
+                self.starting(&run, |starts, chance| Say::RainPossible { starts, chance })
+            }
+            Some(run) => self.showers(&run),
+            None => window(POSSIBLE),
+        }
+    }
+
+    /// Every waking hour left in the day is likely to be wet.
+    fn all_day(&self, run: &Range<usize>) -> Option<Lead> {
+        let first = run.clone().find_map(|hour| self.slots.get(hour).filter(|slot| slot.awake))?;
+        let day = local_day(self.scene.clock, first.at);
+        let is_in_day = |slot: &Slot<'_>| slot.awake && day.contains(slot.at);
+        let from = self.slots.iter().position(is_in_day)?;
+        let hours = from..self.slots.iter().rposition(is_in_day)? + 1;
+        if hours.len() < ALL_DAY_H || !hours.clone().all(|hour| self.is_above(LIKELY, hour)) {
+            return None;
+        }
+        let odds = self.rain.at_least(&hours)?;
+        let say = Say::WetAllDay { day: first.at, chance: odds.chance.into() };
+        Some(Lead { say, odds: Some(odds), until: Some(day.to) })
+    }
+
+    /// It is probably raining now, it stops within a few hours, and it stays dry for the rest of the look.
+    fn easing(&self, run: &Range<usize>) -> Option<Lead> {
+        if run.start != 0 {
+            return None;
+        }
+        let (peak, highest) = self.peak(run)?;
+        let falls_to = |share: f64| {
+            (peak..self.look.end)
+                .find(|hour| self.rain.in_hour(*hour).is_some_and(|p| p.get() < share * highest))
+        };
+        let ends = at_least_two_hours(falls_to(SURE)?..falls_to(DOUBTFUL)?);
+        let rest = ends.end..self.look.end;
+        let stays_dry = rest.is_empty() || shown(self.rain.at_most(&rest)?.chance) <= POSSIBLE;
+        let is_soon = ends.end <= LONG_H;
+        let ends = self.rain.between(&ends);
+        (stays_dry && is_soon).then_some(Lead {
+            say: Say::RainEasing { ends },
+            odds: None,
+            until: Some(ends.to),
+        })
+    }
+
+    /// Rain with a start. It is as wide as the hourly odds are unsure: from the first hour that has a fifth of the
+    /// peak chance to the first that has four fifths.
+    fn starting(&self, run: &Range<usize>, say: fn(Between, Chance) -> Say) -> Option<Lead> {
+        let (peak, highest) = self.peak(run)?;
+        let reaches = |share: f64| {
+            let is_below = |hour: &usize| self.rain.in_hour(*hour).is_none_or(|p| p.get() < share * highest);
+            (0..peak).rev().find(is_below).map_or(0, |hour| hour + 1)
+        };
+        let earliest = reaches(DOUBTFUL);
+        let sure =
+            (earliest..=peak).find(|h| self.rain.in_hour(*h).is_some_and(|p| p.get() >= SURE * highest))?;
+        let starts = at_least_two_hours(earliest..sure + 1);
+        if starts.len() > LONG_H {
+            return self.showers(&(starts.start..run.end));
+        }
+        let odds = self.rain.at_least(&(starts.start..run.end.max(starts.end)))?;
+        let starts = self.rain.between(&starts);
+        Some(Lead { say: say(starts, odds.chance.into()), odds: Some(odds), until: Some(starts.to) })
+    }
+
+    fn showers(&self, hours: &Range<usize>) -> Option<Lead> {
+        self.rain.at_least(hours).map(|odds| self.showers_with(self.rain.between(hours), odds))
+    }
+
+    fn showers_with(&self, window: Between, odds: Odds) -> Lead {
+        let say = Say::Showers { window, chance: odds.chance.into() };
+        Lead { say, odds: Some(odds), until: Some(window.to) }
+    }
+
+    /// The shortest published window that is this likely to be wet, and the wettest of those.
+    fn window_above(&self, limit: u8, counts: impl Fn(usize) -> bool) -> Option<Lead> {
+        let inside = self.rain.windows_inside(&self.look);
+        let likely = inside.filter(|(hours, odds)| shown(odds.chance) > limit && hours.clone().all(&counts));
+        let best = likely.reduce(|a, b| {
+            let is_better = b.0.len() < a.0.len() || b.0.len() == a.0.len() && b.1.chance > a.1.chance;
+            if is_better { b } else { a }
+        });
+        best.map(|(hours, odds)| self.showers_with(self.rain.between(&hours), odds))
+    }
+
+    /// The longest stretch from now that the odds call dry.
+    fn dry(&self) -> Option<Lead> {
+        let most = self.rain.at_most_from(0, waking_hours(self.slots, DRY_AWAKE_H));
+        let is_dry = |odds: &Option<Odds>| odds.is_some_and(|odds| shown(odds.chance) <= POSSIBLE);
+        let hours = most.iter().take_while(|odds| is_dry(odds)).count();
+        let odds = most.get(hours.checked_sub(1)?).copied().flatten()?;
+        let until = self.rain.between(&(0..hours)).to;
+        (hours >= MIN_DRY_H).then_some(Lead { say: Say::Dry { until }, odds: Some(odds), until: Some(until) })
+    }
+
+    /// Nothing is likely, yet nobody can promise three dry hours: the wettest hour, with its small chance.
+    fn least(&self) -> Option<Lead> {
+        let (peak, _) = self.peak(&self.look)?;
+        self.starting(&(peak..peak + 1), |starts, chance| Say::RainPossible { starts, chance })
+    }
+
+    fn is_above(&self, limit: u8, hour: usize) -> bool {
+        self.rain.in_hour(hour).is_some_and(|p| shown(p) > limit)
+    }
+
+    /// The first hour with the highest chance.
+    fn peak(&self, hours: &Range<usize>) -> Option<(usize, f64)> {
+        let known = hours.clone().filter_map(|hour| Some((hour, self.rain.in_hour(hour)?.get())));
+        known.reduce(|a, b| if b.1 > a.1 { b } else { a })
+    }
+}
+
+/// Shares of the peak chance at which rain has perhaps, and has surely, begun. Our judgement.
+const DOUBTFUL: f64 = 0.2;
+const SURE: f64 = 0.8;
+
+/// Forecast starts are out by about an hour either way, so no range is tighter than that.
+fn at_least_two_hours(hours: Range<usize>) -> Range<usize> {
+    match hours.len() {
+        0 | 1 if hours.start > 0 => hours.start - 1..hours.start + 1,
+        0 | 1 => 0..2,
+        _ => hours,
+    }
+}
+
+/// How many hours from now hold this many waking ones.
+fn waking_hours(slots: &[Slot<'_>], count: usize) -> usize {
+    let last = slots.iter().enumerate().filter(|(_, slot)| slot.awake).nth(count.saturating_sub(1));
+    last.map_or(slots.len(), |(i, _)| i + 1)
+}
