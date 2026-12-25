@@ -188,7 +188,7 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
             container.whereabouts.update { it.copy(garden = null) }
             withContext(Dispatchers.IO) {
                 container.relief.clear()
-                if (patch != null) container.replies.delete(sunKey(patch))
+                deleteAnswer(patch)
             }
         }
     }
@@ -248,6 +248,7 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun making(garden: Garden, kept: Garden?, replaces: Boolean): Flow<PatchState> = flow {
         val patch = until(PatchState.Step.Patch, garden.pin, replaces) { patch(garden) }
+        withContext(Dispatchers.IO) { deleteAnswer(kept?.patch) }
         date.value = null
         // Unless the user has moved or deleted the pin while we waited.
         container.whereabouts.update {
@@ -304,11 +305,11 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
                     return@flow
                 }
                 is Answer.Later -> delay(answer.after)
-                is Answer.Failed -> {
-                    emit(PatchState.Picture.Missing(answer.error))
+                // A patch comes from a scan, so to hear that there is none here makes no sense.
+                is Answer.Failed, Answer.NotCovered -> {
+                    emit(PatchState.Picture.Missing((answer as? Answer.Failed ?: UNREADABLE).error))
                     tryAgain.receive()
                 }
-                Answer.NotCovered -> awaitCancellation()
             }
         }
     }
@@ -413,6 +414,11 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
 
     /** The pin and the patch are in the question and not in the name of its copy. */
     private fun sunKey(patch: Patch) = "sun ${patch.madeAt}"
+
+    /** What the server said about [patch], which goes when the patch goes. */
+    private fun deleteAnswer(patch: Patch?) {
+        if (patch != null) container.replies.delete(sunKey(patch))
+    }
 
     private companion object {
         const val RELIEF = "relief"

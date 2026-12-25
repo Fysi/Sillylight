@@ -219,6 +219,22 @@ class PatchViewModelTest {
         model.awaitThePicture()
     }
 
+    @Test fun `a picture that the server says there is no scan for is a picture that did not come`() {
+        app.fixtures.instead["POST /v1/patches/preview"] = """{"status": "not_covered"}"""
+        keep(Garden(OBSERVATORY, StandingOn.Ground, Greenwich.patch))
+        PatchViewModel(app.container).awaitA<PatchState.Made>("no picture") { it.picture is PatchState.Picture.Missing }
+    }
+
+    @Test fun `a new patch takes what was said about the old one with it`() {
+        keep(Garden(OBSERVATORY, StandingOn.Ground, Greenwich.patch))
+        val model = PatchViewModel(app.container)
+        model.awaitThePicture()
+        model.state.await("a copy") { files("replies") == 1 }
+        model.standOn(StandingOn.Roof)
+        model.awaitA<PatchState.Made>("another patch") { it.garden.standingOn == StandingOn.Roof && it.day is Screen.Fresh }
+        model.state.await("only the new one") { files("replies") == 1 }
+    }
+
     @Test fun `deleting the patch forgets the pin, the picture and what was said about it`() {
         keep(Garden(OBSERVATORY, StandingOn.Ground, Greenwich.patch))
         val model = PatchViewModel(app.container)
