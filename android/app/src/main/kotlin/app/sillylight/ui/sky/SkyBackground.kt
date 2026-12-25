@@ -9,9 +9,13 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
@@ -29,27 +33,34 @@ import app.sillylight.core.sky.SUN_RADIUS
 import app.sillylight.core.sky.SkyState
 import app.sillylight.core.sky.skyGeometry
 import app.sillylight.core.sky.skyPalette
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.collectLatest
 
 /**
- * Paints [state] edge to edge. [textBottom] is the fraction of the height that bare white text covers. It is read while
- * drawing, so measuring the text never recomposes anything.
+ * Paints the sky edge to edge. [textBottom] is the fraction of the height that bare white text covers, and [visible]
+ * the fraction that nothing lies on top of. All three are read while drawing, so dragging the day, measuring the text
+ * and scrolling never recompose anything.
  *
  * Android 13 and up get the shader. Android 12, and any phone whose driver rejects the shader, get a gradient made from
  * the same colours.
  */
 @Composable
-fun SkyBackground(state: SkyState, textBottom: () -> Float, modifier: Modifier = Modifier) {
-    val palette = remember(state) { skyPalette(state) }
+fun SkyBackground(
+    state: () -> SkyState,
+    textBottom: () -> Float,
+    modifier: Modifier = Modifier,
+    visible: () -> Float = { 1f },
+) {
     val context = LocalContext.current
     val shader = remember(context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) loadSkyShader(context) else null
     }
-    val geometry = { skyGeometry(state, textBottom().toDouble()) }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {
-        ShaderSky(shader, palette, geometry, modifier)
+        ShaderSky(shader, state, textBottom, visible, modifier)
     } else {
-        GradientSky(palette, geometry, modifier)
+        GradientSky(state, textBottom, modifier)
     }
 }
 
@@ -57,29 +68,49 @@ fun SkyBackground(state: SkyState, textBottom: () -> Float, modifier: Modifier =
 @Composable
 private fun ShaderSky(
     shader: RuntimeShader,
-    palette: SkyPalette,
-    geometry: () -> SkyGeometry,
+    state: () -> SkyState,
+    textBottom: () -> Float,
+    visible: () -> Float,
     modifier: Modifier,
 ) {
-    val seconds = remember { mutableFloatStateOf(FIRST_FRAME_SECONDS) }
-    LaunchedEffect(Unit) {
-        // "Remove animations" in the accessibility settings arrives here as a scale of zero.
-        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-        var started = -1L
-        while (true) withInfiniteAnimationFrameMillis { now ->
-            if (started < 0) started = now
-            val elapsed = FIRST_FRAME_SECONDS + (now - started) / 1000f
-            // Clouds do not need 120 frames a second. 30 saves battery.
-            if (elapsed - seconds.floatValue >= FRAME_SECONDS) seconds.floatValue = elapsed
-        }
-    }
+    val seconds = rememberSkySeconds(running = { visible() > 0f })
     val brush = remember(shader) { ShaderBrush(shader) }
     Spacer(
         modifier.fillMaxSize().drawBehind {
-            shader.setSky(palette, geometry(), size.width, size.height, seconds.floatValue % WRAP_SECONDS)
-            drawRect(brush)
+            val shown = visible().coerceIn(0f, 1f)
+            if (shown == 0f) return@drawBehind
+            val now = state()
+            shader.setSky(skyPalette(now), skyGeometry(now, textBottom().toDouble()), size.width, size.height, seconds.floatValue % WRAP_SECONDS)
+            // Every pixel costs battery, so none are painted under the sheet.
+            drawRect(brush, size = size.copy(height = size.height * shown))
         },
     )
+}
+
+/**
+ * The time for the clouds, the rain and the stars. It moves 30 times a second at most, because they do not need 120 and
+ * it saves battery. It stands still when nobody can see it, and when the phone asks for no animations.
+ */
+@VisibleForTesting
+@Composable
+internal fun rememberSkySeconds(running: () -> Boolean): FloatState {
+    val seconds = remember { mutableFloatStateOf(FIRST_FRAME_SECONDS) }
+    val currentRunning by rememberUpdatedState(running)
+    LaunchedEffect(Unit) {
+        // "Remove animations" in the accessibility settings arrives here as a scale of zero.
+        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        snapshotFlow { currentRunning() }.collectLatest { run ->
+            var last = -1L
+            while (run) withInfiniteAnimationFrameMillis { now ->
+                if (last < 0) last = now
+                if (now - last >= FRAME_MILLIS) {
+                    seconds.floatValue += (now - last) / 1000f
+                    last = now
+                }
+            }
+        }
+    }
+    return seconds
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -95,14 +126,22 @@ internal fun RuntimeShader.setSky(
     setFloatUniform("horizonY", geometry.horizonY.toFloat())
     setFloatUniform("sun", geometry.sunX.toFloat(), geometry.sunY.toFloat())
     setFloatUniform("sunlight", geometry.sunlight.toFloat())
+    val moon = geometry.moon
+    setFloatUniform("moon", moon?.x?.toFloat() ?: 0f, moon?.y?.toFloat() ?: 0f)
+    setFloatUniform("moonlight", moon?.strength?.toFloat() ?: 0f)
+    setFloatUniform("moonLit", moon?.lit?.toFloat() ?: 0f)
+    val sunward = Math.toRadians(moon?.sunward ?: 0.0)
+    setFloatUniform("moonSunward", sin(sunward).toFloat(), -cos(sunward).toFloat()) // Down is positive on a screen.
     setFloatUniform("cloud", geometry.cloud.toFloat())
     setFloatUniform("rain", geometry.rain.toFloat())
     setFloatUniform("snow", geometry.snow.toFloat())
+    setFloatUniform("fog", geometry.fog.toFloat())
     setFloatUniform("night", geometry.night.toFloat())
     setFloatUniform("drift", geometry.drift.toFloat())
     setColour("zenith", palette.zenith.toColor())
     setColour("horizon", palette.horizon.toColor())
     setColour("glow", palette.glow.toColor())
+    setColour("sunColour", palette.sun.toColor())
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -118,15 +157,15 @@ internal fun loadSkyShader(context: Context): RuntimeShader? =
         null
     }
 
-@VisibleForTesting
+/** Still, and without rain, snow or a moon. The numbers and the sentences say those. */
 @Composable
-internal fun GradientSky(palette: SkyPalette, geometry: () -> SkyGeometry, modifier: Modifier = Modifier) {
-    val stops = remember(palette) {
-        Array(GRADIENT_STOPS + 1) { i -> (i.toFloat() / GRADIENT_STOPS) to palette.at(i.toDouble() / GRADIENT_STOPS).toColor() }
-    }
+private fun GradientSky(state: () -> SkyState, textBottom: () -> Float, modifier: Modifier) {
     Spacer(
         modifier.fillMaxSize().drawBehind {
-            val g = geometry()
+            val now = state()
+            val palette = skyPalette(now)
+            val g = skyGeometry(now, textBottom().toDouble())
+            val stops = Array(GRADIENT_STOPS + 1) { i -> (i.toFloat() / GRADIENT_STOPS) to palette.at(i.toDouble() / GRADIENT_STOPS).toColor() }
             drawRect(Brush.verticalGradient(*stops, startY = 0f, endY = size.height * g.horizonY.toFloat()))
             drawSun(palette, g)
         },
@@ -134,7 +173,7 @@ internal fun GradientSky(palette: SkyPalette, geometry: () -> SkyGeometry, modif
 }
 
 private fun DrawScope.drawSun(palette: SkyPalette, g: SkyGeometry) {
-    val visible = (g.sunlight * (1.0 - g.cloud * g.cloud)).toFloat()
+    val visible = (g.sunlight * (1.0 - g.cloud * g.cloud) * (1.0 - 0.6 * g.fog)).toFloat()
     if (visible <= 0f) return
     val centre = Offset(size.width * g.sunX.toFloat(), size.height * g.sunY.toFloat())
     // The glow stops where the text does.
@@ -145,15 +184,16 @@ private fun DrawScope.drawSun(palette: SkyPalette, g: SkyGeometry) {
         reach,
         centre,
     )
-    if (g.sunY < g.horizonY + 0.03) drawCircle(SUN, size.height * SUN_RADIUS.toFloat(), centre, alpha = visible)
+    if (g.sunY < g.horizonY + 0.03) drawCircle(palette.sun.toColor(), size.height * SUN_RADIUS.toFloat(), centre, alpha = visible)
 }
 
 fun Rgb.toColor(): Color = Color(toArgb())
 
-private val SUN = Color(0xFFFFFBF0)
 private const val GRADIENT_STOPS = 16
 private const val FIRST_FRAME_SECONDS = 12.5f
-private const val FRAME_SECONDS = 0.033f
+
+/** Two frames of a 60 Hz screen, and four of a 120 Hz one. */
+private const val FRAME_MILLIS = 33L
 
 /** Floats lose precision as they grow, so start again every hour. */
 private const val WRAP_SECONDS = 3600f

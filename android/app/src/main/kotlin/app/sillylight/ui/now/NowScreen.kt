@@ -120,7 +120,7 @@ private fun SkyAndSheet(state: NowState, sky: Screen<Sky>, drawn: SkyState, onRe
         val clock = WindowInsets.safeDrawing.getTop(LocalDensity.current)
         var textHeight by remember { mutableIntStateOf(0) }
         val textBottom = clock + textHeight
-        SkyBackground(drawn, textBottom = { textBottom.toFloat() / screenHeight })
+        SkyBackground({ drawn }, textBottom = { textBottom.toFloat() / screenHeight })
         LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             item {
                 Box(Modifier.fillMaxWidth().onSizeChanged { textHeight = it.height }) { Headline(state, onSettings) }

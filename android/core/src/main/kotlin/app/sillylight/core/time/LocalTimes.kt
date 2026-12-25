@@ -23,6 +23,8 @@ class LocalTimes(zoneName: String) {
 
     fun date(at: Instant): LocalDate = at.toLocalDateTime(zone).date
 
+    fun hour(at: Instant): Int = at.toLocalDateTime(zone).hour
+
     /** Like 3pm, 3:30pm or 15:30. */
     fun clock(at: Instant, hours24: Boolean): String {
         val local = at.toLocalDateTime(zone)
@@ -49,6 +51,9 @@ class LocalTimes(zoneName: String) {
         in 2..6 -> DayLabel.Weekday(date.dayOfWeek)
         else -> DayLabel.OnDate(date)
     }
+
+    /** Local midnight at the start of a day. */
+    fun startOfDay(date: LocalDate): Instant = date.atStartOfDayIn(zone)
 
     /** Local midnight at the end of the day that [at] is in, 23 to 25 hours after the one before. */
     fun endOfDay(at: Instant): Instant = date(at).plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)

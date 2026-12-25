@@ -6,19 +6,26 @@ uniform float time;       // seconds, wrapped by the caller
 uniform float horizonY;   // fraction of the height; may be below the screen
 uniform float2 sun;       // fraction of width and height; may be off screen
 uniform float sunlight;   // 0 below the horizon, 1 in full daylight
+uniform float2 moon;      // like the sun
+uniform float moonlight;  // 0 when there is no moon to draw
+uniform float moonLit;    // share of its face
+uniform float2 moonSunward; // the way to the sun, as a direction on the screen
 uniform float cloud;      // 0 to 1
 uniform float rain;       // 0 to 1
 uniform float snow;       // 0 to 1
+uniform float fog;        // 0 to 1
 uniform float night;      // 0 to 1
 uniform float drift;      // cloud speed
 // Plain sRGB floats. "layout(color)" fails to compile in Robolectric's Android 13 and 14.
 uniform float3 zenith;
 uniform float3 horizon;
 uniform float3 glow;
+uniform float3 sunColour;
 
 // Both the same as in SkyState.kt. White text sits above this much of the way down to the horizon.
 const float TEXT_BAND = 0.70;
 const float SUN_RADIUS = 0.036;
+const float MOON_RADIUS = 0.030;
 
 float hash(float2 p) {
     float3 q = fract(float3(p.xyx) * 0.1031);
@@ -58,8 +65,9 @@ float stars(float2 p) {
     return smoothstep(size, 0.0, distance(fract(p), at)) * twinkle;
 }
 
+// Falls faster and leans further in more wind.
 float streaks(float2 p, float speed, float density) {
-    p.x += p.y * 0.12;
+    p.x += p.y * (0.06 + 0.16 * drift);
     float column = floor(p.x);
     float y = p.y * 0.16 - time * speed + hash(float2(column, 3.0)) * 50.0;
     float on = step(1.0 - density, hash(float2(column, floor(y))));
@@ -68,64 +76,123 @@ float streaks(float2 p, float speed, float density) {
     return on * smoothstep(0.16, 0.02, across) * smoothstep(0.0, 0.5, along) * smoothstep(1.0, 0.9, along);
 }
 
-float flakes(float2 p, float speed) {
+// [blur] is how soft the edge of a flake is, and [amount] how many cells have one.
+float flakes(float2 p, float speed, float blur, float amount) {
     p.y -= time * speed;
-    p.x += 0.4 * sin(time * 0.5 + p.y * 0.7);
+    p.x += time * 0.25 * drift + 0.35 * sin(time * 0.6 + p.y * 0.7);
     float2 cell = floor(p);
     float seed = hash(cell);
-    float2 at = 0.25 + 0.5 * float2(hash(cell + 9.0), hash(cell + 23.0));
-    return step(0.55, seed) * smoothstep(0.17, 0.05, distance(fract(p), at));
+    float2 at = 0.3 + 0.4 * float2(hash(cell + 9.0), hash(cell + 23.0));
+    float size = 0.10 + 0.12 * hash(cell + 31.0);
+    return step(1.0 - amount, seed) * smoothstep(size, size * (1.0 - blur), distance(fract(p), at));
 }
 
 half4 main(float2 position) {
     float2 uv = position / resolution;
     float aspect = resolution.x / resolution.y;
     float2 p = float2(uv.x * aspect, uv.y);
-    float3 low = horizon;
-    float3 light = glow;
 
     float down = clamp(uv.y / horizonY, 0.0, 1.0);
-    float3 colour = mix(zenith, low, pow(down, 9.0) * (10.0 - 9.0 * down));
+    float3 colour = mix(zenith, horizon, pow(down, 9.0) * (10.0 - 9.0 * down));
     float belowText = smoothstep(TEXT_BAND, TEXT_BAND + 0.16, uv.y / horizonY);
 
-    float2 star = p * 22.0;
-    float clearNight = night * (1.0 - smoothstep(0.1, 0.8, cloud)) * smoothstep(1.1, 0.4, uv.y / horizonY);
-    colour += clearNight * (stars(star) + 0.6 * stars(star * 1.9 + 11.0)) * float3(0.85, 0.9, 1.0);
+    if (night > 0.0) {
+        float2 star = p * 22.0;
+        float clearNight = night * (1.0 - smoothstep(0.1, 0.8, cloud)) * (1.0 - fog) * smoothstep(1.1, 0.4, uv.y / horizonY);
+        colour += clearNight * (stars(star) + 0.6 * stars(star * 1.9 + 11.0)) * float3(0.85, 0.9, 1.0);
+    }
+
+    if (moonlight > 0.0) {
+        float2 at = p - float2(moon.x * aspect, moon.y);
+        float away = length(at);
+        float through = moonlight * (1.0 - smoothstep(0.35, 0.95, cloud)) * (1.0 - 0.8 * fog);
+        // Lit up to the line where day ends on the moon, which is half an ellipse.
+        float2 face = at / MOON_RADIUS;
+        float ahead = dot(face, moonSunward);
+        float aside = dot(face, float2(-moonSunward.y, moonSunward.x));
+        float edge = (1.0 - 2.0 * moonLit) * sqrt(max(0.0, 1.0 - aside * aside));
+        float day = smoothstep(edge - 0.10, edge + 0.10, ahead);
+        float seas = 1.0 - 0.22 * smoothstep(0.42, 0.62, fbm(face * 1.7 + 5.0));
+        float disc = smoothstep(MOON_RADIUS, MOON_RADIUS - 0.002, away);
+        // In daylight its dark parts are the colour of the sky, never darker.
+        float3 ground = max(colour, float3(0.97, 0.96, 0.90) * seas);
+        colour = mix(colour, mix(colour + 0.035 * night, ground, day), disc * through);
+        colour += (1.0 - disc) * through * moonLit * belowText * float3(0.55, 0.62, 0.78) * 0.34 * exp(-(away - MOON_RADIUS) * 26.0);
+    }
 
     // Sun: a wide warm wash, a tight halo and a disc that is always the brightest thing up there. The disc is placed
-    // clear of the text, and hardly any of the glow is let into it.
-    float reach = distance(p, float2(sun.x * aspect, sun.y));
+    // clear of the text, and hardly any of the glow is let into it. A low sun also sets light to the horizon.
+    float2 toDisc = p - float2(sun.x * aspect, sun.y);
+    float reach = length(toDisc);
     float veil = 1.0 - 0.9 * smoothstep(0.35, 0.95, cloud);
-    float3 shine = light * (0.30 * exp(-reach * 11.0) + 0.14 * exp(-reach * 3.0)) * sunlight * veil * mix(0.12, 1.0, belowText);
-    colour = 1.0 - (1.0 - colour) * (1.0 - shine); // Not a sum, which turns cyan where the blue runs out of room.
+    float low = smoothstep(0.75, 1.0, sun.y / horizonY);
+    float band = low * exp(-abs(uv.y - horizonY) * 22.0) * exp(-abs(toDisc.x) * 2.2);
+    float3 shine = glow * (0.55 * exp(-max(0.0, reach - SUN_RADIUS) * 24.0) + 0.24 * exp(-reach * 4.0) + 0.45 * band)
+        * sunlight * veil * mix(0.10, 1.0, belowText);
+    colour = 1.0 - (1.0 - colour) * (1.0 - clamp(shine, 0.0, 1.0)); // Not a sum, which turns cyan where the blue runs out of room.
     float up = smoothstep(horizonY + 0.04, horizonY - 0.01, sun.y);
-    float disc = smoothstep(SUN_RADIUS, SUN_RADIUS - 0.003, reach) * up * sunlight * (1.0 - smoothstep(0.35, 0.8, cloud));
-    colour = mix(colour, float3(1.0, 0.985, 0.94), disc);
+    float disc = smoothstep(SUN_RADIUS, SUN_RADIUS - 0.002, reach) * up * sunlight * (1.0 - smoothstep(0.45, 0.85, cloud));
+    // The middle is nearly white and the rim has the colour, as it does through a lot of air.
+    float3 face = mix(float3(1.0, 0.995, 0.97), sunColour, smoothstep(0.45, 1.05, reach / SUN_RADIUS));
+    colour = mix(colour, face, disc);
 
     // Clouds. Squashed sideways, and warped by a second noise so they do not look like fog.
-    float2 q = float2(p.x * 3.4, p.y * 7.5) + float2(time * 0.018 * drift + 4.0, 1.7);
-    float warp = fbm(q * 0.6 + 3.1);
-    float body = fbm(q + 1.5 * warp);
-    float cover = mix(0.74, 0.12, cloud);
-    float density = smoothstep(cover, cover + mix(0.16, 0.30, cloud), body) * smoothstep(0.0, 0.15, cloud);
-    // Eases to nothing at the sun itself. A plain normalize flips direction there and cuts the disc like a pie.
-    float2 toSun = (float2(sun.x * aspect, sun.y) - p) / (reach + 0.12);
-    float lit = clamp((body - fbm(q + 1.5 * warp + toSun * 0.28)) * 3.2 + 0.5, 0.0, 1.0);
-    float grey = max(smoothstep(0.5, 1.0, cloud), rain);
-    float3 shade = mix(zenith, low, 0.45) * mix(1.0, 0.72, grey);
-    float3 bright = mix(low, float3(1.0), mix(0.6, 0.12, grey) * sunlight) + mix(0.25, 0.05, grey) * light * sunlight;
-    float3 cloudColour = mix(shade, bright, mix(0.25 + 0.75 * lit, 0.55 * lit, grey));
-    // Behind the text a cloud may only be a little lighter than the sky, or the text is lost.
-    float3 calm = colour + 0.05 * (lit - 0.4) * mix(0.3, 1.0, sunlight);
-    colour = mix(colour, mix(calm, cloudColour, belowText), density * 0.92);
+    if (cloud > 0.0) {
+        float2 q = float2(p.x * 3.4, p.y * 7.5) + float2(time * 0.018 * drift + 4.0, 1.7);
+        float warp = fbm(q * 0.6 + 3.1);
+        float body = fbm(q + 1.5 * warp);
+        float cover = mix(0.74, 0.12, cloud);
+        float density = smoothstep(cover, cover + mix(0.16, 0.30, cloud), body) * smoothstep(0.0, 0.15, cloud);
+        // Eases to nothing at the sun itself. A plain normalize flips direction there and cuts the disc like a pie.
+        float2 toSun = -toDisc / (reach + 0.12);
+        float lit = clamp((body - fbm(q + 1.5 * warp + toSun * 0.28)) * 3.2 + 0.5, 0.0, 1.0);
+        float grey = max(smoothstep(0.5, 1.0, cloud), rain);
+        float3 shade = mix(zenith, horizon, 0.45) * mix(1.0, 0.72, grey);
+        float3 bright = mix(horizon, float3(0.98, 0.97, 0.96), mix(0.72, 0.12, grey) * sunlight) + mix(0.10, 0.05, grey) * glow * sunlight;
+        float3 cloudColour = mix(shade, bright, mix(0.40 + 0.55 * lit, 0.55 * lit, grey));
+        // Thin edges near a sun or a moon let its light through.
+        float rim = density * (1.0 - density) * 4.0 * (1.0 - grey);
+        cloudColour += rim * 0.22 * sunColour * sunlight * exp(-reach * 7.0);
+        // Behind the text a cloud may only be a little lighter than the sky, or the text is lost.
+        float3 calm = colour + 0.05 * (lit - 0.4) * mix(0.3, 1.0, sunlight);
+        colour = mix(colour, mix(calm, cloudColour, belowText), density * 0.92);
+    }
 
-    float2 wet = float2(uv.x * aspect * 60.0, uv.y * 60.0);
-    float falling = 0.6 * streaks(wet, 1.7, 0.10 + 0.35 * rain) + 0.4 * streaks(wet * 1.8 + 13.0, 2.3, 0.10 + 0.35 * rain);
-    colour += falling * 0.22 * smoothstep(0.0, 0.15, rain) * mix(0.5, 1.0, sunlight);
+    // Fog lies in long banks that slide past each other, thickest at the horizon.
+    if (fog > 0.0) {
+        float2 bank = float2(p.x * 1.1, p.y * 8.0);
+        float near = smoothstep(0.30, 0.68, fbm(bank + float2(time * 0.020, 0.0)));
+        float far = smoothstep(0.30, 0.68, fbm(bank * float2(1.6, 2.2) + float2(9.0 - time * 0.012, 4.0)));
+        float3 dim = mix(zenith, horizon, 0.62);
+        float3 pale = mix(horizon, float3(1.0, 0.99, 0.97), 0.55 * sunlight);
+        float3 banks = mix(mix(dim, horizon, far), pale, near * 0.8);
+        // Behind the text the gaps between the banks are darker, and nothing is lighter.
+        float3 calm = colour * (1.0 - 0.10 * (1.0 - near) - 0.07 * (1.0 - far));
+        colour = mix(colour, mix(calm, banks, belowText), fog * 0.88);
+        // The sun is a coin behind it, with a wide pale shine.
+        colour = mix(colour, mix(sunColour, float3(1.0), 0.6), fog * sunlight * veil * (0.75 * disc + 0.30 * belowText * exp(-reach * 5.0)));
+    }
 
-    float2 cold = float2(uv.x * aspect * 16.0, uv.y * 16.0);
-    float settling = max(flakes(cold, 0.9), max(0.8 * flakes(cold * 1.7 + 5.0, 1.2), 0.6 * flakes(cold * 2.6 + 9.0, 1.5)));
-    colour = mix(colour, float3(0.95, 0.97, 1.0), settling * snow * mix(0.35, 0.85, belowText));
+    if (rain > 0.0) {
+        float2 wet = float2(uv.x * aspect * 60.0, uv.y * 60.0);
+        float many = 0.08 + 0.42 * rain;
+        float falling = 0.6 * streaks(wet, 1.7, many) + 0.4 * streaks(wet * 1.8 + 13.0, 2.3, many);
+        colour += falling * 0.26 * smoothstep(0.0, 0.06, rain) * mix(0.5, 1.0, sunlight);
+        // Heavy rain hides the horizon.
+        colour = mix(colour, colour * 0.86 + 0.06 * sunlight, rain * belowText * 0.8);
+    }
+
+    if (snow > 0.0) {
+        float2 cold = float2(uv.x * aspect * 11.0, uv.y * 11.0);
+        float many = 0.25 + 0.40 * snow;
+        float settling = max(0.70 * flakes(cold, 0.8, 0.95, 0.5 * many),
+            max(0.9 * flakes(cold * 1.9 + 5.0, 1.1, 0.8, 0.8 * many),
+                max(0.8 * flakes(cold * 3.1 + 9.0, 1.4, 0.7, many), 0.6 * flakes(cold * 5.3 + 2.0, 1.9, 0.6, many))));
+        float3 white = mix(float3(0.62, 0.68, 0.80), float3(0.97, 0.985, 1.0), sunlight);
+        // Snow in the air is light in itself.
+        colour = mix(colour, white, snow * belowText * 0.18);
+        colour = mix(colour, white, settling * smoothstep(0.0, 0.3, snow) * mix(0.30, 0.95, belowText));
+    }
 
     // One part in 255 of noise hides banding in the smooth areas.
     colour += (hash(position) - 0.5) / 255.0;

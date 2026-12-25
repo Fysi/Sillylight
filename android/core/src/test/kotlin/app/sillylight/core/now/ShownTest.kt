@@ -1,0 +1,103 @@
+package app.sillylight.core.now
+
+import app.sillylight.core.FIXTURE_NOW
+import app.sillylight.core.api.AnswerKind
+import app.sillylight.core.api.Answers
+import app.sillylight.core.api.Forecast
+import app.sillylight.core.api.Input
+import app.sillylight.core.api.Mood
+import app.sillylight.core.api.Outlook
+import app.sillylight.core.api.WarningStatus
+import app.sillylight.core.api.decodeOrNull
+import app.sillylight.core.fixture
+import app.sillylight.core.load.Screen
+import app.sillylight.core.time.LocalTimes
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ShownTest {
+    private val forecast = decodeOrNull(Forecast.serializer(), fixture("forecast"))!!
+    private val answers = decodeOrNull(Answers.serializer(), fixture("answers"))!!
+    private val outlook = decodeOrNull(Outlook.serializer(), fixture("outlook"))!!
+
+    private fun <T> copy(value: T, age: Duration = 3.minutes) = Screen.Stale(value, FIXTURE_NOW, FIXTURE_NOW + age, error = null)
+
+    @Test fun `the screen is as serious as its most serious reply`() {
+        assertEquals(Mood.Witty, mostSerious(listOf(Mood.Witty, Mood.Witty)))
+        assertEquals("a mood added later", Mood.Plain, mostSerious(listOf(Mood.Witty, Mood.Unknown)))
+        assertEquals(Mood.Plain, mostSerious(listOf(Mood.Plain, Mood.Witty)))
+        assertEquals(Mood.Hazard, mostSerious(listOf(Mood.Plain, Mood.Hazard, Mood.Witty)))
+    }
+
+    @Test fun `a sentence is gone after the time it gave for itself`() {
+        assertTrue(copy(forecast, forecast.validUntil - FIXTURE_NOW).stillSaid)
+        assertFalse(copy(forecast, forecast.validUntil - FIXTURE_NOW + 1.minutes).stillSaid)
+    }
+
+    @Test fun `a warning is gone when it has ended`() {
+        val warnings = forecast.warnings.copy(status = WarningStatus.Active, active = listOf("Yellow warning of wind"), activeUntil = FIXTURE_NOW + 2.hours)
+        assertEquals(1, warnings.inForce(FIXTURE_NOW + 119.minutes).size)
+        assertEquals(0, warnings.inForce(FIXTURE_NOW + 2.hours).size)
+        assertEquals("nobody said when it ends", 1, warnings.copy(activeUntil = null).inForce(FIXTURE_NOW + 9.days).size)
+    }
+
+    @Test fun `an answer held back because of a hazard is not shown, nor is one whose time has passed`() {
+        val all = answers.answers.map { it.kind }
+        assertEquals(all, copy(answers).worthShowing().map { it.kind })
+        val held = answers.copy(answers = answers.answers.map { if (it.kind == AnswerKind.Washing) it.copy(line = null, window = null) else it })
+        assertEquals(all - AnswerKind.Washing, copy(held).worthShowing().map { it.kind })
+        assertEquals(listOf(AnswerKind.Windscreen), copy(answers, 10.hours).worthShowing().map { it.kind })
+        assertEquals("what was said yesterday", 0, copy(answers, 15.hours).worthShowing().size)
+        val missing = held.copy(answers = held.answers.map { it.copy(missing = listOf(Input.Radiation)) })
+        assertEquals(2, copy(missing).worthShowing().size)
+    }
+
+    @Test fun `the lowest chance there is, is not news`() {
+        assertFalse(isNews(null))
+        assertFalse(isNews(5))
+        assertTrue(isNews(10))
+    }
+
+    @Test fun `a direction is one of eight`() {
+        assertEquals(listOf(0, 0, 1, 4, 5, 7, 0), listOf(0.0, 22.4, 22.6, 180.0, 237.0, 337.0, 338.0).map(::compassPoint))
+    }
+
+    @Test fun `the days ahead begin with what is left of today and leave out days without numbers`() {
+        val strips = forecast.strips(FIXTURE_NOW)
+        assertEquals(LocalDate(2026, 12, 25), strips.first().date)
+        assertEquals(15, strips.first().slots.size)
+        assertEquals(24, strips[1].slots.size)
+        assertEquals(forecast.days[1].rainPct, strips[1].rainPct)
+        val empty = forecast.copy(days = forecast.days.dropLast(1) + forecast.days.last().copy(lowC = null, highC = null, rainPct = null))
+        assertEquals(strips.dropLast(1), empty.strips(FIXTURE_NOW))
+    }
+
+    @Test fun `the outlook goes on where the forecast ends and never adds up its chances`() {
+        val last = forecast.strips(FIXTURE_NOW).last().date
+        val strips = outlook.strips(FIXTURE_NOW, last)
+        assertEquals(LocalDate(2026, 12, 30), strips.first().date)
+        val first = strips.first()
+        assertEquals(4, first.slots.size)
+        assertNull(first.rainPct)
+        val parts = outlook.parts.filter { it.from in first.from..<first.to }
+        assertEquals(parts.mapNotNull { it.rainPct }.max(), first.wettest?.rainPct)
+        assertEquals(parts.mapNotNull { it.lowC }.min(), first.lowC)
+        assertEquals("all of them without a forecast", LocalDate(2026, 12, 25), outlook.strips(FIXTURE_NOW, null).first().date)
+    }
+
+    @Test fun `parts of a day keep their names in summer time`() {
+        val times = LocalTimes("Europe/London")
+        fun names(day: String) = listOf("00", "06", "12", "18").map { times.partOfDay(Instant.parse("${day}T$it:00:00Z")) }
+        assertEquals(PartOfDay.entries, names("2026-12-30"))
+        assertEquals(PartOfDay.entries, names("2027-06-30"))
+    }
+}
