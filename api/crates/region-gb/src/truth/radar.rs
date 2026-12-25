@@ -116,22 +116,26 @@ pub async fn totals(
         return Ok(stored);
     }
     let places: Vec<LatLon> = sites.sites().iter().map(|site| site.place).collect();
-    let totals = add_up(ports, window, &places).await?;
+    let (totals, frames) = add_up(ports, window, &places).await?;
     let ids = sites.sites().iter().map(|site| site.id.to_string());
     let totals = ids.zip(totals).filter_map(|(id, mm)| Some((id, mm?))).collect();
-    save(ports, &key, &totals).await?;
+    // Otherwise the next look at this day adds it up again, with the frames that came out since.
+    if frames == window.seconds() / STEP {
+        save(ports, &key, &totals).await?;
+    }
     Ok(totals)
 }
 
-/// Each frame counts for the quarter hour that starts with it. A frame that was never published adds nothing, so a
-/// total can be too low, which is why it is never used to say that a place stayed dry.
-async fn add_up(ports: &Ports, window: Between, places: &[LatLon]) -> Result<Vec<Option<f32>>> {
+/// The totals, and how many frames there were. Each counts for the quarter hour that starts with it. A frame that was
+/// never published adds nothing, so a total can be too low, which is why it is never used to say that a place stayed dry.
+async fn add_up(ports: &Ports, window: Between, places: &[LatLon]) -> Result<(Vec<Option<f32>>, i64)> {
     const HOURS: f32 = 0.25;
     let times = (0..window.seconds() / STEP).map(|n| window.from.plus(n * STEP));
     let mut frames = stream::iter(times).map(|time| download(ports, time)).buffer_unordered(4);
-    let mut totals = None;
+    let (mut totals, mut count) = (None, 0);
     while let Some(bytes) = frames.next().await {
         let Some(bytes) = bytes? else { continue };
+        count += 1;
         match Frame::open(&bytes).and_then(|frame| frame.at(places)) {
             Ok(rates) => {
                 let totals = totals.get_or_insert_with(|| vec![Some(0.0); places.len()]);
@@ -142,7 +146,7 @@ async fn add_up(ports: &Ports, window: Between, places: &[LatLon]) -> Result<Vec
             Err(error) => ports.telemetry.fault("gb.truth.radar", &unreadable(error)),
         }
     }
-    Ok(totals.unwrap_or_else(|| vec![None; places.len()]))
+    Ok((totals.unwrap_or_else(|| vec![None; places.len()]), count))
 }
 
 pub async fn tidy(ports: &Ports, now: UnixTime) -> Result<()> {

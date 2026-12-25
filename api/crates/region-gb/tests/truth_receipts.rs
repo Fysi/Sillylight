@@ -114,6 +114,22 @@ async fn radar_can_say_that_it_rained_and_never_that_it_did_not() {
 }
 
 #[tokio::test]
+async fn frames_that_came_out_late_count_at_the_next_look() {
+    // Only one of 48 frames is out at first. Its quarter hour brings Manchester 0.012 mm.
+    let uk = uk().await;
+    uk.catch_up(t(FIRST)).await;
+    assert_eq!(check(&uk, MANCHESTER).await.happened, None);
+    uk.no_radar.lock().unwrap().clear();
+    uk.catch_up(t("20261226T0500Z")).await;
+    assert_eq!(check(&uk, MANCHESTER).await.happened, Some(true));
+
+    let frame_at_noon = |url: &String| url.contains("radar/2026/12/25/202612251200");
+    assert!(uk.requests().iter().any(frame_at_noon));
+    uk.catch_up(t(CLOSED)).await;
+    assert!(!uk.requests().iter().any(frame_at_noon), "a complete day is not downloaded again");
+}
+
+#[tokio::test]
 async fn the_region_is_scored_on_gauges_alone() {
     let uk = uk().await;
     uk.catch_up(t(FIRST)).await;
@@ -185,7 +201,6 @@ async fn late_minutes_settle_a_day() {
     let read = uk.requests();
     let again = |hour: &str| read.iter().filter(|url| url.ends_with(".csv") && url.contains(hour)).count();
     assert_eq!((again("_202612251700_"), again("_202612251600_")), (2, 0));
-    assert!(!read.iter().any(|url| url.contains("radar/2026/12/25/202612251200")), "radar is added up once");
 }
 
 #[tokio::test]
