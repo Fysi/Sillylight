@@ -42,6 +42,15 @@ npm run deploy
 
 It checks every name and id, builds, applies new database migrations, and deploys the jobs and then the API. If a check fails, nothing is deployed. Running it again does no harm. Jobs that are running finish on the old version.
 
+### Before the app goes to the public: an address of our own
+
+From Android 17 the app can hide the name of our server from whoever runs the network (Encrypted Client Hello). It takes a DNS record, which Cloudflare publishes for a domain in your account. Its documentation does not promise one for `workers.dev`.
+
+1. Give the API Worker a custom domain, and in that domain, under SSL/TLS, Edge Certificates, set Encrypted ClientHello (ECH) to Enabled.
+2. `dig +short HTTPS <the domain>` must show `ech=`. Without it the app works, and the name can be seen, as on older phones.
+
+The phone's DNS server still learns the name, and so does the network unless the phone uses private DNS.
+
 ## Check
 
 ```sh
