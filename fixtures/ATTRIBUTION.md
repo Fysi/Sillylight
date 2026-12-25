@@ -12,6 +12,8 @@ Every file here came from a public source and is republished under its licence. 
 | `api/crates/patch/tests/fixtures/nrel_spa_2000_2100.csv` | Output of NREL's `spa.c`, by way of the MIT-licensed `solar-positioning` crate | NREL |
 | `api/crates/region-gb/assets/ostn15_5km.bin`, `api/crates/region-gb/tests/fixtures/os_ostn15_points.csv` | Ordnance Survey OSTN15, thinned to 5 km | © Ordnance Survey and the Ministry of Defence 2016, BSD licence in `OSTN15_LICENSE.txt` |
 | `api/crates/region-gb/assets/srsp_index.bin` | Our own list of which Scottish scans exist | None needed |
+| `api/crates/region-gb/assets/places.tsv` | [GeoNames](https://www.geonames.org/), by way of `cities500.json` in the `geonamescache` 3.0.2 package. Sorted, shortened and given longer names where several places share one, by `api/scripts/places.py` | GeoNames, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `api/crates/region-gb/assets/places_mask.bin` | [Natural Earth](https://www.naturalearthdata.com/) 1:10m countries, turned into a coarse mask by `api/scripts/places.py` | Public domain. Made with Natural Earth |
 
 `synthetic_wn3.json` is invented. No real WeatherNext 3 value is in this repo, and none may be added.
 
