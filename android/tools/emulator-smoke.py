@@ -16,6 +16,10 @@ APP = "app.sillylight.debug"
 OUT = pathlib.Path(sys.argv[1])
 
 
+class Lost(Exception):
+    pass
+
+
 def adb(*command, text=True):
     done = subprocess.run(["adb", *command], capture_output=True, text=text, timeout=60)
     return done.stdout
@@ -33,11 +37,7 @@ def screen():
             words = [(n.get("text") or n.get("content-desc"), [int(x) for x in re.findall(r"-?\d+", n.get("bounds"))]) for n in nodes]
             return [(w, b) for w, b in words if w]
         time.sleep(1)
-    raise SystemExit("nobody can read the screen")
-
-
-class Lost(Exception):
-    pass
+    raise Lost("nobody can read the screen")
 
 
 def find(words, seconds=30, exactly=False):
@@ -69,10 +69,10 @@ def scroll_to(words):
     find(words, seconds=0)
 
 
-def picture(name):
+def picture(name, words=True):
     time.sleep(1.5)
     (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", text=False))
-    print(f"{name}: {' | '.join(text for text, _ in screen())}", flush=True)
+    print(name, " | ".join(text for text, _ in screen()) if words else "", sep=": ", flush=True)
 
 
 def start():
@@ -106,12 +106,14 @@ def drag_the_day():
     shell(f"input motionevent DOWN {left + 60} {y}")
     for step in range(1, 9):
         shell(f"input motionevent MOVE {left + 60 + step * (right - left) // 20} {y}")
-    picture("04-dragged")
+    picture("04-dragged", words=False)  # With a finger on it, it is never still.
     shell(f"input motionevent UP {(left + right) // 2} {y}")
     frames("Now")
 
 
 def make_a_patch():
+    # The screen can only be read when it keeps still for a moment, and without a graphics chip the sky never does.
+    shell("settings put global animator_duration_scale 0")
     tap("Patch")
     tap("Try it on the Royal Observatory")
     find("Under the cross", seconds=60)
@@ -182,7 +184,7 @@ def killed_and_opened_again():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    shell(f"pm clear {APP}")
+    shell(f"pm clear {APP}; settings put global animator_duration_scale 1")
     adb("logcat", "-c")
     start()
     lost = []
