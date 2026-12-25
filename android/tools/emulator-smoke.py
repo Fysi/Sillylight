@@ -61,7 +61,7 @@ def scroll_to(words):
     for _ in range(12):
         if any(words in text and bounds[3] < height * 0.85 for text, bounds in screen()):
             return
-        shell(f"input swipe {width // 2} {height * 7 // 10} {width // 2} {height * 4 // 10} 600")
+        shell(f"input swipe {width // 2} {height * 8 // 10} {width // 2} {height * 5 // 10} 600")
     find(words, seconds=0)
 
 
@@ -73,6 +73,13 @@ def picture(name):
 
 def start():
     print(re.findall(r"(?:Status|LaunchState|TotalTime): \S+", shell(f"am start -W -n {APP}/app.sillylight.MainActivity")), flush=True)
+
+
+def frames(what):
+    """Prints how long each frame took since the last call. An emulator draws without a graphics chip, so compare runs, not phones."""
+    said = re.findall(r"(Janky frames|50th percentile|90th percentile|99th percentile): (.+)", shell(f"dumpsys gfxinfo {APP}"))
+    print(f"frames of {what}: {dict(said[:4])}", flush=True)
+    shell(f"dumpsys gfxinfo {APP} reset")
 
 
 def main():
@@ -100,14 +107,20 @@ def main():
         shell(f"input motionevent MOVE {left + 60 + step * (right - left) // 20} {y}")
     picture("04-dragged")
     shell(f"input motionevent UP {(left + right) // 2} {y}")
+    frames("Now")
 
     tap("Patch")
     tap("Try it on the Royal Observatory")
     find("Under the cross", seconds=60)
     picture("05-pin")
     tap("This is the spot")
-    find("Put the chair", seconds=60)
+    find("the sun over your skyline", seconds=60)
     picture("06-patch")
+    tap("Play the day")
+    time.sleep(8)
+    frames("the day on a patch")
+    scroll_to("Put the chair")
+    picture("06-patch-chair")
 
     tap("Moments")
     find("New Year's Day")
@@ -156,7 +169,7 @@ def main():
     start()
     find("Royal Observatory, Greenwich")
     tap("Patch")
-    find("Put the chair")
+    find("the sun over your skyline")
     picture("12-again")
 
     crashes = adb("logcat", "-d", "-b", "crash")
