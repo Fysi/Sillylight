@@ -1,6 +1,9 @@
 package app.sillylight.core.patch
 
 import app.sillylight.core.api.CellPoint
+import app.sillylight.core.api.GardenDay
+import app.sillylight.core.api.GardenHour
+import app.sillylight.core.api.Window
 import app.sillylight.core.sky.SunPosition
 import app.sillylight.core.sky.sunPosition
 import app.sillylight.core.time.LocalTimes
@@ -79,6 +82,10 @@ fun nextSolstice(today: LocalDate, cell: CellPoint, highest: Boolean): LocalDate
     return if (highest) year.maxBy(::noon) else year.minBy(::noon)
 }
 
+/** Of what is left of the day, the hour with most hope of sun on the patch. Null without a cloud forecast. */
+fun GardenDay.bestHour(now: Instant): GardenHour? =
+    hours.filter { it.at + 1.hours > now && it.litMin >= 30 && it.clearPct != null }.maxByOrNull { it.clearPct ?: 0 }
+
 /** Something worth feeling under the finger. */
 data class Turn(val at: Instant, val kind: Kind) {
     enum class Kind { SunRises, SunReaches, SunLeaves, SunSets }
@@ -114,6 +121,23 @@ class LitDay(val day: SunDay, private val skylines: Skylines) {
         }
         day.sets?.let { add(Turn(it, Turn.Kind.SunSets)) }
     }.sortedBy { it.at }
+
+    /** What a finger passes on its way from one time to another, in either direction. */
+    fun passed(from: Instant, to: Instant): List<Turn> = turns.filter { it.at > minOf(from, to) && it.at <= maxOf(from, to) }
+
+    /** Stretches when most of the patch is lit, as the server's `windows`. */
+    val windows: List<Window> = buildList {
+        var from: Instant? = null
+        for (step in 0..shares.size) {
+            val lit = step < shares.size && isMost(shares[step])
+            val at = day.midnight + (step * SunDay.STEP_MIN).minutes
+            if (lit && from == null) from = at
+            if (!lit && from != null) {
+                add(Window(from, at))
+                from = null
+            }
+        }
+    }
 
     companion object {
         fun isMost(litPct: Int) = litPct > 50

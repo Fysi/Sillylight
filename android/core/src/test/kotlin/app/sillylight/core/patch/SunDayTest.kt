@@ -117,4 +117,30 @@ class SunDayTest {
         assertTrue(lifted("2027-06-21T12:00:00Z") in 0.0..0.02)
         assertTrue("and never the night", abs(lifted("2026-12-25T00:00:00Z")) < 0.01)
     }
+
+    @Test fun `stretches of sun are the server's`() {
+        val expected = decodeOrNull(GardenDay.serializer(), fixture("greenwich-march"))!!
+        val lit = LitDay(day("2027-03-20"), Greenwich.patch.skylines()!!)
+        assertEquals(expected.windows, lit.windows)
+        assertEquals(lit.litMinutes.toLong(), lit.windows.sumOf { (it.to - it.from).inWholeMinutes })
+    }
+
+    @Test fun `a finger feels what it passes, in either direction and once`() {
+        val lit = LitDay(day("2027-03-20"), Greenwich.patch.skylines()!!)
+        val (first, second) = lit.turns
+        val between = first.at + (second.at - first.at) / 2
+        assertEquals(listOf(first), lit.passed(lit.day.dawn, between))
+        assertEquals(listOf(first), lit.passed(between, lit.day.dawn))
+        assertEquals("not again where it stopped", emptyList<Turn>(), lit.passed(first.at, between))
+        assertEquals(lit.turns, lit.passed(lit.day.dawn, lit.day.dusk))
+    }
+
+    @Test fun `the best hour is lit, still to come and has a forecast`() {
+        val garden = decodeOrNull(GardenDay.serializer(), fixture("garden-day"))!!
+        fun best(now: String) = garden.bestHour(Instant.parse(now))?.let { it.at to it.clearPct }
+        assertEquals(Instant.parse("2026-12-25T09:00:00Z") to 60, best("2026-12-25T09:12:00Z"))
+        assertEquals(Instant.parse("2026-12-25T10:00:00Z") to 52, best("2026-12-25T10:00:00Z"))
+        assertNull("the sun has gone", best("2026-12-25T13:00:00Z"))
+        assertNull("no cloud forecast", garden.copy(hours = garden.hours.map { it.copy(clearPct = null) }).bestHour(garden.from))
+    }
 }

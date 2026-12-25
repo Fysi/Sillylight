@@ -75,12 +75,12 @@ fun Patch.skylines(): Skylines? {
  * The same, from nothing but this scan. The server looks 500 m in every direction and at hills beyond that, so on its
  * own this is only right for a made-up scene. Beside the server's skylines it tells what they owe to things outside.
  */
-fun Scan.skylines(offsets: List<Pair<Double, Double>>, standingOn: StandingOn): Skylines = Skylines(
-    offsets.map { (eastM, northM) -> lookout(eastM, northM, if (standingOn == StandingOn.Roof) surface else ground) },
+fun Scan.skylines(middle: Spot, offsets: List<Pair<Double, Double>>, standingOn: StandingOn): Skylines = Skylines(
+    offsets.map { (eastM, northM) -> lookout(middle, eastM, northM, if (standingOn == StandingOn.Roof) surface else ground) },
 )
 
-private fun Scan.lookout(eastM: Double, northM: Double, floor: Grid): Lookout {
-    val spot = pin.moved(eastM, northM)
+private fun Scan.lookout(middle: Spot, eastM: Double, northM: Double, floor: Grid): Lookout {
+    val spot = middle.moved(eastM, northM)
     val eye = floor.at(spot).let { if (it.isNaN()) 0f else it } + EYE_M
     return Lookout(
         eastM, northM,

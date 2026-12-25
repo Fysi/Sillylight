@@ -38,9 +38,9 @@ class Relief(private val scan: Scan, private val terrain: Terrain, private val p
         }
     }
 
-    /** From now on the picture says the same as this patch. */
-    fun agreeWith(skylines: Skylines, standingOn: StandingOn) {
-        truth = Truth(skylines, scan.skylines(skylines.points.map { it.eastM to it.northM }, standingOn), standingOn)
+    /** From now on the picture says the same as this patch, which was made around [middle]. */
+    fun agreeWith(skylines: Skylines, middle: Spot, standingOn: StandingOn) {
+        truth = Truth(skylines, scan.skylines(middle, skylines.points.map { it.eastM to it.northM }, standingOn), middle, standingOn)
     }
 
     /** The share of the patch that something shades which is not in the picture. 0 while there is no patch. */
@@ -99,10 +99,12 @@ class Relief(private val scan: Scan, private val terrain: Terrain, private val p
         }
     }
 
-    private inner class Truth(private val patch: Skylines, private val scanOnly: Skylines, standingOn: StandingOn) {
+    private inner class Truth(
+        private val patch: Skylines, private val scanOnly: Skylines, middle: Spot, standingOn: StandingOn,
+    ) {
         /** Points whose own height is what the picture shows, with their cells. Not what is under a tree. */
         val visible: List<Pair<Lookout, Int>> = patch.points.mapNotNull { point ->
-            val spot = scan.pin.moved(point.eastM, point.northM)
+            val spot = middle.moved(point.eastM, point.northM)
             val covered = scan.surface.at(spot) - scan.ground.at(spot) > Covers.OVERHEAD_M
             terrain.cell(spot)?.takeIf { covered == (standingOn == StandingOn.Roof) }?.let { point to it }
         }
@@ -112,8 +114,8 @@ class Relief(private val scan: Scan, private val terrain: Terrain, private val p
         val weights: FloatArray
 
         init {
-            val middle = terrain.cell(scan.pin)
-            val away = lit.indices.filter { middle != null && distance(it, middle) < REACH_M + FADE_M }
+            val centre = terrain.cell(middle)
+            val away = lit.indices.filter { centre != null && distance(it, centre) < REACH_M + FADE_M }
                 .associateWith { at -> visible.map { (_, point) -> distance(at, point) } }
                 .filterValues { distances -> distances.any { it < FADE_M } }
             near = away.keys.toIntArray()

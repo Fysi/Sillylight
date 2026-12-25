@@ -46,7 +46,7 @@ class ReliefTest {
 
     /** One point of 25 more or less in sun is 4. */
     @Test fun `with the patch it says what the server says`() {
-        val pairs = compare(relief().apply { agreeWith(skylines, StandingOn.Ground) })
+        val pairs = compare(relief().apply { agreeWith(skylines, scan.pin, StandingOn.Ground) })
         val apart = pairs.map { (server, shown) -> abs(server - shown) }
         assertTrue("${apart.max()}", apart.max() <= 5)
     }
@@ -54,7 +54,7 @@ class ReliefTest {
     @Test fun `something outside the picture darkens all of it`() {
         // The same patch, with a wall of 30 degrees all round that is not on the scan.
         val walled = Skylines(skylines.points.map { Lookout(it.eastM, it.northM, FloatArray(Lookout.BEARINGS) { 30f }) })
-        val relief = relief().apply { agreeWith(walled, StandingOn.Ground) }
+        val relief = relief().apply { agreeWith(walled, scan.pin, StandingOn.Ground) }
         val far = Spot(80.0, 15.0) // On the open hillside to the north-east, a long way from the patch.
         val low = SunPosition(altitude = 25.0, azimuth = 100.0)
         relief.draw(low, picture)
@@ -64,6 +64,15 @@ class ReliefTest {
         relief.draw(high, picture)
         assertEquals(0.0, relief.fromOutside(high), 0.0)
         assertEquals(1f, relief.light(far)!!, 0f)
+    }
+
+    @Test fun `a patch can be anywhere on the scan, because people move the pin`() {
+        val open = Skylines(skylines.points.map { Lookout(it.eastM, it.northM, FloatArray(Lookout.BEARINGS)) })
+        val shady = Spot(50.0, 49.0)
+        val relief = relief().apply { agreeWith(open, shady, StandingOn.Ground) }
+        relief.draw(SunPosition(altitude = 25.0, azimuth = 180.0), picture)
+        assertEquals("said to be open", 1f, relief.light(shady)!!, 0.05f)
+        assertEquals("nobody said anything about this", 0f, relief.light(shady.moved(-6.0, 0.0))!!, 0f)
     }
 
     @Test fun `sun and shade are far enough apart to be told without colour`() {
@@ -79,6 +88,12 @@ class ReliefTest {
                 assertTrue("$name at $altitude: $contrast", contrast > 3)
             }
         }
+    }
+
+    @Test fun `sun in a chart stands out from the page`() {
+        // The palest and the darkest page that Material makes from any sky, near enough.
+        assertTrue(ReliefPaint.Light.sunlit.contrastWith(Rgb.srgb(0xE6E0E9)) > 3)
+        assertTrue(ReliefPaint.Dark.sunlit.contrastWith(Rgb.srgb(0x36343B)) > 3)
     }
 
     @Test fun `at night it is evenly dim and still there`() {

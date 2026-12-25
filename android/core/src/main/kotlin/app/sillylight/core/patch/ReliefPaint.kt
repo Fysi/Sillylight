@@ -18,6 +18,8 @@ class ReliefPaint(
     val highSun: Rgb,
     val lowSun: Rgb,
     val sky: Rgb,
+    /** For sun in a chart on the app's own background. */
+    val sunlit: Rgb,
 ) {
     companion object {
         val Light = ReliefPaint(
@@ -29,6 +31,7 @@ class ReliefPaint(
             highSun = srgb(0xFFEFCF).scale(0.80),
             lowSun = srgb(0xFFD9A3).scale(0.80),
             sky = srgb(0x93A9D0).scale(0.49),
+            sunlit = srgb(0xB26A00),
         )
         val Dark = ReliefPaint(
             ground = srgb(0xC9BEA6),
@@ -39,6 +42,7 @@ class ReliefPaint(
             highSun = srgb(0xFFE3B0).scale(0.70),
             lowSun = srgb(0xFFC98C).scale(0.70),
             sky = srgb(0x6F88BC).scale(0.22),
+            sunlit = srgb(0xFFC15A),
         )
     }
 }
