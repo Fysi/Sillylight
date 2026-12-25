@@ -490,6 +490,9 @@ fn for_a_morning_the_last_word_comes_the_evening_before() {
     assert_eq!(due("2027-01-09T14:00:00Z"), "2027-01-09T08:00:00Z");
     // In summer time, where 8 in the evening is 19:00 UTC.
     assert_eq!(due("2027-07-10T08:00:00Z"), "2027-07-09T19:00:00Z");
+    // On both days that the clocks change.
+    assert_eq!(due("2027-10-31T13:00:00Z"), "2027-10-30T19:00:00Z");
+    assert_eq!(due("2027-03-28T08:00:00Z"), "2027-03-27T20:00:00Z");
 }
 
 #[test]

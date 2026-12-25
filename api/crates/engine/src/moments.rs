@@ -122,8 +122,9 @@ const LOOKS_APART_SECS: i64 = 3 * HOUR;
 const FLIPPED_RUNS: usize = 3;
 /// The last word comes this long before the start. Our judgement.
 const FINAL_SECS: i64 = 6 * HOUR;
-/// Local time for a last word that would otherwise come between 10 at night and 8 in the morning. Our judgement.
-const EVENING_SECS: i64 = 20 * HOUR;
+/// How long before midnight a last word comes that would otherwise fall between 10 at night and 8 in the morning. Our
+/// judgement.
+const EVENING_SECS: i64 = 4 * HOUR;
 
 /// Global ensembles run for 15 days, and the newest run can be most of a day old.
 const REACH_SECS: i64 = 14 * DAY;
@@ -188,8 +189,9 @@ fn last_word_at(clock: &dyn LocalClock, window: Between) -> UnixTime {
     if (8..22).contains(&clock.local(at).hour) {
         at
     } else {
-        // Eight hours before any time of the night is the evening it began, or the afternoon.
-        clock.midnight(at.plus(-8 * HOUR)).plus(EVENING_SECS)
+        // Three hours after any time of the night is the day it ends. Counting back from that day's midnight keeps
+        // clear of the hour at which clocks change.
+        clock.midnight(at.plus(3 * HOUR)).plus(-EVENING_SECS)
     }
 }
 
