@@ -12,7 +12,7 @@ use sl_metoffice::grid::model_cell;
 use sl_metoffice::ingest::{self, Outcome};
 use sl_metoffice::landobs::{self, StationFile};
 use sl_metoffice::param::{self, Product, SPECS, Spec, TEMPERATURE};
-use sl_metoffice::radar;
+use sl_metoffice::radar::{Frame, Pixel};
 use sl_metoffice::series::Series;
 use sl_metoffice::site::SiteId;
 use sl_metoffice::spot::{Axis, SpotFile};
@@ -356,9 +356,9 @@ fn a_late_drop_completes_the_hour() {
         block_on(async {
             let mut parts = Vec::new();
             for drop in landobs::drops_for_hour(&*http, hour).await? {
-                for key in landobs::files(&*http, &drop, Some(station)).await? {
-                    assert_eq!(landobs::station(&key), Some(station));
-                    let body = bucket::get(&*http, landobs::BUCKET, &key, 1 << 20).await?.unwrap();
+                for file in landobs::files(&*http, &drop, Some(station)).await? {
+                    assert_eq!(landobs::station(&file.key), Some(station));
+                    let body = bucket::get(&*http, landobs::BUCKET, &file.key, 1 << 20).await?.unwrap();
                     parts.push(StationFile::parse(std::str::from_utf8(&body).unwrap())?);
                 }
             }
@@ -385,12 +385,36 @@ fn a_late_drop_completes_the_hour() {
 #[test]
 fn radar_tells_rain_dry_and_no_coverage_apart() {
     let bytes = read("http/013.bin");
-    let rate = |lat, lon| radar::read(&bytes, LatLon { lat, lon }, 0).unwrap().rate();
-    // h5py: data[1152, 788], data[1372, 943], data[408, 852] == nodata
-    assert_eq!(rate(LIBRARY.lat, LIBRARY.lon), Some(0.259_654_1));
-    assert_eq!(rate(51.4779, -0.0015), Some(0.0));
-    assert_eq!(rate(60.153, -1.1493), None);
-    assert!(matches!(radar::read(&bytes, LatLon { lat: 40.0, lon: 0.0 }, 0), Err(Error::OutsideGrid)));
+    let frame = Frame::open(&bytes).unwrap();
+    assert_eq!(frame.time, t("202612250945"));
+    let place = |lat, lon| LatLon { lat, lon };
+    let places =
+        [LIBRARY, place(51.4779, -0.0015), place(50.0657, -5.7132), place(60.153, -1.1493), place(40.0, 0.0)];
+    // h5py: data[1152, 788], data[1372, 943], data[1524, 539], data[408, 852] == nodata. The last is off the grid.
+    let want = [Some(0.259_654_1), Some(0.0), Some(0.020_187_262), None, None];
+    assert_eq!(frame.at(&places).unwrap(), want);
+    for (place, want) in places.iter().zip(want).take(4) {
+        assert_eq!(frame.around(*place, 0).unwrap()[0].rate, want);
+    }
+    assert!(matches!(frame.around(places[4], 0), Err(Error::OutsideGrid)));
+}
+
+#[test]
+fn radar_pixels_know_where_they_are() {
+    let bytes = read("http/013.bin");
+    let around = Frame::open(&bytes).unwrap().around(LatLon { lat: 53.48, lon: -2.24 }, 12).unwrap();
+    assert_eq!(around.len(), 25 * 25);
+    let distance = |p: &Pixel| p.east_km.hypot(p.north_km);
+    let mut wet: Vec<_> =
+        around.into_iter().filter(|p| p.rate.is_some_and(|r| r > 0.0) && distance(p) <= 10.0).collect();
+    wet.sort_by(|a, b| distance(a).total_cmp(&distance(b)));
+    // h5py for the rates, and pyproj's Geod for the distances from there to the middle of each pixel.
+    assert_eq!(wet.len(), 214);
+    for (p, (km, rate)) in wet.iter().zip([(0.468, 0.308), (0.746, 0.2138)]) {
+        assert!((distance(p) - km).abs() < 0.01, "{p:?}");
+        assert!((f64::from(p.rate.unwrap()) - rate).abs() < 1e-4, "{p:?}");
+    }
+    assert!((distance(&wet[213]) - 9.95).abs() < 0.01);
 }
 
 /// Damaged files must give an error or a value, never a panic or a runaway allocation.
@@ -432,7 +456,9 @@ fn damaged_files_never_panic() {
     for _ in 0..400 {
         let mut b = radar.clone();
         ends(&mut b, next(32768), next(256) as u8);
-        let _ = radar::read(&b, LIBRARY, 3);
+        if let Ok(frame) = Frame::open(&b) {
+            let _ = (frame.around(LIBRARY, 3), frame.at(&[LIBRARY]));
+        }
     }
     let files: Vec<EnsembleFixture> = serde_json::from_slice(&read("ensemble/index.json")).unwrap();
     let (clean, cells) = (ensemble_file(&files[0]), [model_cell(CASTLE).unwrap()]);

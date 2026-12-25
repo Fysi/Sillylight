@@ -4,7 +4,7 @@
 //! * [`series`] the `[site][time][level]` object this project stores, and [`ingest`] that fills it.
 //! * [`ensemble`] hourly rain from the MOGREPS-UK members, at chosen 2 km cells.
 //! * [`landobs`] one-minute station readings, aggregated to clock hours.
-//! * [`radar`] the 1 km rain-rate composite, read at a point.
+//! * [`radar`] the 1 km rain-rate composite, read around one place or at many.
 //!
 //! Nothing here reads a clock or opens a socket: requests go through [`sl_core::ports::HttpClient`]. No error holds
 //! a key, an address or a value from a file.

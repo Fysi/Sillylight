@@ -7,7 +7,7 @@
 //! * A "good" quality flag appears on empty values. Only a value counts as a reading.
 //! * Overseas stations share the bucket.
 
-use crate::bucket::{self, Query};
+use crate::bucket::{self, Object, Query};
 use crate::grid::LatLon;
 use crate::time::{HOUR, UnixTime};
 use crate::{Error, Result};
@@ -55,7 +55,10 @@ impl Drop {
 
 /// Lists the drops that hold minutes of a clock hour, oldest first. One request.
 ///
-/// An hour appears about 60 minutes after it ends. Late corrections follow for up to a day.
+/// An hour appears 59 to 60 minutes after it ends. One file in 43 is late: half of those come within 2 hours, a fifth
+/// after 20 hours, and the last seen after four days. They come in folders of their own and also inside the first
+/// one, whose label does not change, so only [`Object::published`] says whether something is new. Measured on the
+/// 22,305 files for 08:00 to 20:00 on 18 to 24 December 2026.
 pub async fn drops_for_hour(http: &dyn HttpClient, hour: UnixTime) -> Result<Vec<Drop>> {
     let after = hour.compact();
     let query = Query { folders: true, start_after: Some(&after), ..Query::default() };
@@ -72,14 +75,14 @@ pub fn station(key: &str) -> Option<&str> {
 }
 
 /// Lists a drop's files, for one station or for all. One request.
-pub async fn files(http: &dyn HttpClient, drop: &Drop, only: Option<&str>) -> Result<Vec<String>> {
+pub async fn files(http: &dyn HttpClient, drop: &Drop, only: Option<&str>) -> Result<Vec<Object>> {
     let mut prefix = drop.prefix();
     if let Some(name) = only {
         prefix.push_str(name);
         prefix.push_str(INFIX);
     }
     let page = bucket::list(http, BUCKET, &Query { prefix: &prefix, ..Query::default() }, 2).await?;
-    Ok(page.objects.into_iter().map(|o| o.key).collect())
+    Ok(page.objects)
 }
 
 /// One value from the file.
