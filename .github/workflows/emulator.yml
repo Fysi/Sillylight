@@ -33,7 +33,8 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          tools=$ANDROID_HOME/cmdline-tools/latest/bin image='system-images;android-37.2;google_apis;x86_64'
+          # Not google_apis: without a graphics chip the display service of Android 17 crashes in it, over and over.
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin image='system-images;android-37.2;default;x86_64'
           { yes || true; } | "$tools/sdkmanager" --install emulator platform-tools "$image" >/dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device medium_phone
@@ -43,7 +44,7 @@ jobs:
             -gpu swiftshader_indirect -memory 6144 -cores 4 >emulator.log 2>&1 &
           timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
-          # Under load Android 17 can restart its own services after that. Then none of them answers for a while.
+          # And its services have stayed up for half a minute.
           timeout 300 "$ANDROID_HOME/platform-tools/adb" shell \
             'same=0; while [ $same -lt 10 ]; do now=$(pidof system_server); [ -n "$now" ] && [ "$now" = "$was" ] && same=$((same+1)) || same=0; was=$now; sleep 3; done'
       - run: |
