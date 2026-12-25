@@ -36,29 +36,36 @@ fn one_in_ten(period_h: u8, mm: f32) -> Option<RainOdds> {
     RainOdds::new(period_h, vec![(0.1, 0.3), (0.25, 0.3), (mm, 0.1), (50.0, 0.0)])
 }
 
-/// Name, a value that meets the limit, one just short of it and one well below it.
-fn limits() -> Vec<(&'static str, [Edit; 3])> {
-    fn edits<T: Copy + 'static>(values: [T; 3], set: fn(&mut Hour, T)) -> [Edit; 3] {
+/// Name, and four values: one that meets the limit, one just short of it, the last that is too close for jokes when
+/// nobody checked the official warnings, and the first that is not.
+fn limits() -> Vec<(&'static str, [Edit; 4])> {
+    fn edits<T: Copy + 'static>(values: [T; 4], set: fn(&mut Hour, T)) -> [Edit; 4] {
         values.map(|value| Box::new(move |h: &mut Hour| set(h, value)) as Edit)
     }
+    let ten_mm = |h: &mut Hour, p| h.rain = RainOdds::new(1, vec![(0.1, 0.3), (10.0, p), (50.0, 0.0)]);
     vec![
-        ("gusts of 20 m/s", edits([20.0, 19.9, 16.9], |h, v| h.gust_ms = high(v))),
-        ("10 mm in an hour", edits([10.01, 9.9, 4.9], |h, v| h.rain = one_in_ten(1, v))),
-        ("snow at 10%", edits([0.10, 0.09, 0.04], |h, v| h.snow = chance(v))),
-        ("lightning in one of 18 versions", edits([0.055, 0.045, 0.01], |h, v| h.lightning = chance(v))),
-        ("visibility of 200 m", edits([199.0, 200.0, 1001.0], |h, v| h.visibility_m = low(v, 9000.0))),
-        ("feels like 30", edits([30.0, 29.9, 25.9], |h, v| h.feels_c = high(v))),
-        ("feels like -8", edits([-8.0, -7.9, -3.9], |h, v| h.feels_c = low(v, 5.0))),
+        // A 1 in 20 chance is half as far again from the median of 5 as the 90th percentile. Gusts reach 20 when
+        // that is 15, it feels like 30 when it is 21.67, and like -8 when the 10th is -3.67.
+        ("gusts of 20 m/s", edits([20.0, 19.9, 15.1, 14.9], |h, v| h.gust_ms = high(v))),
+        ("feels like 30", edits([30.0, 29.9, 21.7, 21.6], |h, v| h.feels_c = high(v))),
+        ("feels like -8", edits([-8.0, -7.9, -3.7, -3.6], |h, v| h.feels_c = low(v, 5.0))),
+        ("10 mm in an hour", edits([0.101, 0.099, 0.051, 0.049], ten_mm)),
+        ("snow at 10%", edits([0.10, 0.09, 0.051, 0.049], |h, v| h.snow = chance(v))),
+        (
+            "lightning in one of 18 versions",
+            edits([0.055, 0.045, 0.026, 0.024], |h, v| h.lightning = chance(v)),
+        ),
+        ("visibility of 200 m", edits([199.0, 200.0, 999.0, 1000.0], |h, v| h.visibility_m = low(v, 9000.0))),
         // By day the ground is as cold as the air. At 0.734 °C the chance of freezing is 30%, and at 1.451 °C it is
         // 15%: 1.4 times 0.524 and 1.036, from tables of the normal distribution.
-        ("ice at 30%", edits([0.72, 0.75, 1.50], |h, v| h.temp_c = exactly(v))),
+        ("ice at 30%", edits([0.72, 0.75, 1.44, 1.46], |h, v| h.temp_c = exactly(v))),
     ]
 }
 
 #[test]
 fn every_limit_stops_the_jokes_and_nothing_short_of_it_does() {
     let clear = no_warnings(at(NOON));
-    for (name, [met, short, _]) in limits() {
+    for (name, [met, short, ..]) in limits() {
         assert_eq!(mood_of(&with_hour(met), &clear), Mood::Hazard, "{name} is met");
         assert_eq!(mood_of(&with_hour(short), &clear), Mood::Witty, "{name} is not met");
     }
@@ -67,10 +74,38 @@ fn every_limit_stops_the_jokes_and_nothing_short_of_it_does() {
 #[test]
 fn without_a_warnings_source_jokes_need_a_margin() {
     let nobody_checks = warnings(WarningStatus::NotConfigured, None);
-    for (name, [met, short, calm]) in limits() {
+    for (name, [met, short, close, far]) in limits() {
         assert_eq!(mood_of(&with_hour(met), &nobody_checks), Mood::Hazard, "{name} is met");
-        assert_eq!(mood_of(&with_hour(short), &nobody_checks), Mood::Plain, "{name} is close");
-        assert_eq!(mood_of(&with_hour(calm), &nobody_checks), Mood::Witty, "{name} is far off");
+        assert_eq!(mood_of(&with_hour(short), &nobody_checks), Mood::Plain, "just short of {name}");
+        assert_eq!(mood_of(&with_hour(close), &nobody_checks), Mood::Plain, "{name} is close");
+        assert_eq!(mood_of(&with_hour(far), &nobody_checks), Mood::Witty, "{name} is far off");
+    }
+}
+
+#[test]
+fn the_margin_is_as_wide_as_the_forecast_is_unsure() {
+    let nobody_checks = warnings(WarningStatus::NotConfigured, None);
+    // Both have a 1 in 10 chance of 18 m/s. By hand, 1 in 20 is for 19.5 in one and for 21 in the other.
+    let gusts = |p50| Some(Spread { p10: 5.0, p25: 8.0, p50, p75: 16.0, p90: 18.0 });
+    for (p50, expected) in [(15.0, Mood::Witty), (12.0, Mood::Plain)] {
+        assert_eq!(mood_of(&with_hour(|h| h.gust_ms = gusts(p50)), &nobody_checks), expected, "{p50}");
+    }
+}
+
+#[test]
+fn only_the_next_12_hours_need_the_margin() {
+    // From 2am, both 11 and 12 hours ahead are in daylight, where the ground is as cold as the air.
+    let night = "2026-10-10T02:00:00Z";
+    let nobody_checks = warnings(WarningStatus::NotConfigured, None);
+    let mood_with = |hour: usize, edit: &Edit| {
+        let mut near = calm(at(night));
+        change(&mut near, hour..hour + 1, edit);
+        mood(scene(night), Some(&near), &nobody_checks, false)
+    };
+    for (name, [met, short, ..]) in limits() {
+        assert_eq!(mood_with(11, &short), Mood::Plain, "just short of {name} in 11 hours");
+        assert_eq!(mood_with(12, &short), Mood::Witty, "just short of {name} in 12 hours");
+        assert_eq!(mood_with(12, &met), Mood::Hazard, "{name} is met in 12 hours");
     }
 }
 
@@ -86,7 +121,9 @@ fn a_wet_day_counts_even_when_no_hour_does() {
     assert_eq!(mood_of(&with_day(30.01), &clear), Mood::Hazard);
     assert_eq!(mood_of(&with_day(29.9), &clear), Mood::Witty);
     assert_eq!(mood_of(&with_day(29.9), &nobody_checks), Mood::Plain);
-    assert_eq!(mood_of(&with_day(14.9), &nobody_checks), Mood::Witty);
+    // By hand: with a 1 in 10 chance of 10 mm and none of 50, 30 mm has a chance of 1 in 20.
+    assert_eq!(mood_of(&with_day(10.1), &nobody_checks), Mood::Plain);
+    assert_eq!(mood_of(&with_day(9.9), &nobody_checks), Mood::Witty);
     // Half of the next 24 hours is enough for a day to count, and less is not.
     let and_a_soaking_from = |hours: i64| {
         let mut near = with_day(1.0);
