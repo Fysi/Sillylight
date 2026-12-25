@@ -84,16 +84,19 @@ pub fn leads(
 }
 
 impl Lead {
-    /// The kind of danger and the day, or night, that it names. Its worst hour stands for all the others then, so
-    /// a second line would only repeat it. `None` for what names its hours.
-    fn day(&self, scene: Scene<'_>) -> Option<(Discriminant<Say>, i64)> {
-        let day = match self.say {
-            Say::StrongWind { peak: t, .. } | Say::Heat { day: t, .. } | Say::Cold { day: t, .. } => t,
-            // From noon to noon.
-            Say::Ice { night, .. } => night.plus(NOON * HOUR),
+    /// The kind of danger and the day, afternoon or night that it names. Its worst hour stands for all the others
+    /// then, so a second line would only repeat it. `None` for what names its hours.
+    fn day(&self, scene: Scene<'_>) -> Option<(Discriminant<Say>, i64, bool)> {
+        let is_afternoon = |t| (NOON..EVENING).contains(&scene.clock.local(t).hour);
+        let (day, is_afternoon) = match self.say {
+            Say::StrongWind { peak: t, .. } | Say::Heat { day: t, .. } | Say::Cold { day: t, .. } => {
+                (t, false)
+            }
+            // A night runs from noon to noon, and is not what people call its afternoon.
+            Say::Ice { night, .. } => (night.plus(NOON * HOUR), is_afternoon(night)),
             _ => return None,
         };
-        Some((discriminant(&self.say), scene.clock.local_day(day)))
+        Some((discriminant(&self.say), scene.clock.local_day(day), is_afternoon))
     }
 }
 
@@ -151,6 +154,8 @@ fn night_of(scene: Scene<'_>, t: UnixTime) -> UnixTime {
 }
 
 const NOON: i64 = 12;
+/// When an afternoon ends.
+const EVENING: i64 = 18;
 
 /// The warmest hour of the local day that holds `t`. The limit was met by how it could feel, which is not what
 /// "a high of" means.

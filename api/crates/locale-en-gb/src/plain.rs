@@ -47,7 +47,8 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("There is {} of fog {}.", chance_or_risk(c), when.during(window))
         }
         Say::Ice { night, chance: c } => {
-            format!("There is {} of ice {}, including on roads and pavements.", chance(c), when.night(night))
+            let then = when.afternoon_or_night(night);
+            format!("There is {} of ice {then}, including on roads and pavements.", chance(c))
         }
         Say::Heat { high_c, day } => format!("Hot {}, reaching {}°C.", when.day(day), degrees(high_c)),
         Say::Cold { feels_c, day } => {

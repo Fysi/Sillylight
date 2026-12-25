@@ -94,7 +94,7 @@ pub enum Say {
         window: Between,
         chance: Option<Chance>,
     },
-    /// `night` is a moment inside the night or morning meant, not midnight of its date.
+    /// `night` is a moment inside the night, morning or afternoon meant, not midnight of its date.
     Ice {
         night: UnixTime,
         chance: Chance,
@@ -180,7 +180,7 @@ pub enum Say {
     SunsetGrey {
         at: UnixTime,
     },
-    /// `night` is as for `Ice`.
+    /// `night` is a moment inside the night meant, from midday to midday.
     FirstFrost {
         night: UnixTime,
         chance: Chance,

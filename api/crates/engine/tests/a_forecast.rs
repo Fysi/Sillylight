@@ -352,6 +352,10 @@ fn one_night_of_ice_is_told_once() {
     // At 1am, and worse at 11pm: that is another night.
     let both = [night("2026-12-10T23:00:00Z"), night("2026-12-10T01:00:00Z")];
     assert_eq!(ice("2026-12-10T01:00:00Z", 0, 22), both);
+    // At 1pm, and worse at 10pm: the words for the night leave the afternoon out.
+    let both =
+        [night("2026-12-10T22:00:00Z"), Say::Ice { night: at("2026-12-10T13:00:00Z"), chance: pct(75) }];
+    assert_eq!(ice("2026-12-10T10:00:00Z", 3, 12), both);
 }
 
 #[test]

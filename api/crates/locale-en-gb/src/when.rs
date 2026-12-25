@@ -70,6 +70,13 @@ impl<'a> When<'a> {
         }
     }
 
+    /// The part of the day that holds `t`, for something that is worst then: "tomorrow afternoon", or the words of
+    /// [`When::night`].
+    pub fn afternoon_or_night(self, t: UnixTime) -> String {
+        let Wall { day, minute } = self.wall(t);
+        if (MIDDAY..EVENING).contains(&minute) { self.part_name(day, "afternoon") } else { self.night(t) }
+    }
+
     /// "3:20pm", with no day.
     pub fn clock(self, t: UnixTime) -> String {
         clock_face(self.wall(t).minute)

@@ -127,6 +127,26 @@ fn nights() {
     }
 }
 
+/// People drive home at 4pm, and would take "tonight" for later. The first frost names the night all the same: its
+/// time is when the first frosty hour begins.
+#[test]
+fn ice_in_the_afternoon_is_not_tonight() {
+    for (now, ice, words) in [
+        (TUESDAY, "2026-11-10T11:59:59Z", "this morning"),
+        (TUESDAY, "2026-11-10T12:00:00Z", "this afternoon"),
+        (TUESDAY, "2026-11-10T17:59:59Z", "this afternoon"),
+        (TUESDAY, "2026-11-10T18:00:00Z", "tonight"),
+        (TUESDAY, "2026-11-11T14:00:00Z", "tomorrow afternoon"),
+        (TUESDAY, "2026-11-14T14:00:00Z", "on Saturday afternoon"),
+        ("2026-11-10T02:00:00Z", "2026-11-10T14:00:00Z", "this afternoon"),
+    ] {
+        assert_eq!(frost(now, ice), words, "{ice} seen from {now}");
+    }
+    let first = Say::FirstFrost { night: utc("2026-11-11T16:00:00Z"), chance: pct(60) };
+    let said = "The first frost of the season is likely tomorrow night, with a 60% chance.";
+    assert_eq!(plain(TUESDAY, first), said);
+}
+
 /// What is said of today is only about what is left of it.
 #[test]
 fn after_midday_today_is_the_rest_of_it() {
