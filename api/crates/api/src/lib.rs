@@ -36,14 +36,7 @@ const MAX_BODY_BYTES: usize = 128 * 1024;
     info(
         title = "Sillylight API",
         version = "1.0.0",
-        description = "Weather that says how sure it is. Times are UTC. Places are rounded to 0.01 degrees; \
-                       an exact position goes only in the body of a patch request, is used once and is not \
-                       kept. Every data response credits its sources, and clients must show those credits; \
-                       the licence of the data is there too, reply by reply. The address of the service \
-                       comes with the first deploy. Sentences hold until the next local midnight unless \
-                       `valid_until` says otherwise; after that, show the numbers and their age. Within v1, \
-                       responses may gain fields, enum values and union tags. Clients must ignore the ones \
-                       they do not know, including inside lists."
+        description = include_str!("openapi.md")
     ),
     components(responses(TooManyRequests, ServiceUnavailable)),
     modifiers(&InstallToken)
