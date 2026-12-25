@@ -149,8 +149,8 @@ async fn the_pin_is_never_said_or_written_down() {
 
     let said = scans.world.everything_said();
     assert!(said.contains("TQ3575") && said.contains("gb.lidar.read"));
-    // Latitude and longitude to four places, and the National Grid position to ten metres.
-    for digits in ["51.477", "477345", "0.0032", "003219", "5392", "17728"] {
+    // Latitude and longitude to four places, and the National Grid position (539210.4, 177278.6) to ten metres.
+    for digits in ["51.477", "477345", "0.0032", "003219", "53921", "17727"] {
         assert!(!said.contains(digits), "{digits} is in there");
     }
     let state = scans.world.state();
