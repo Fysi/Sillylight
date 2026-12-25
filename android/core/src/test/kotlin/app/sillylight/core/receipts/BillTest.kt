@@ -9,6 +9,7 @@ import app.sillylight.core.api.decodeOrNull
 import app.sillylight.core.fixture
 import app.sillylight.core.time.LocalTimes
 import kotlin.time.Duration.Companion.hours
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,6 +35,15 @@ class BillTest {
         assertFalse(check(55, true).missed || check(45, false).missed)
         assertFalse("a coin toss is nobody's fault", check(50, true).missed || check(50, false).missed)
         assertFalse(check(95, null).missed || check(95, null, pending = true).missed || check(95, false, pending = true).missed)
+    }
+
+    @Test fun `the worst miss is the one furthest out, and the newest of equals`() {
+        assertEquals(receipts.here.single { it.saidPct == 15 }, receipts.here.worst())
+        val monday = check(90, false).copy(date = LocalDate(2026, 12, 14))
+        val tuesday = check(10, true).copy(date = LocalDate(2026, 12, 15))
+        assertEquals(tuesday, listOf(tuesday, monday, check(80, false)).worst())
+        assertEquals(tuesday, listOf(monday, tuesday).worst())
+        assertNull(listOf(check(5, false), check(95, null), check(95, false, pending = true)).worst())
     }
 
     @Test fun `the small print is what most days have in common`() {

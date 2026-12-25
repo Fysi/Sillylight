@@ -20,6 +20,10 @@ val Check.outcome: Outcome
 val Check.missed: Boolean
     get() = outcome == Outcome.Rained && saidPct < 50 || outcome == Outcome.StayedDry && saidPct > 50
 
+/** The miss that was furthest out, and of equals the newest, as the server picks it. Replayed or not. */
+fun List<Check>.worst(): Check? =
+    filter { it.missed }.maxWithOrNull(compareBy<Check> { if (it.outcome == Outcome.Rained) 100 - it.saidPct else it.saidPct }.thenBy { it.date })
+
 /** From one hour of the day to another, by the clock there. */
 data class HoursOfDay(val from: Int, val to: Int)
 

@@ -13,9 +13,9 @@
     <string name="moments_change">Change it</string>
     <string name="moments_another">Another day</string>
     <string name="moments_over">Been and gone</string>
-    <plurals name="moments_in_days">
-        <item quantity="one">In %d day</item>
-        <item quantity="other">In %d days</item>
+    <plurals name="moments_next_in">
+        <item quantity="one">Next up, in %d day</item>
+        <item quantity="other">Next up, in %d days</item>
     </plurals>
 
     <!-- A new one -->

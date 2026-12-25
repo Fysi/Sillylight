@@ -14,6 +14,7 @@ import app.sillylight.core.install.asked
 import app.sillylight.core.load.Screen
 import app.sillylight.core.load.map
 import app.sillylight.ui.common.whileWatched
+import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,15 +55,19 @@ class MomentViewModel(private val container: AppContainer, private val id: Strin
         }.whileWatched(viewModelScope, MomentState())
     }
 
-    private var lookedTwice = false
+    /** How old the first copy without this moment was. */
+    private var absentAt: Instant? = null
 
-    /** A copy from before it was saved does not have it, so ask before saying that it is gone. */
+    /** A copy from before it was saved does not have it. Only a newer one can say that it is gone. */
     private fun mine(all: Screen<Moments>): Screen<Moment?> {
         val mine = all.map { list -> list.moments.find { it.id == id } }
-        if (mine !is Screen.Shown || mine.value != null || lookedTwice) return mine
-        lookedTwice = true
-        again.trySend(Unit)
-        return Screen.Loading
+        if (mine !is Screen.Shown || mine.value != null) return mine
+        val first = absentAt ?: mine.at.also {
+            absentAt = it
+            again.trySend(Unit)
+        }
+        if (mine.at > first) return mine
+        return (mine as? Screen.Stale)?.error?.let { Screen.Failed(it) } ?: Screen.Loading
     }
 
     fun stop() {

@@ -207,7 +207,7 @@ private fun NextUp(
         Column(Modifier.padding(24.dp)) {
             val days = times.date(now).daysUntil(times.date(suggestion.window.from))
             Text(
-                stringResource(R.string.moments_next) + if (days < 2) "" else ". " + pluralStringResource(R.plurals.moments_in_days, days, days),
+                if (days < 2) stringResource(R.string.moments_next) else pluralStringResource(R.plurals.moments_next_in, days, days),
                 style = MaterialTheme.typography.labelLargeEmphasized,
             )
             Text(suggestion.name, Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.displaySmallEmphasized)
