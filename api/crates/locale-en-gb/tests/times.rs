@@ -209,7 +209,8 @@ fn the_day_the_clocks_go_back() {
     let whole_day = span("2026-10-24T23:00:00Z", "2026-10-26T00:00:00Z");
     assert_eq!(easing(saturday, whole_day), "tomorrow", "it is 25 hours long");
     let driest = plain(saturday, Say::DriestHour { window: repeated, chance: pct(10) });
-    assert_eq!(driest, "The driest hour is about 1am tomorrow, with a 10% chance of rain.");
+    // Not "the driest hour": three times in four another hour that day is just as dry.
+    assert_eq!(driest, "It is as dry as it gets about 1am tomorrow, with a 10% chance of rain.");
 }
 
 #[test]

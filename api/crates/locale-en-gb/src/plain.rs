@@ -103,7 +103,7 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Expect ice on the windscreen {morning}, with {}, and roads may be icy too.", chance(c))
         }
         Say::DriestHour { window, chance: c } => {
-            format!("The driest hour is {}, with {} of rain.", when.between(window), chance(c))
+            format!("It is as dry as it gets {}, with {} of rain.", when.between(window), chance(c))
         }
         Say::NoDryHour { least_bad, chance: c } => {
             format!("No hour looks dry: the best is {}, with {} of rain.", when.between(least_bad), chance(c))

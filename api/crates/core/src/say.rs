@@ -157,6 +157,7 @@ pub enum Say {
         morning: UnixTime,
         chance: Chance,
     },
+    /// The first of the driest hours. Others may be just as dry.
     DriestHour {
         window: Between,
         chance: Chance,
