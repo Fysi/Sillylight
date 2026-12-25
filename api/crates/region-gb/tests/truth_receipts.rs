@@ -509,3 +509,20 @@ async fn everything_stored_is_deleted_in_the_end() {
     tidy(&uk).await;
     assert_eq!(kept(&uk), Vec::<String>::new());
 }
+
+/// Otherwise the planner names it every five minutes, and never an older one.
+#[tokio::test]
+async fn a_day_that_cannot_be_scored_does_not_hold_up_the_others() {
+    let uk = uk_with_radar().await;
+    uk.trouble(|url| url.contains("radar").then(|| Ok(reply(503, ""))));
+    uk.catch_up(t(CLOSED)).await;
+    let scores = |jobs: Vec<serde_json::Value>| -> Vec<_> {
+        jobs.iter().filter_map(|job| job["truth"]["score"]["date"].as_str().map(str::to_owned)).collect()
+    };
+    let named = scores(uk.planned().await);
+    assert!(!named.contains(&DAY_ZERO.to_owned()), "{named:?} again at once");
+
+    uk.trouble(|_| None);
+    assert_eq!(uk.catch_up(t(CLOSED).plus(HOUR)).await, []);
+    assert_eq!(check(&uk, EDINBURGH).await.happened, Some(true));
+}

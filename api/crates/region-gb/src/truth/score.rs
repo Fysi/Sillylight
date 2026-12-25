@@ -94,7 +94,16 @@ pub fn due(notes: &Notes, now: UnixTime) -> Option<Job> {
     days(now).find(is_ready).map(|day| Job::Score { date: day.date() })
 }
 
+/// Scores a day. One that fails is tried again in an hour, or no older day would get its turn.
 pub async fn score(ports: &Ports, day: UnixTime, now: UnixTime) -> Result<()> {
+    let result = compare(ports, day, now).await;
+    if result.is_err() {
+        ports.db.set_state(&row(day), NOTHING_YET, now).await?;
+    }
+    result
+}
+
+async fn compare(ports: &Ports, day: UnixTime, now: UnixTime) -> Result<()> {
     let (date, window) = (day.date(), window(day));
     if !is_due(window.to, &LOOKS, ports.db.state(&row(day)).await?.as_ref(), now) {
         return Ok(());
