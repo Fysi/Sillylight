@@ -428,6 +428,14 @@ class NowTest {
         assertEquals(1, texts().count { it == "Try again" })
     }
 
+    @Test fun `without a forecast the outlook starts today`() {
+        val today = outlook.parts.filter { it.from.toString().startsWith("2026-12-25") }.maxOf { it.rainPct!! }
+        show(everything.copy(forecast = Screen.Failed(SERVER_ERROR)))
+        reads("Next days")
+        assertFalse("After that" in texts())
+        compose.onNode(hasContentDescription("Today", substring = true) and hasContentDescription("up to $today%", substring = true)).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun `even without a forecast there is a way to the official page`() {
         app.fixtures.instead["GET /v1/forecast"] = "broken"
         val state = NowViewModel(app.container).state.await("the page") { it.warningsUrl != null }
@@ -514,6 +522,13 @@ class NowTest {
         doesNotRead("The last fortnight here")
         compose.onNodeWithText("Find your garden").performScrollTo().performClick()
         assertEquals(listOf("garden"), knocks.heard)
+    }
+
+    @Test fun `before the first check of a place there is only the garden to offer`() {
+        val receipts = fixture(Receipts.serializer(), "receipts")
+        show(everything.copy(fortnight = fresh(receipts.copy(here = emptyList(), score = null))))
+        doesNotRead("The last fortnight here")
+        compose.onNodeWithText("Find your garden").performScrollTo().assertIsDisplayed()
     }
 
     // Where it comes from.

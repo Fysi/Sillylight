@@ -330,7 +330,7 @@ class PatchTest {
 
     @Test fun `an old forecast behind today's sun says its age`() {
         show(with { copy(oldestAt = Fixtures.NOW - 11.hours, calibrated = false) })
-        says("Oldest number in it: updated 11 hours ago.", "The usual forecast is late")
+        says("The oldest number here is 11 hours old.", "The usual forecast is late")
     }
 
     @Test fun `without a signal the shade still works, and it says what is missing`() {

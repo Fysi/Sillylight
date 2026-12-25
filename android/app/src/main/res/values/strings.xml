@@ -22,7 +22,15 @@
         <item quantity="other">Updated %d days ago.</item>
     </plurals>
     <string name="looking_for_newer">Looking for something newer.</string>
-    <string name="made_from">Oldest number in it: %1$s</string>
+    <string name="oldest_recent">All of these numbers are less than an hour old.</string>
+    <plurals name="oldest_hours">
+        <item quantity="one">The oldest number here is %d hour old.</item>
+        <item quantity="other">The oldest number here is %d hours old.</item>
+    </plurals>
+    <plurals name="oldest_days">
+        <item quantity="one">The oldest number here is %d day old.</item>
+        <item quantity="other">The oldest number here is %d days old.</item>
+    </plurals>
     <string name="not_calibrated">The usual forecast is late, so a rougher one is standing in.</string>
     <string name="yesterdays_words">This is from another day, so we have left out what we said about it.</string>
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.sillylight.R
 import app.sillylight.core.api.ApiError
+import app.sillylight.core.api.ProblemCode
 import app.sillylight.core.load.Screen
 import kotlin.time.Instant
 
@@ -62,7 +63,7 @@ fun Waiting(what: String, modifier: Modifier = Modifier) {
  */
 @Composable
 fun MadeFrom(oldestAt: Instant?, calibrated: Boolean?, now: Instant) {
-    oldestAt?.let { Text(stringResource(R.string.made_from, LocalResources.current.updated(now - it).replaceFirstChar(Char::lowercase))) }
+    oldestAt?.let { Text(LocalResources.current.oldest(now - it)) }
     if (calibrated == false) Text(stringResource(R.string.not_calibrated))
 }
 
@@ -75,7 +76,8 @@ fun Failure(error: ApiError, onRetry: () -> Unit, modifier: Modifier = Modifier)
                 Text(LocalResources.current.error(error), style = MaterialTheme.typography.bodyLarge)
                 Reference(error)
             }
-            Button(onRetry) { Text(stringResource(R.string.try_again)) }
+            // The same place is not covered a minute later either.
+            if ((error as? ApiError.Refused)?.code != ProblemCode.NotCovered) Button(onRetry) { Text(stringResource(R.string.try_again)) }
         }
     }
 }

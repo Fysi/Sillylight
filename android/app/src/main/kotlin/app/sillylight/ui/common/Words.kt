@@ -19,6 +19,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -81,6 +83,13 @@ private fun Resources.wait(time: Duration): String {
     val minutes = (time + 59.seconds).inWholeMinutes.toInt()
     return if (minutes <= 90) getQuantityString(R.plurals.error_wait_minutes, minutes, minutes)
     else (minutes + 59).div(60).let { getQuantityString(R.plurals.error_wait_hours, it, it) }
+}
+
+/** Like "The oldest number here is 3 hours old". */
+fun Resources.oldest(age: Duration): String = when {
+    age < 1.hours -> getString(R.string.oldest_recent)
+    age < 2.days -> age.inWholeHours.toInt().let { getQuantityString(R.plurals.oldest_hours, it, it) }
+    else -> age.inWholeDays.toInt().let { getQuantityString(R.plurals.oldest_days, it, it) }
 }
 
 /** Like "Not available: wind, gusts". Null when nothing is missing. */

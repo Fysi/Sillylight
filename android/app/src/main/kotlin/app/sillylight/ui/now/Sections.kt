@@ -49,6 +49,7 @@ import app.sillylight.ui.common.Missing
 import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.label
 import app.sillylight.ui.common.missing
+import app.sillylight.ui.common.oldest
 import app.sillylight.ui.common.words
 
 /** Everything under the ribbon, and only what there is. */
@@ -61,7 +62,7 @@ fun Rest(state: NowState, sky: Screen<Sky>, hand: DayHand?, doors: NowDoors) {
         Part(state.answers) { AnswerList(it) }
         Part(sky) { LookUp(it) }
         if (forecast is Screen.Shown) NextDays(forecast)
-        Part(state.outlook) { AfterThat(it, forecast as? Screen.Shown) }
+        Part(state.outlook) { AfterThat(it, forecast, state.place.cell) }
         if (hand != null) HourDetails(hand)
         About(state, sky, doors)
     }

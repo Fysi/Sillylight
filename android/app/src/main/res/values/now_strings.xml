@@ -56,7 +56,7 @@
     <string name="now_fortnight_rained">%1$s: we said %2$d%%, and it rained.</string>
     <string name="now_fortnight_dry">%1$s: we said %2$d%%, and it did not rain.</string>
     <string name="now_fortnight_unmeasured">%1$s: we said %2$d%%, and it is not known what fell.</string>
-    <string name="now_fortnight_none">We have not checked any days here yet.</string>
+    <string name="now_garden_why">Show us your garden, and we work out when the sun gets there.</string>
     <string name="now_find_garden">Find your garden</string>
     <string name="now_not_now">Not now</string>
 
@@ -128,15 +128,6 @@
     <string name="now_about">About these numbers</string>
     <string name="now_site">The forecast is for %1$s, %2$.1f km away.</string>
     <string name="now_site_unnamed">the nearest forecast point</string>
-    <string name="now_oldest_recent">All of these numbers are less than an hour old.</string>
-    <plurals name="now_oldest_hours">
-        <item quantity="one">The oldest number here is %d hour old.</item>
-        <item quantity="other">The oldest number here is %d hours old.</item>
-    </plurals>
-    <plurals name="now_oldest_days">
-        <item quantity="one">The oldest number here is %d day old.</item>
-        <item quantity="other">The oldest number here is %d days old.</item>
-    </plurals>
     <string name="now_not_loaded">We could not get %1$s.</string>
     <string name="now_the_answers">the washing and windscreen answers</string>
     <string name="now_the_sky">what to look up for</string>

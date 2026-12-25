@@ -8,9 +8,6 @@ import app.sillylight.core.api.Range
 import app.sillylight.core.now.compassPoint
 import app.sillylight.core.now.isNews
 import kotlin.math.roundToInt
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
 
 /** Digits of one width, so that a number does not jump about while it changes. */
 val TextStyle.steady: TextStyle get() = copy(fontFeatureSettings = "tnum")
@@ -51,13 +48,6 @@ fun Resources.distance(metres: Double?): String = when {
     metres < 95 -> getString(R.string.now_metres, (metres / 10).roundToInt() * 10)
     metres < 950 -> getString(R.string.now_metres, (metres / 100).roundToInt() * 100)
     else -> getString(R.string.now_kilometres, (metres / 1000).roundToInt())
-}
-
-/** Like "The oldest number here is 3 hours old". */
-fun Resources.oldest(age: Duration): String = when {
-    age < 1.hours -> getString(R.string.now_oldest_recent)
-    age < 2.days -> age.inWholeHours.toInt().let { getQuantityString(R.plurals.now_oldest_hours, it, it) }
-    else -> age.inWholeDays.toInt().let { getQuantityString(R.plurals.now_oldest_days, it, it) }
 }
 
 private const val MPH_IN_ONE_MS = 2.236936

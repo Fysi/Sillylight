@@ -83,7 +83,7 @@ internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
                             NextDays(shown)
                         }
                         Part(state.answers) { AnswerList(it) }
-                        Part(state.outlook) { AfterThat(it, state.forecast as? Screen.Shown) }
+                        Part(state.outlook) { AfterThat(it, state.forecast, state.place.cell) }
                         About(state, sky, doors)
                     }
                 }

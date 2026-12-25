@@ -67,17 +67,19 @@ internal fun NextDays(shown: Screen.Shown<Forecast>) {
     }
 }
 
-/** From other sources than the days before it, so it has a place and a rule of its own: these chances are for six hours. */
+/**
+ * From other sources than the days before it, so it has a place and a rule of its own: these chances are for six hours.
+ * When there is no forecast it is all that we know, from today on.
+ */
 @Composable
-internal fun AfterThat(shown: Screen.Shown<Outlook>, forecast: Screen.Shown<Forecast>?) {
-    val cell = forecast?.value?.cell ?: return
+internal fun AfterThat(shown: Screen.Shown<Outlook>, forecast: Screen<Forecast>, cell: CellPoint) {
+    if (forecast == Screen.Loading) return
+    val before = forecast.shown
     val times = remember(shown.value.timeZone) { LocalTimes(shown.value.timeZone) }
-    val days = remember(shown.value, forecast.value, shown.now) {
-        shown.value.strips(shown.now, forecast.value.strips(shown.now).lastOrNull()?.date)
-    }
+    val days = remember(shown.value, before, shown.now) { shown.value.strips(shown.now, before?.strips(shown.now)?.lastOrNull()?.date) }
     if (days.isEmpty()) return
     val parts = stringArrayResource(R.array.now_parts)
-    Heading(stringResource(R.string.now_outlook))
+    Heading(stringResource(if (before == null) R.string.now_days else R.string.now_outlook))
     Text(stringResource(R.string.now_outlook_about), style = MaterialTheme.typography.bodyMedium)
     DayRows(days, cell, times, shown.now) { day ->
         day.wettest?.let {

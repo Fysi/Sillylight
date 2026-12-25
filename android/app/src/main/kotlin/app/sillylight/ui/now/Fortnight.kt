@@ -45,14 +45,14 @@ internal fun Fortnight(receipts: Screen<Receipts>, doors: NowDoors) {
         // It grows when the receipts arrive, and the day under it moves along.
         Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Part(receipts) { shown ->
-                val checks = shown.value.here.filter { it.happened != null }
+                // Before the first check there is only the garden to offer.
+                if (shown.value.here.none { it.happened != null }) return@Part
                 Text(stringResource(R.string.now_fortnight), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLargeEmphasized)
-                Text(shown.value.score?.words ?: stringResource(R.string.now_fortnight_none), style = MaterialTheme.typography.bodyLarge)
-                if (checks.isNotEmpty()) {
-                    Checks(shown.value.here.asReversed())
-                    Text(stringResource(R.string.now_fortnight_key), style = MaterialTheme.typography.bodySmall)
-                }
+                shown.value.score?.let { Text(it.words, style = MaterialTheme.typography.bodyLarge) }
+                Checks(shown.value.here.asReversed())
+                Text(stringResource(R.string.now_fortnight_key), style = MaterialTheme.typography.bodySmall)
             }
+            Text(stringResource(R.string.now_garden_why), style = MaterialTheme.typography.bodyLarge)
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(doors.garden, ButtonDefaults.shapes()) { Text(stringResource(R.string.now_find_garden)) }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.sillylight.core.api.ApiError
+import app.sillylight.core.api.ProblemCode
 import app.sillylight.core.api.Sentence
 import app.sillylight.core.load.Screen
 import app.sillylight.ui.Dressed
@@ -78,6 +79,12 @@ class ScreenStateTest {
         sees("One of our data sources is not answering. Try again in 5 minutes.", "Reference: a1b2c3")
         compose.onNodeWithText("Try again").performClick()
         assertEquals(1, refreshed)
+    }
+
+    @Test fun `nobody is sent to try a place again that we do not cover`() {
+        show(Screen.Failed(ApiError.Refused(ProblemCode.NotCovered, detail = null, retryAfter = null, requestId = null)))
+        sees("We do not cover this place yet.")
+        doesNotSee("Try again")
     }
 
     @Test fun `offline has no reference to quote`() {
