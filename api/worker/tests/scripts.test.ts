@@ -92,6 +92,20 @@ test("CI finds a secret in commits that are already on GitHub", () => {
   git("update-ref", "refs/remotes/origin/main", "HEAD");
   expect(scan({}).status, "only what is new, on a developer's machine").toBe(0);
   expect(scan({ CI: "true" })).toMatchObject({ status: 1, stderr: expect.stringContaining("app.txt: Google API key") });
+
+  // Whoever merges can add something of their own, and git leaves that out unless it is asked.
+  git("checkout", "-q", "--orphan", "clean");
+  git("commit", "-qm", "a new history");
+  git("checkout", "-qb", "side");
+  git("commit", "-q", "--allow-empty", "-m", "side");
+  git("checkout", "-q", "clean");
+  git("merge", "-q", "--no-ff", "--no-commit", "side");
+  writeFileSync(join(repo, "merged.txt"), `AIza${"B".repeat(35)}`);
+  git("add", ".");
+  git("commit", "-qm", "merge");
+  git("rm", "-q", "merged.txt");
+  git("commit", "-qm", "without");
+  expect(scan({ CI: "true" })).toMatchObject({ status: 1, stderr: expect.stringContaining("merged.txt: Google API key") });
 });
 
 test("CI runs other people's actions at a fixed commit, because a tag can be moved", () => {
