@@ -40,7 +40,8 @@ fn marked(here: Vec<Check>) -> Marks {
 
 fn miss(days_ago: i64, percent: u8, rained: bool) -> Option<Say> {
     let day = at("2026-12-25T07:00:00Z").plus(-days_ago * DAY);
-    Some(Say::WorstMiss { day, chance: percent.try_into().unwrap(), rained, replayed: false })
+    let (chance, event) = (percent.try_into().unwrap(), RainEvent::over(12));
+    Some(Say::WorstMiss { day, chance, event, rained, replayed: false })
 }
 
 #[test]
@@ -59,8 +60,18 @@ fn the_worst_miss_is_the_call_furthest_from_what_happened() {
 #[test]
 fn a_replayed_miss_is_not_hidden() {
     let here = vec![check(1, 0.60, Some(false)), replayed(check(2, 0.95, Some(false)))];
-    let Some(Say::WorstMiss { day, chance, rained, .. }) = miss(2, 95, false) else { panic!() };
-    assert_eq!(marked(here).worst_miss, Some(Say::WorstMiss { day, chance, rained, replayed: true }));
+    let Some(Say::WorstMiss { day, chance, event, rained, .. }) = miss(2, 95, false) else { panic!() };
+    assert_eq!(marked(here).worst_miss, Some(Say::WorstMiss { day, chance, event, rained, replayed: true }));
+}
+
+/// The radar judges half a millimetre and a gauge 0.2 mm, so their chances are not of the same thing.
+#[test]
+fn a_miss_knows_which_rain_its_chance_was_of() {
+    let half_a_millimetre = RainEvent { min_mm_e2: 50, period_h: 12 };
+    let radar = |days_ago, said, rained| Check { event: half_a_millimetre, ..check(days_ago, said, rained) };
+    let here = vec![check(1, 0.20, Some(true)), radar(2, 0.10, Some(true))];
+    let Some(Say::WorstMiss { event, .. }) = marked(here).worst_miss else { panic!() };
+    assert_eq!(event, half_a_millimetre);
 }
 
 #[test]

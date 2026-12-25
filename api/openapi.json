@@ -1438,7 +1438,7 @@
           "said_pct": {
             "type": "number",
             "format": "double",
-            "description": "The average chance we gave in this bin."
+            "description": "The average of the chances we gave in this bin. They were of `event`."
           }
         }
       },
@@ -1558,6 +1558,7 @@
           "said_pct": {
             "type": "integer",
             "format": "int32",
+            "description": "The chance we gave of `event`. Every `rain_pct` in the forecast is of 0.2 mm, so do not compare them with this one\nwhen `event.min_mm` is something else.",
             "maximum": 95,
             "minimum": 5
           },
@@ -3118,7 +3119,7 @@
       },
       "RainEvent": {
         "type": "object",
-        "description": "What counts as rain in this check. It depends on who measured it: a gauge notices less than the radar can.",
+        "description": "What counts as rain, and so what the chance beside it is of: at least `min_mm` within `period_h` hours. It depends on\nwho measured: a gauge notices smaller amounts than the radar does.",
         "required": [
           "min_mm",
           "period_h"
@@ -3219,7 +3220,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Sentence",
-                "description": "Show this first. Null until something has been scored."
+                "description": "Show this first. Null until something has been scored. It names the amount of rain when the chance was not of\n0.2 mm, as every `rain_pct` in the forecast is."
               },
               {
                 "type": "null"

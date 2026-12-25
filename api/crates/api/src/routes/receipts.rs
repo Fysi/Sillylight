@@ -17,7 +17,8 @@ use utoipa::ToSchema;
 pub(crate) struct ReceiptsDto {
     time_zone: String,
     mood: Mood,
-    /// Show this first. Null until something has been scored.
+    /// Show this first. Null until something has been scored. It names the amount of rain when the chance was not of
+    /// 0.2 mm, as every `rain_pct` in the forecast is.
     worst_miss: Option<Sentence>,
     score: Option<Sentence>,
     /// The last fortnight here, newest first.
@@ -35,6 +36,8 @@ pub(crate) struct CheckDto {
     window: Window,
     issued_at: Utc,
     event: RainEventDto,
+    /// The chance we gave of `event`. Every `rain_pct` in the forecast is of 0.2 mm, so do not compare them with this one
+    /// when `event.min_mm` is something else.
     #[schema(minimum = 5, maximum = 95)]
     said_pct: u8,
     /// Null while `pending`, and when the measurements were not good enough to tell. Never count those either way.
@@ -47,7 +50,8 @@ pub(crate) struct CheckDto {
     replayed: bool,
 }
 
-/// What counts as rain in this check. It depends on who measured it: a gauge notices less than the radar can.
+/// What counts as rain, and so what the chance beside it is of: at least `min_mm` within `period_h` hours. It depends on
+/// who measured: a gauge notices smaller amounts than the radar does.
 #[derive(Serialize, ToSchema)]
 #[schema(as = RainEvent)]
 pub(crate) struct RainEventDto {
@@ -89,7 +93,7 @@ pub(crate) struct ReliabilityDto {
 #[derive(Serialize, ToSchema)]
 #[schema(as = Bin)]
 pub(crate) struct BinDto {
-    /// The average chance we gave in this bin.
+    /// The average of the chances we gave in this bin. They were of `event`.
     said_pct: f64,
     happened: u32,
     of: u32,

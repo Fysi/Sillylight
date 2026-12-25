@@ -356,7 +356,19 @@ WorstMiss
     + We have no excuse, only this sentence.
     + The cloud in question has not returned our calls.
     + We put it first so that we have to look at it.
+  Our worst miss: on Thursday we gave rain a 90% chance, and it stayed dry.
+    + as above
+  Our worst miss: on Thursday we gave 0.5mm of rain a 10% chance, and it rained.
+    + as above
+  Our worst miss: on Thursday we gave 0.5mm of rain a 90% chance, and it stayed dry.
+    + as above
+  The worst miss, replayed from the archive: on 31 October the forecast gave rain a 10% chance, and it rained.
+    + as above
   The worst miss, replayed from the archive: on 31 October the forecast gave rain a 90% chance, and it stayed dry.
+    + as above
+  The worst miss, replayed from the archive: on 31 October the forecast gave 0.5mm of rain a 10% chance, and it rained.
+    + as above
+  The worst miss, replayed from the archive: on 31 October the forecast gave 0.5mm of rain a 90% chance, and it stayed dry.
     + as above
 
 NoMisses

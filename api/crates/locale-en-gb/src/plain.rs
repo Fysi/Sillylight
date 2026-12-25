@@ -166,15 +166,18 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             Some(calls) => format!("Too early to score us: so far we have got {calls}."),
             None => "Too early to score us: no firm calls have been checked yet.".into(),
         },
-        Say::WorstMiss { day, chance: c, rained, replayed } => {
+        Say::WorstMiss { day, chance: c, event, rained, replayed } => {
             let it = if rained { "rained" } else { "stayed dry" };
             let (day, chance) = (when.day(day), chance(c));
+            // Without an amount, everybody takes it for the chance that the forecast showed.
+            let is_usual = event.min_mm_e2 == RainEvent::HOURLY.min_mm_e2;
+            let rain = if is_usual { "rain".into() } else { format!("{} of rain", amount(event)) };
             if replayed {
                 format!(
-                    "The worst miss, replayed from the archive: {day} the forecast gave rain {chance}, and it {it}."
+                    "The worst miss, replayed from the archive: {day} the forecast gave {rain} {chance}, and it {it}."
                 )
             } else {
-                format!("Our worst miss: {day} we gave rain {chance}, and it {it}.")
+                format!("Our worst miss: {day} we gave {rain} {chance}, and it {it}.")
             }
         }
         Say::NoMisses { days: 0 } => "We have not checked any days here yet.".into(),

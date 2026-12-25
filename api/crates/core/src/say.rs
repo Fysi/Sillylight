@@ -3,7 +3,7 @@
 //! Adding a fact here makes every locale fail to compile until it has words for it.
 
 use crate::{
-    Between, Chance, Input, UnixTime,
+    Between, Chance, Input, RainEvent, UnixTime,
     time::{Civil, DAY},
 };
 use serde::{Deserialize, Serialize};
@@ -236,7 +236,9 @@ pub enum Say {
     /// The worst recent miss. Shown first, never hidden.
     WorstMiss {
         day: UnixTime,
+        /// Of `event`, which depends on who judged it. The chances in the forecast are of 0.2 mm.
         chance: Chance,
+        event: RainEvent,
         rained: bool,
         /// From an archived forecast scored afterwards, not from one that we showed anybody.
         replayed: bool,

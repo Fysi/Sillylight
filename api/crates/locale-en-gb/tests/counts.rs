@@ -4,7 +4,7 @@
 mod common;
 
 use common::{INPUTS, pct, plain, span, utc};
-use sl_core::{Input, Say};
+use sl_core::{Input, RainEvent, Say};
 
 const NOW: &str = "2026-11-10T09:00:00Z";
 
@@ -241,11 +241,26 @@ fn a_chance_goes_with_its_own_words() {
 #[test]
 fn a_miss_says_what_was_said_and_what_happened() {
     let day = utc("2026-11-05T12:00:00Z");
-    let miss = |chance, rained| say(Say::WorstMiss { day, chance: pct(chance), rained, replayed: false });
+    let event = RainEvent::over(12);
+    let miss =
+        |chance, rained| say(Say::WorstMiss { day, chance: pct(chance), event, rained, replayed: false });
     assert_eq!(miss(10, true), "Our worst miss: on Thursday we gave rain a 10% chance, and it rained.");
     assert_eq!(miss(85, false), "Our worst miss: on Thursday we gave rain an 85% chance, and it stayed dry.");
     assert_eq!(
-        say(Say::WorstMiss { day, chance: pct(10), rained: true, replayed: true }),
+        say(Say::WorstMiss { day, chance: pct(10), event, rained: true, replayed: true }),
         "The worst miss, replayed from the archive: on Thursday the forecast gave rain a 10% chance, and it rained."
     );
+}
+
+/// The forecast's own chance is of 0.2 mm, so anybody would take a chance without an amount for that one.
+#[test]
+fn a_miss_about_another_amount_of_rain_names_it() {
+    let day = utc("2026-11-05T12:00:00Z");
+    let event = RainEvent { min_mm_e2: 50, period_h: 12 };
+    let miss = |rained, replayed| say(Say::WorstMiss { day, chance: pct(10), event, rained, replayed });
+    assert_eq!(
+        miss(true, false),
+        "Our worst miss: on Thursday we gave 0.5mm of rain a 10% chance, and it rained."
+    );
+    assert!(miss(false, true).ends_with("the forecast gave 0.5mm of rain a 10% chance, and it stayed dry."));
 }

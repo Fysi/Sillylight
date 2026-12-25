@@ -86,7 +86,8 @@ fn missed_by(check: &Check) -> Option<(u8, Say)> {
     let rained = outcome(check)?;
     let chance = Chance::from(check.said);
     let by = if rained { 100 - chance.percent() } else { chance.percent() };
-    Some((by, Say::WorstMiss { day: check.window.from, chance, rained, replayed: check.replayed }))
+    let (day, event, replayed) = (check.window.from, check.event, check.replayed);
+    Some((by, Say::WorstMiss { day, chance, event, rained, replayed }))
 }
 
 /// Firm calls that came good, from our own live forecasts only. Where the radar is the judge, it is wrong itself on about
