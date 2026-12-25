@@ -185,3 +185,12 @@ fn a_missing_hazard_is_not_a_quiet_one() {
     lines.dedup();
     assert_eq!(lines.len(), INPUTS.len(), "each input has its own words");
 }
+
+#[test]
+fn a_miss_says_what_was_said_and_what_happened() {
+    let miss = |chance, rained| {
+        say(Say::WorstMiss { day: utc("2026-11-05T12:00:00Z"), chance: pct(chance), rained })
+    };
+    assert_eq!(miss(10, true), "Our worst miss: on Thursday we gave rain a 10% chance, and it rained.");
+    assert_eq!(miss(85, false), "Our worst miss: on Thursday we gave rain an 85% chance, and it stayed dry.");
+}

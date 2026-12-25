@@ -198,6 +198,8 @@ fn ranges_of_dates() {
         ("2027-02-05", "2027-02-05", "on 5 February"),
         ("2026-11-11", "2026-11-11", "tomorrow"),
         ("2026-11-09", "2026-11-12", "between 9 and 12 November"),
+        ("2027-11-09", "2027-11-09", "on 9 November"),
+        ("2027-11-10", "2027-11-10", "on 10 November 2027"),
         ("2027-11-10", "2027-11-12", "between 10 and 12 November 2027"),
     ] {
         assert_eq!(returns(&noon(from), &noon(to)), words);
