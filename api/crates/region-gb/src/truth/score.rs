@@ -10,7 +10,8 @@
 //!
 //! **Who says what happened** is settled without looking at how much fell. A site belongs to its nearest gauge within
 //! 5 km. If that gauge missed too many minutes, the day is undecided even when it caught rain: counting only the wet
-//! ones among such days would make every forecast look too dry. The radar speaks for a site without a gauge that worked.
+//! ones among such days would make every forecast look too dry. The radar speaks for a site without a gauge, and after
+//! 24 hours for one whose gauge missed too much.
 //!
 //! **What the radar may say.** Only that it rained. In the same 1,618 windows:
 //! * where it saw nothing at all in 12 hours, the gauge had tipped in 68 of 441 windows, 15%;
@@ -21,12 +22,12 @@
 use super::{
     Job, NEAR_KM, NOTHING_YET, Notes, count, hours, hours_in, is_due,
     radar::totals,
-    receipts::{self, Day, Mark},
+    receipts::{self, Day, Mark, Witness},
 };
 use crate::{clock, places, spot};
 use serde::{Deserialize, Serialize};
 use sl_core::{
-    Between, Bucket, Cell, DayTally, Error, LatLon, Ports, Probability, RainEvent, Result, Truth, UnixTime,
+    Between, Bucket, Cell, DayTally, Error, LatLon, Ports, Probability, RainEvent, Result, UnixTime,
     distance_km,
     time::{DAY, HOUR},
 };
@@ -187,10 +188,11 @@ impl Forecast {
     }
 }
 
-/// Every British station that had a working rain gauge at some time in the window.
+/// Every British station that had a working rain gauge at some time in the window or in the day before it. One that
+/// has been silent since then is late, and has to be waited for.
 async fn gauges(ports: &Ports, window: Between) -> Result<Vec<Gauge>> {
     let mut gauges: BTreeMap<String, Gauge> = BTreeMap::new();
-    for start in hours_in(window) {
+    for start in hours_in(Between::new(window.from.plus(-DAY), window.to)) {
         let stations = hours::stored(ports, start).await?;
         for (id, station) in stations.into_iter().filter(|(_, station)| station.has_gauge()) {
             let gauge = gauges.entry(id).or_insert(Gauge {
@@ -199,43 +201,45 @@ async fn gauges(ports: &Ports, window: Between) -> Result<Vec<Gauge>> {
                 mm: 0.0,
                 complete_hours: 0,
             });
-            gauge.mm += station.rain_mm;
-            gauge.complete_hours += usize::from(station.rain_is_complete());
+            if window.contains(start) {
+                gauge.mm += station.rain_mm;
+                gauge.complete_hours += usize::from(station.rain_is_complete());
+            }
             gauge.name = station.name;
         }
     }
     Ok(gauges.into_values().filter(|gauge| places::is_british(Cell::containing(gauge.place))).collect())
 }
 
-fn nearest_gauge(gauges: &[Gauge], place: LatLon) -> Option<(&Gauge, f64)> {
+fn nearest_gauge(gauges: &[Gauge], place: LatLon) -> Option<&Gauge> {
     let all = gauges.iter().map(|gauge| (gauge, distance_km(gauge.place, place)));
-    all.min_by(|a, b| a.1.total_cmp(&b.1)).filter(|(_, km)| *km <= NEAR_KM)
+    all.min_by(|a, b| a.1.total_cmp(&b.1)).filter(|(_, km)| *km <= NEAR_KM).map(|(gauge, _)| gauge)
 }
 
 /// Settles who says what happened first, and only then looks at how much fell.
-fn judge(said: Probability, gauge: Option<(&Gauge, f64)>, radar_mm: Option<f32>, is_final: bool) -> Mark {
-    let unknown = Mark { said, happened: None, truth: None, waiting: false };
+fn judge(said: Probability, gauge: Option<&Gauge>, radar_mm: Option<f32>, is_final: bool) -> Mark {
+    let unknown = Mark { said, happened: None, witness: None, waiting: false };
     match (gauge, radar_mm) {
-        (Some((gauge, km)), _) if gauge.worked() => {
-            #[allow(clippy::cast_possible_truncation, reason = "a distance")]
-            let truth = Truth::Gauge { name: gauge.name.clone(), distance_km: km as f32 };
-            Mark { happened: Some(gauge.rained()), truth: Some(truth), ..unknown }
+        (Some(gauge), _) if gauge.worked() => {
+            let witness = Witness::Gauge { name: gauge.name.clone(), place: gauge.place };
+            Mark { happened: Some(gauge.rained()), witness: Some(witness), ..unknown }
         }
         (Some(_), _) if !is_final => Mark { waiting: true, ..unknown },
         (_, Some(mm)) => {
-            Mark { happened: (mm >= RADAR_WET_MM).then_some(true), truth: Some(Truth::Radar), ..unknown }
+            let happened = (mm >= RADAR_WET_MM).then_some(true);
+            Mark { happened, witness: Some(Witness::Radar), ..unknown }
         }
         _ => unknown,
     }
 }
 
-/// The region's scores of the last `days` days.
+/// The region's scores of the last `days` days. One without any gauges has nothing in its buckets.
 pub async fn tallies(ports: &Ports, now: UnixTime, days: i64) -> Result<Vec<DayTally>> {
     let first = row(clock::local_date(now).plus(-days * DAY));
     let rows = ports.db.states(ROWS).await?;
     let recent = rows.iter().filter(|state| state.key >= first);
     let scored = recent.filter_map(|state| serde_json::from_str::<Scored>(&state.value).ok());
-    Ok(scored.map(|scored| scored.tally).filter(|tally| tally.buckets.iter().any(|b| b.said > 0)).collect())
+    Ok(scored.map(|scored| scored.tally).collect())
 }
 
 pub async fn tidy(ports: &Ports, now: UnixTime, days: i64) -> Result<()> {

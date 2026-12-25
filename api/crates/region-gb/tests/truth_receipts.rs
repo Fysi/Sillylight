@@ -87,12 +87,25 @@ async fn a_day_is_scored_at_real_places() {
     assert_eq!((edinburgh.happened, edinburgh.pending, edinburgh.replayed), (Some(true), false, false));
     let (name, km) = gauge(&edinburgh);
     assert_eq!(name, "Edinburgh Royal Botanic Garden No 2");
-    assert!((km - 2.35).abs() < 0.01, "{km}");
+    assert!((km - 2.55).abs() < 0.01, "{km}");
     assert!((t("20261224T0900Z")..t("20261224T1800Z")).contains(&edinburgh.issued_at));
 
     let london = check(&uk, ST_JAMES).await;
     assert!((london.said.get() - 0.050_13).abs() < 2e-4, "{:?}", london.said);
     assert_eq!((london.happened, gauge(&london).0), (Some(false), "London St Jamess Park"));
+}
+
+/// The forecast site that stands for a place can be kilometres from it, on the other side from the gauge.
+#[tokio::test]
+async fn a_gauge_is_as_far_away_as_it_is_from_whoever_asks() {
+    let uk = uk().await;
+    uk.catch_up(t(FIRST)).await;
+    // The same site in Edinburgh stands for this place in the hills to the south. Great circles worked out in Python.
+    let hills = check(&uk, (55.90, -3.19)).await;
+    assert_eq!(hills.said, check(&uk, EDINBURGH).await.said);
+    let (name, km) = gauge(&hills);
+    assert_eq!(name, "Edinburgh Royal Botanic Garden No 2");
+    assert!((km - 7.88).abs() < 0.01, "{km}");
 }
 
 #[tokio::test]
@@ -201,6 +214,31 @@ async fn late_minutes_settle_a_day() {
     let read = uk.requests();
     let again = |hour: &str| read.iter().filter(|url| url.ends_with(".csv") && url.contains(hour)).count();
     assert_eq!((again("_202612251700_"), again("_202612251600_")), (2, 0));
+}
+
+/// A station that sent nothing all day is late if it was there the day before. The radar must not speak for it yet.
+#[tokio::test]
+async fn a_station_that_is_silent_all_day_is_waited_for() {
+    let uk = uk().await;
+    uk.record(0);
+    for file in uk.files.lock().unwrap().iter_mut() {
+        if file.key.contains(EDINBURGH_GAUGE) && file.key.contains("_20261225") {
+            file.published = t("20261226T0300Z");
+        }
+    }
+    uk.catch_up(t("20261225T0500Z")).await;
+    uk.catch_up(t(FIRST)).await;
+    let edinburgh = check(&uk, EDINBURGH).await;
+    assert_eq!((edinburgh.happened, edinburgh.truth, edinburgh.pending), (None, None, true));
+    assert_eq!(gauges(&uk), (3, 1));
+
+    // The last hour is read for the last time at 19:00.
+    uk.catch_up(t("20261226T1900Z")).await;
+    uk.catch_up(t(CLOSED)).await;
+    let edinburgh = check(&uk, EDINBURGH).await;
+    assert_eq!(edinburgh.happened, Some(true));
+    assert_eq!(gauge(&edinburgh).0, "Edinburgh Royal Botanic Garden No 2");
+    assert_eq!(gauges(&uk), (4, 0));
 }
 
 #[tokio::test]
@@ -323,6 +361,16 @@ async fn a_new_score_replaces_the_old_one_and_drops_days_past_their_date() {
     uk.world.state().blobs.insert(key.to_owned(), serde_json::to_vec(&days).unwrap().into());
     uk.catch_up(t("20261226T0500Z")).await;
     assert_eq!(read().keys().collect::<Vec<_>>(), ["2026-12-12", DAY_ZERO]);
+}
+
+/// Without any stations the region has no score, and the radar's receipts are still worth keeping.
+#[tokio::test]
+async fn receipts_from_radar_alone_are_kept() {
+    let uk = Uk::with_forecast(EVENING_BEFORE).await;
+    uk.catch_up(t("20261226T2000Z")).await;
+    assert_eq!(check(&uk, MANCHESTER).await.happened, Some(true));
+    tidy(&uk).await;
+    assert_eq!(check(&uk, MANCHESTER).await.happened, Some(true));
 }
 
 /// Everything this part writes, apart from what it notes about its own last run.

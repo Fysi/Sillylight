@@ -6,7 +6,8 @@ use crate::{clock, spot};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use serde::{Deserialize, Serialize};
 use sl_core::{
-    Between, Cell, Check, Ports, Probability, RainEvent, Receipts, Result, Truth, UnixTime, time::DAY,
+    Between, Cell, Check, LatLon, Ports, Probability, RainEvent, Receipts, Result, Truth, UnixTime,
+    distance_km, time::DAY,
 };
 use std::collections::BTreeMap;
 
@@ -32,10 +33,30 @@ pub struct Mark {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub happened: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub truth: Option<Truth>,
+    pub witness: Option<Witness>,
     /// There is a gauge, and some of its minutes had not come in.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub waiting: bool,
+}
+
+/// Who says what happened. A gauge's distance depends on who asks, so its position is kept instead.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Witness {
+    Gauge { name: String, place: LatLon },
+    Radar,
+}
+
+impl Witness {
+    #[allow(clippy::cast_possible_truncation, reason = "a distance")]
+    fn seen_from(&self, cell: Cell) -> Truth {
+        match self {
+            Self::Gauge { name, place } => {
+                Truth::Gauge { name: name.clone(), distance_km: distance_km(cell.centre(), *place) as f32 }
+            }
+            Self::Radar => Truth::Radar,
+        }
+    }
 }
 
 /// Days by local date.
@@ -66,14 +87,14 @@ async fn here(ports: &Ports, cell: Cell, now: UnixTime) -> Result<Vec<Check>> {
     let id = site.id.to_string();
     let days: Days = load(ports, &key(shard(&id))).await?.unwrap_or_default();
     let recent = days.iter().filter(|(date, _)| **date >= oldest(now)).rev();
-    Ok(recent.filter_map(|(date, day)| Some(check(date, day, day.sites.get(&id)?, now))).collect())
+    Ok(recent.filter_map(|(date, day)| Some(check(date, day, day.sites.get(&id)?, cell, now))).collect())
 }
 
 fn oldest(now: UnixTime) -> String {
     clock::local_date(now).plus(-score::DAYS * DAY).date()
 }
 
-fn check(date: &str, day: &Day, mark: &Mark, now: UnixTime) -> Check {
+fn check(date: &str, day: &Day, mark: &Mark, cell: Cell, now: UnixTime) -> Check {
     Check {
         date: date.to_owned(),
         window: day.window,
@@ -82,7 +103,7 @@ fn check(date: &str, day: &Day, mark: &Mark, now: UnixTime) -> Check {
         said: mark.said,
         happened: mark.happened,
         pending: mark.waiting && now < day.window.to.plus(score::WAIT),
-        truth: mark.truth.clone(),
+        truth: mark.witness.as_ref().map(|witness| witness.seen_from(cell)),
         replayed: day.replayed,
     }
 }
