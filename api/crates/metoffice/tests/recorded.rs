@@ -277,7 +277,8 @@ fn files_that_are_not_what_we_asked_for_are_refused() {
     let unit = Error::Unsupported { what: "unit" };
     assert_eq!(outcome_of(&celsius, warm.clone(), warm_at), Some(unit));
     let time = Error::Corrupt { what: "valid time" };
-    assert_eq!(outcome_of(&TEMPERATURE, warm, warm_at.plus(HOUR)), Some(time));
+    // The series has room for the hour that the file is really about.
+    assert_eq!(outcome_of(&TEMPERATURE, warm, warm_at.plus(-HOUR)), Some(time));
 
     // The chance of less than an amount, not of more.
     let mut dry = read("spot/rain_chance.nc");

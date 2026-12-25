@@ -342,6 +342,7 @@ async fn the_near_hours_are_refreshed_in_between() {
     load_everything(&world, "all").await;
     let before = forecast(&world).await.unwrap();
     let near = serde_json::json!({ "spot": { "list": "near" } });
+    world.set_now(t("20261225T0958Z"));
     assert!(!planned(&world).await.contains(&near), "the full refresh was this hour's");
     world.set_now(t(NOW));
     let plan = planned(&world).await;
@@ -360,6 +361,18 @@ async fn the_near_hours_are_refreshed_in_between() {
     assert!(after.issued_at > before.issued_at);
     assert_eq!((after.hours.len(), after.hours[0].at), (119, t("20261225T1000Z")), "none lost");
     assert_eq!(after.missing, []);
+}
+
+#[tokio::test]
+async fn a_job_that_waited_leaves_out_the_hours_that_are_over() {
+    let (world, _bucket) = world_at(NOW);
+    let jobs = listed(&world, "all").await;
+    world.advance(3 * HOUR);
+    for param in ESSENTIAL {
+        run(&world, load_of(&jobs, param)).await.unwrap();
+    }
+    let got = forecast(&world).await.unwrap();
+    assert_eq!((got.hours.len(), got.hours[0].at), (117, t("20261225T1300Z")));
 }
 
 #[tokio::test]
