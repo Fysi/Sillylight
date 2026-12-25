@@ -30,11 +30,8 @@ impl RangeSource for Recorded {
             .iter()
             .map(|want| {
                 let holds = |r: &Range<u64>| r.start <= want.start && want.end <= r.end;
-                let (r, bytes) = self
-                    .0
-                    .iter()
-                    .find(|(r, _)| holds(r))
-                    .ok_or_else(|| PatchError::Transport(format!("not recorded: {want:?}")))?;
+                let (r, bytes) =
+                    self.0.iter().find(|(r, _)| holds(r)).unwrap_or_else(|| panic!("not recorded: {want:?}"));
                 let clamp = |v: u64| ((v - r.start) as usize).min(bytes.len());
                 Ok(bytes[clamp(want.start)..clamp(want.end)].to_vec())
             })

@@ -14,6 +14,8 @@ Every file here came from a public source and is republished under its licence. 
 | `api/crates/region-gb/assets/srsp_index.bin` | Our own list of which Scottish scans exist | None needed |
 | `api/crates/region-gb/assets/places.tsv` | [GeoNames](https://www.geonames.org/), by way of `cities500.json` in the `geonamescache` 3.0.2 package. Sorted, shortened and given longer names where one could mean several places, by `api/scripts/places.py` | GeoNames, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `api/crates/region-gb/assets/places_mask.bin` | [Natural Earth](https://www.naturalearthdata.com/) 1:10m countries, turned into a coarse mask by `api/scripts/places.py` | Public domain. Made with Natural Earth |
+| `api/crates/region-gb/src/lidar/england_index.bin` | Our own list of which Environment Agency 5 km squares exist and the years they were flown, from the Agency's survey catalogue | None needed |
+| `api/crates/region-gb/tests/fixtures/glo30_arthurs_seat.tif` | Copernicus DEM GLO-30, cut to 4 km around Holyrood Park | Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved |
 
 `synthetic_wn3.json` is invented. No real WeatherNext 3 value is in this repo, and none may be added.
 
