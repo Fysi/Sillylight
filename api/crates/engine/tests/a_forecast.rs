@@ -159,6 +159,30 @@ fn hours_of_likely_rain_are_not_showers_because_the_start_is_vague() {
     assert_eq!(with_a_break, Say::Showers { window: hours(NOON, 2, 11), chance: pct(90) });
 }
 
+/// As on Cairngorm on 26 December 2026: no version of the forecast was above freezing, and every wet hour was as
+/// likely to bring snow.
+#[test]
+fn snow_is_not_told_again_as_rain() {
+    let told = |rain_first: bool, snow: f64| {
+        let brief = brief_with(NOON, |near| {
+            change(near, 4..9, |h| (h.rain, h.snow) = (hourly(0.8), chance(snow)));
+            near.windows.push(window(at(NOON).plus(4 * HOUR), 3, 0.9));
+            if rain_first {
+                change(near, 2..4, |h| h.rain = hourly(0.8));
+            }
+        });
+        std::iter::once(brief.headline).chain(brief.beside).collect::<Vec<_>>()
+    };
+    let snow = |percent| Say::Snow { window: hours(NOON, 4, 9), chance: pct(percent) };
+    let rain = |from, percent| Say::RainLikely { starts: hours(NOON, from, from + 2), chance: pct(percent) };
+    let only_snow = told(false, 0.8);
+    assert_eq!(only_snow[0], snow(80));
+    assert!(matches!(only_snow[1..], [Say::Temperatures { .. }]), "{only_snow:?}");
+    assert_eq!(told(true, 0.8)[..2], [snow(80), rain(1, 80)], "it rains before it snows");
+    // Half of the time it is rain or sleet.
+    assert_eq!(told(false, 0.4)[..2], [snow(40), rain(3, 90)]);
+}
+
 #[test]
 fn a_likely_night_is_never_called_possible() {
     // As at 57.05, -3.04 on 25 December 2026: no waking hour is likely to be wet, but the night they follow is.

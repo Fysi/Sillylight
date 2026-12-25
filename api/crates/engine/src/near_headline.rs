@@ -2,14 +2,15 @@
 
 use crate::{
     Scene,
-    near_dangers::{Danger, Dangers, Met},
+    near_dangers::{CAUTIOUS, Danger, Dangers, Met},
     near_days::whole_degrees,
     near_hours::{Slot, ahead, local_day, runs},
     near_rain::{Odds, Rain, shown},
     voice::warning_in_force,
 };
 use sl_core::{
-    Between, Chance, ChanceOf, Hour, Input, Mood, NearForecast, Say, UnixTime, Warnings, time::HOUR,
+    Between, Chance, ChanceOf, Hour, Input, Mood, NearForecast, Probability, RainEvent, Say, UnixTime,
+    Warnings, time::HOUR,
 };
 use std::{
     collections::HashSet,
@@ -35,6 +36,8 @@ const STEADY_H: usize = 3;
 const STEADY: u8 = 75;
 /// Fewer waking hours than this are not "all day".
 const ALL_DAY_H: usize = 6;
+/// What the chance of any measurable snow in an hour is held against.
+const MEASURABLE: RainEvent = RainEvent { min_mm_e2: 10, period_h: 1 };
 /// A danger less likely than this gives way to other dangers and to rain that is likely, and stands beside them.
 const SLIM: f64 = 0.30;
 
@@ -296,7 +299,8 @@ impl<'a> RainLead<'a> {
     /// The shortest published window that is this likely to be wet, and the wettest of those.
     fn window_above(&self, limit: u8, counts: impl Fn(usize) -> bool) -> Option<Lead> {
         let inside = self.rain.windows_inside(&self.look);
-        let likely = inside.filter(|(hours, odds)| shown(odds.chance) > limit && hours.clone().all(&counts));
+        let counts = |hour| counts(hour) && !self.is_only_snow(hour);
+        let likely = inside.filter(|(hours, odds)| shown(odds.chance) > limit && hours.clone().all(counts));
         let best = likely.reduce(|a, b| {
             let is_better = b.0.len() < a.0.len() || b.0.len() == a.0.len() && b.1.chance > a.1.chance;
             if is_better { b } else { a }
@@ -326,7 +330,18 @@ impl<'a> RainLead<'a> {
     }
 
     fn is_above(&self, limit: u8, hour: usize) -> bool {
-        self.rain.in_hour(hour).is_some_and(|p| shown(p) > limit)
+        self.rain.in_hour(hour).is_some_and(|p| shown(p) > limit) && !self.is_only_snow(hour)
+    }
+
+    /// The chance of rain counts snow as the water in it. Where hardly any of it could fall as anything else, the
+    /// sentence about the snow says it all.
+    fn is_only_snow(&self, hour: usize) -> bool {
+        let known = |hour: &Hour| Some((hour.rain.as_ref()?.chance_of(MEASURABLE)?, hour.snow?));
+        let odds = self.slots.get(hour).and_then(|slot| slot.hour).and_then(known);
+        let is_not_snow = |all: Probability, snow: Probability| Probability::clamped(all.get() - snow.get());
+        odds.is_some_and(|(all, snow)| {
+            snow.get() >= CAUTIOUS && is_not_snow(all, snow).is_some_and(|p| shown(p) <= POSSIBLE)
+        })
     }
 
     /// The first hour with the highest chance.

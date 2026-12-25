@@ -17,7 +17,7 @@ use sl_core::{
 /// How far ahead a hazard sets the mood.
 const HAZARD_HOURS: usize = 24;
 /// "1 in 10 or more", for limits given as an amount.
-const CAUTIOUS: f64 = 0.10;
+pub const CAUTIOUS: f64 = 0.10;
 /// Dangers of one kind this many hours apart are one stretch. Our judgement.
 const GAP_H: usize = 2;
 
