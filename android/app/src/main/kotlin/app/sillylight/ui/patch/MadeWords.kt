@@ -83,8 +83,9 @@ fun MadeWords(state: PatchState.Made, said: GardenDay?, doors: PatchDoors) {
     if (state.sun != null && today != null) Dates(state, state.sun, today, doors.show)
 
     // With the reason at the top when there is nothing newer, and only the age at the bottom when all is well.
-    val isInTrouble = day !is Screen.Shown || (day as? Screen.Stale)?.error != null
-    val isOutdated = state.skylines == null || ((day as? Screen.Failed)?.error as? ApiError.Refused)?.code == ProblemCode.PatchOutdated
+    val error = (day as? Screen.Stale)?.error ?: (day as? Screen.Failed)?.error
+    val isInTrouble = day !is Screen.Shown || error != null
+    val isOutdated = state.skylines == null || (error as? ApiError.Refused)?.code == ProblemCode.PatchOutdated
     when {
         isOutdated -> Outdated(doors.makeAgain)
         isInTrouble -> ScreenState(day, doors.retry) { Lines(it, said, today) }
@@ -108,7 +109,7 @@ fun MadeWords(state: PatchState.Made, said: GardenDay?, doors: PatchDoors) {
         stringResource(R.string.patch_survey, state.patch.survey.name, state.patch.survey.flown) + " " + stringResource(R.string.patch_exactness),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Changes(isOutdated, doors)
+    Changes(doors)
 
     if (day is Screen.Shown) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
@@ -249,11 +250,10 @@ private fun Outdated(onMakeAgain: () -> Unit) = Column(verticalArrangement = Arr
 }
 
 @Composable
-private fun Changes(isOutdated: Boolean, doors: PatchDoors) {
+private fun Changes(doors: PatchDoors) {
     var asking by remember { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(doors.move, shapes = ButtonDefaults.shapes()) { Named(R.drawable.ic_patch_move, stringResource(R.string.patch_move)) }
-        if (!isOutdated) FilledTonalButton(doors.makeAgain, shapes = ButtonDefaults.shapes()) { Named(R.drawable.ic_patch_again, stringResource(R.string.patch_make_again)) }
         TextButton({ asking = true }, shapes = ButtonDefaults.shapes()) { Named(R.drawable.ic_patch_delete, stringResource(R.string.patch_forget)) }
     }
     if (asking) {

@@ -26,6 +26,7 @@ import app.sillylight.core.api.Input
 import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Place
 import app.sillylight.core.api.PlaceKind
+import app.sillylight.core.api.ProblemCode
 import app.sillylight.core.api.Season
 import app.sillylight.core.api.StandingOn
 import app.sillylight.core.load.Screen
@@ -343,6 +344,20 @@ class PatchTest {
         show(Greenwich.made().copy(skylines = null, picture = PatchState.Picture.Asking, sun = null, day = Screen.Loading))
         tap("Make it again")
         assertEquals(listOf("make again"), heard)
+    }
+
+    /** The day after the server got a new version, when the phone still has what the old one said. */
+    @Test fun `yesterday's answer does not hide that the patch is too old`() {
+        val tooOld = ApiError.Refused(ProblemCode.PatchOutdated, null, null, null)
+        show(Greenwich.made().copy(day = stale(Greenwich.december, age = 1.days, error = tooOld)))
+        compose.onAllNodesWithText("Try again").assertCountEquals(0)
+        tap("Make it again")
+        assertEquals(listOf("make again"), heard)
+    }
+
+    @Test fun `a patch that works is not made again for nothing`() {
+        show(Greenwich.made())
+        compose.onAllNodesWithText("Make it again").assertCountEquals(0)
     }
 
     @Test fun `deleting asks first`() {
