@@ -15,26 +15,32 @@ use std::{
 };
 
 pub const GREENWICH_SITE: &str = "00352533";
+/// The summit. It has rain, snow and fog in the recorded files.
+pub const BEN_NEVIS_SITE: &str = "00350377";
 /// When the recorded listings end.
 pub const NOW: &str = "20261225T1045Z";
 
 type Answer = Result<HttpReply, Fault>;
 type Trouble = Box<dyn Fn(&str) -> Option<Answer> + Send>;
+type Shared<T> = Arc<Mutex<T>>;
 
 pub fn fixture(name: &str) -> Vec<u8> {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../metoffice/fixtures/");
     std::fs::read(format!("{root}{name}")).unwrap()
 }
 
-/// What h5py read from the recorded files at Greenwich: level (percentile, or threshold in metres) and value.
 pub fn at_greenwich(file: &str) -> Vec<(f64, f64)> {
+    at_site(GREENWICH_SITE, file)
+}
+
+/// What h5py read from the recorded files: level (percentile, or threshold in metres) and value.
+pub fn at_site(site: &str, file: &str) -> Vec<(f64, f64)> {
     let index: serde_json::Value = serde_json::from_slice(&fixture("spot/index.json")).unwrap();
     let entry = index.as_array().unwrap().iter().find(|f| f["file"] == file).unwrap();
     let numbers = |v: &serde_json::Value| -> Vec<f64> {
         v.as_array().unwrap().iter().map(|n| n.as_f64().unwrap()).collect()
     };
-    let (axis, values) =
-        (numbers(&entry["expected"]["axis"]), numbers(&entry["expected"]["values"][GREENWICH_SITE]));
+    let (axis, values) = (numbers(&entry["expected"]["axis"]), numbers(&entry["expected"]["values"][site]));
     if axis.is_empty() { vec![(0.0, values[0])] } else { axis.into_iter().zip(values).collect() }
 }
 
@@ -75,26 +81,46 @@ struct Listed {
 }
 
 pub struct Bucket {
-    trouble: Arc<Mutex<Trouble>>,
+    trouble: Shared<Trouble>,
+    clock: Shared<UnixTime>,
+    renamed: Shared<Option<(&'static str, &'static str)>>,
 }
 
 impl Bucket {
     /// Answers every request to the two buckets.
     pub fn open(world: &World) -> Self {
         let (listing, templates) = (listing(), templates());
-        let trouble: Arc<Mutex<Trouble>> = Arc::new(Mutex::new(Box::new(|_| None)));
-        let ask = Arc::clone(&trouble);
+        let bucket = Self {
+            trouble: Arc::new(Mutex::new(Box::new(|_| None))),
+            clock: Arc::new(Mutex::new(UnixTime(i64::MAX))),
+            renamed: Shared::default(),
+        };
+        let ask = Arc::clone(&bucket.trouble);
+        let (clock, renamed) = (Arc::clone(&bucket.clock), Arc::clone(&bucket.renamed));
         world.on("https://met-office-uk-spot-", move |request| {
             if let Some(answer) = ask.lock().unwrap()(&request.url) {
                 return answer;
             }
             let path = request.url.split_once(".com/").unwrap().1;
             match path.split_once("&prefix=") {
-                Some((_, prefix)) => Ok(reply(200, list(&listing, &prefix.replace("%2F", "/")))),
-                None => Ok(file(&templates, path)),
+                Some((_, prefix)) => {
+                    let by = *clock.lock().unwrap();
+                    Ok(reply(200, list(&listing, &prefix.replace("%2F", "/"), by)))
+                }
+                None => Ok(reply(200, rename(file(&templates, path), *renamed.lock().unwrap()))),
             }
         });
-        Self { trouble }
+        bucket
+    }
+
+    /// Lists only what had been published by then. Without this, everything recorded is there.
+    pub fn as_it_was_at(&self, now: UnixTime) {
+        *self.clock.lock().unwrap() = now;
+    }
+
+    /// From now on every file has a site under another ID.
+    pub fn rename_site(&self, old: &'static str, new: &'static str) {
+        *self.renamed.lock().unwrap() = Some((old, new));
     }
 
     /// From now on, `answer` gets to see every URL first.
@@ -124,14 +150,15 @@ fn listing() -> HashMap<(String, String), Vec<Listed>> {
 }
 
 /// `prefix` looks like `uk-spot-percentiles/2026/12/25/T0930Z/`.
-fn list(listing: &HashMap<(String, String), Vec<Listed>>, prefix: &str) -> String {
+fn list(listing: &HashMap<(String, String), Vec<Listed>>, prefix: &str, by: UnixTime) -> String {
     let [folder, year, month, day, time, ""] = prefix.split('/').collect::<Vec<_>>()[..] else {
         panic!("{prefix}")
     };
     let product = folder.strip_prefix("uk-spot-").unwrap();
     let base = format!("{year}{month}{day}{time}");
     let mut xml = String::from("<ListBucketResult>");
-    for l in listing.get(&(product.to_owned(), base.clone())).into_iter().flatten() {
+    let files = listing.get(&(product.to_owned(), base.clone())).into_iter().flatten();
+    for l in files.filter(|l| l.published <= by) {
         let published = l.published.rfc3339().replace('Z', ".000Z");
         for valid in &l.valid {
             let key = format!("{prefix}{}-B{base}-{}.nc", valid.stamp(), l.param);
@@ -155,11 +182,19 @@ fn templates() -> BTreeMap<(String, String), Template> {
 }
 
 /// `path` looks like `uk-spot-percentiles/2026/12/25/T0930Z/20261227T1200Z-B20261225T0930Z-uv_index.nc`.
-fn file(templates: &BTreeMap<(String, String), Template>, path: &str) -> HttpReply {
+fn file(templates: &BTreeMap<(String, String), Template>, path: &str) -> Vec<u8> {
     let (product, name) = (path.split('/').next().unwrap(), path.rsplit('/').next().unwrap());
     let (valid, rest) = name.strip_suffix(".nc").unwrap().split_once("-B").unwrap();
     let (base, param) = rest.split_once('-').unwrap();
     let key = (product.strip_prefix("uk-spot-").unwrap().to_owned(), param.to_owned());
     let (valid, base) = (UnixTime::parse(valid).unwrap(), UnixTime::parse(base).unwrap());
-    reply(200, templates[&key].at(valid, base))
+    templates[&key].at(valid, base)
+}
+
+fn rename(mut bytes: Vec<u8>, site: Option<(&str, &str)>) -> Vec<u8> {
+    if let Some((old, new)) = site {
+        let at = bytes.windows(8).position(|id| id == old.as_bytes()).unwrap();
+        bytes[at..at + 8].copy_from_slice(new.as_bytes());
+    }
+    bytes
 }

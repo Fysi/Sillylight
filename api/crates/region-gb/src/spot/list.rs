@@ -12,6 +12,9 @@ use sl_metoffice::{
 /// The Workers platform allows six connections at a time.
 const PARALLEL: usize = 6;
 
+/// The last two hours of a period can be missing until the first files of this clock hour are out.
+const NOT_OUT_YET: usize = 2;
+
 /// How much of the forecast a refresh covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,7 +57,7 @@ pub async fn list(ports: &Ports, reach: Reach, now: UnixTime) -> Result<()> {
         let wanted = spec.valid_times(now.hour_floor()).take(hours);
         let files = newest.files(spec.product, spec.param, wanted);
         found += files.len();
-        if files.len() < hours {
+        if files.len() + NOT_OUT_YET < hours {
             ports.telemetry.fault("gb.spot.short", &upstream(Fault::Incomplete(spec.param)));
         }
         if !files.is_empty() {

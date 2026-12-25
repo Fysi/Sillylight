@@ -11,7 +11,7 @@ use sl_core::{
 };
 use sl_region_gb::Gb;
 use sl_testkit::{World, reply};
-use spot_bucket::{Bucket, GREENWICH_SITE, NOW, at_greenwich, fixture};
+use spot_bucket::{BEN_NEVIS_SITE, Bucket, GREENWICH_SITE, NOW, at_greenwich, at_site, fixture};
 
 /// The Royal Observatory.
 fn greenwich() -> Cell {
@@ -80,7 +80,15 @@ async fn load_essentials(world: &World) {
 }
 
 async fn forecast(world: &World) -> Result<NearForecast> {
-    Gb::default().forecast(&world.ports(), greenwich(), t_now(world)).await
+    forecast_at(world, greenwich()).await
+}
+
+async fn forecast_at(world: &World, cell: Cell) -> Result<NearForecast> {
+    Gb::default().forecast(&world.ports(), cell, t_now(world)).await
+}
+
+fn too_old() -> Error {
+    Error::upstream("met-office-spot", Fault::Incomplete("the stored forecast is too old"))
 }
 
 fn downloads(world: &World) -> Vec<HttpRequest> {
@@ -163,17 +171,69 @@ async fn a_full_refresh_becomes_a_forecast() {
     world.assert_no_strays();
 }
 
+/// Greenwich was dry, so rain, snow and fog are checked where they were.
+#[tokio::test]
+async fn a_wet_summit_gets_its_own_rain_and_snow() {
+    let (world, _bucket) = world_at(NOW);
+    load_everything(&world, "all").await;
+    let ben_nevis = Cell::containing(LatLon { lat: 56.7969, lon: -5.0036 });
+    let got = forecast_at(&world, ben_nevis).await.unwrap();
+    assert_eq!(got.site.id, BEN_NEVIS_SITE);
+    let wanted = |file, level: f64| {
+        let values = at_site(BEN_NEVIS_SITE, file);
+        values.iter().find(|(l, _)| (l - level).abs() <= level * 1e-4).unwrap().1
+    };
+    let hour = &got.hours[0];
+    let curve = hour.rain.as_ref().unwrap().curve();
+    assert_eq!(curve.len(), 8);
+    for (mm, p) in curve {
+        close(*p, wanted("rain_chance.nc", f64::from(*mm) / 1000.0), 1e-4);
+    }
+    // 0.2 mm is two thirds of the way from 0.1 to 0.25.
+    let two_tenths = (wanted("rain_chance.nc", 0.0001) + 2.0 * wanted("rain_chance.nc", 0.00025)) / 3.0;
+    assert!((hour.rain_chance().unwrap().get() - two_tenths).abs() < 1e-4);
+    assert!((hour.snow.unwrap().get() - wanted("snow.nc", 0.0001)).abs() < 1e-4);
+    assert_eq!(hour.lightning.unwrap().get(), 0.0);
+    assert!(wanted("humidity.nc", 90.0) > 1.0);
+    assert_eq!(hour.humidity.unwrap().p90, 1.0);
+}
+
 #[tokio::test]
 async fn a_period_is_filed_under_its_start() {
     let (world, bucket) = world_at(NOW);
-    let jobs = listed(&world, "all").await;
-    run(&world, load_of(&jobs, ESSENTIAL[0])).await.unwrap();
-    // The file valid at 14:00 covers 13:00 to 14:00. Without it, 13:00 has no rain odds, and 14:00 does.
+    // The files valid at 14:00 cover the time up to then, or are about that moment.
+    let two = t("20261225T1400Z");
     bucket.trouble(|url| url.contains("/20261225T1400Z-B").then(|| Ok(reply(404, ""))));
-    assert!(run(&world, load_of(&jobs, ESSENTIAL[1])).await.is_err());
+    for job in listed(&world, "all").await {
+        // The windows of 6 hours and more end later.
+        let _ = run(&world, job).await;
+    }
     let got = forecast(&world).await.unwrap();
-    let dry: Vec<_> = got.hours.iter().filter(|h| h.rain.is_none()).map(|h| h.at).collect();
-    assert_eq!(dry, [t("20261225T1300Z")]);
+    let lacking = |has: fn(&Hour) -> bool| -> Vec<UnixTime> {
+        got.hours.iter().filter(|h| !has(h)).map(|h| h.at).collect()
+    };
+    let periods: [fn(&Hour) -> bool; 4] =
+        [|h| h.rain.is_some(), |h| h.gust_ms.is_some(), |h| h.snow.is_some(), |h| h.lightning.is_some()];
+    for has in periods {
+        assert_eq!(lacking(has), [two.plus(-HOUR)]);
+    }
+    let moments: [fn(&Hour) -> bool; 10] = [
+        |h| h.temp_c.is_some(),
+        |h| h.feels_c.is_some(),
+        |h| h.wind_ms.is_some(),
+        |h| h.wind_from_deg.is_some(),
+        |h| h.humidity.is_some(),
+        |h| h.cloud.is_some(),
+        |h| h.low_cloud.is_some(),
+        |h| h.visibility_m.is_some(),
+        |h| h.pressure_hpa.is_some(),
+        |h| h.uv.is_some(),
+    ];
+    for has in moments {
+        assert_eq!(lacking(has), [two]);
+    }
+    let three_hours = |to| got.windows.iter().filter(|w| w.odds.period_h == 3 && w.window.to == to).count();
+    assert_eq!((three_hours(two), three_hours(two.plus(HOUR))), (0, 1));
     assert!(got.missing.contains(&Input::Rain), "one gap in the first day is worth saying");
 }
 
@@ -210,13 +270,18 @@ async fn an_outage_never_replaces_a_better_forecast() {
 
 /// MUST FIX 2: a look-back of 3 hours found 2 of 120 UV files, and nobody noticed.
 #[tokio::test]
-async fn eight_hours_of_lists_hold_every_hour_all_day() {
+async fn eight_hours_of_lists_are_enough_all_day() {
     for hour in 0..11 {
-        let (world, _bucket) = world_at(NOW);
-        world.set_now(t(NOW).plus(-hour * HOUR));
-        let jobs = listed(&world, "all").await;
-        assert_eq!(jobs.len(), 18);
-        assert_eq!(world.state().faults, [], "{hour} hours earlier");
+        // The cron asks at the start of the hour, when that hour's own files are not out yet.
+        for minute in [2, 45] {
+            let now = t("20261225T1000Z").plus(minute * MINUTE - hour * HOUR);
+            let (world, bucket) = world_at(NOW);
+            world.set_now(now);
+            bucket.as_it_was_at(now);
+            let jobs = listed(&world, "all").await;
+            assert_eq!(jobs.len(), 18);
+            assert_eq!(world.state().faults, [], "{}", now.stamp());
+        }
     }
 }
 
@@ -300,8 +365,8 @@ async fn the_near_hours_are_refreshed_in_between() {
 #[tokio::test]
 async fn old_or_absent_forecasts_are_errors() {
     let (world, _bucket) = world_at(NOW);
-    let error = |what| Err(Error::upstream("met-office-spot", Fault::Incomplete(what)));
-    assert_eq!(forecast(&world).await, error("nothing loaded yet"));
+    let nothing = Error::upstream("met-office-spot", Fault::Incomplete("nothing loaded yet"));
+    assert_eq!(forecast(&world).await, Err(nothing));
     load_essentials(&world).await;
     let got = forecast(&world).await.unwrap();
     assert!(got.missing.contains(&Input::Uv) && !got.missing.contains(&Input::Temperature));
@@ -309,7 +374,7 @@ async fn old_or_absent_forecasts_are_errors() {
     world.set_now(t(NOW).plus(9 * HOUR));
     assert!(forecast(&world).await.is_ok());
     world.set_now(t("20261225T2300Z"));
-    assert_eq!(forecast(&world).await, error("the stored forecast is too old"));
+    assert_eq!(forecast(&world).await, Err(too_old()));
 
     world.set_now(t(NOW));
     world.state().db_down = true;
@@ -389,4 +454,46 @@ async fn a_new_list_of_sites_replaces_the_old_only_when_complete() {
     let error = run(&world, job).await.unwrap_err();
     assert_eq!(error, Error::upstream("met-office-spot", Fault::Incomplete("fewer hours than are stored")));
     assert_eq!(forecast(&world).await.unwrap().hours.len(), 117);
+}
+
+async fn tidy(world: &World) {
+    world.state().db.states.remove("gb.spot.done.tidy");
+    run(world, serde_json::json!({ "spot": "tidy" })).await.unwrap();
+}
+
+fn site_lists(world: &World) -> usize {
+    world.state().blobs.keys().filter(|k| k.starts_with("gb/spot/sites/")).count()
+}
+
+/// The Met Office's own description says 7,213 sites in April 2026. In December there were 8,667.
+#[tokio::test]
+async fn a_new_list_of_sites_is_taken_over_one_parameter_at_a_time() {
+    let (world, bucket) = world_at("20261225T0745Z");
+    load_essentials(&world).await;
+    bucket.rename_site(GREENWICH_SITE, "00399999");
+    world.set_now(t(NOW));
+    let jobs = listed(&world, "all").await;
+
+    run(&world, load_of(&jobs, ESSENTIAL[1])).await.unwrap();
+    tidy(&world).await;
+    assert_eq!(site_lists(&world), 2, "both are in use");
+    assert_eq!(forecast(&world).await, Err(too_old()), "rain has no such site any more");
+
+    run(&world, load_of(&jobs, ESSENTIAL[0])).await.unwrap();
+    tidy(&world).await;
+    assert_eq!(site_lists(&world), 1);
+    let got = forecast(&world).await.unwrap();
+    assert_eq!((got.site.id.as_str(), got.hours.len()), ("00399999", 120));
+    spread(got.hours[0].temp_c, "temperature.nc", |k| k - 273.15, 0.011);
+}
+
+#[tokio::test]
+async fn a_lost_list_of_sites_comes_back_with_the_next_refresh() {
+    let (world, _bucket) = world_at("20261225T0745Z");
+    load_essentials(&world).await;
+    world.state().blobs.retain(|key, _| !key.starts_with("gb/spot/sites/"));
+    assert!(forecast(&world).await.is_err());
+    world.set_now(t(NOW));
+    load_essentials(&world).await;
+    assert_eq!(forecast(&world).await.unwrap().hours.len(), 120);
 }

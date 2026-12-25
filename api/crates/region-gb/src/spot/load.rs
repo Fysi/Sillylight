@@ -65,13 +65,12 @@ async fn renew(
     now: UnixTime,
 ) -> Result<Series> {
     let sites = site_list(ports, spec, files).await?;
-    match old {
-        Some(series) if series.header().site_table == sites.fingerprint() => Ok(series),
-        _ => {
-            store::keep_sites(ports, &sites).await?;
-            Ok(Series::empty(spec, &sites, first, spec.hours(), now))
-        }
-    }
+    // Every time, so that a lost list comes back.
+    store::keep_sites(ports, &sites).await?;
+    Ok(match old {
+        Some(series) if series.header().site_table == sites.fingerprint() => series,
+        _ => Series::empty(spec, &sites, first, spec.hours(), now),
+    })
 }
 
 /// From the first file that can be read. After three failures the bucket is probably down.
