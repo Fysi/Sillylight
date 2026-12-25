@@ -29,7 +29,7 @@ fun exampleGarden(): Scan {
         for ((right, down, radius, height) in TREES) {
             val away = hypot(x - right, y - down) / radius
             // Lumps from a few sines, so that it is the same tree every time.
-            val lumps = 0.7 * sin(x * 3.1 + y * 1.7) + 0.6 * sin(y * 4.3 - x * 2.3)
+            val lumps = 0.5 * sin(x * 1.9 + y * 0.8) + 0.4 * sin(y * 2.3 - x * 1.1) + 0.3 * sin(x * 2.9 - y * 1.3)
             if (away < 1) top = max(top, height * (0.35 + 0.65 * sqrt(1 - away * away)) + lumps)
         }
         top.toFloat()

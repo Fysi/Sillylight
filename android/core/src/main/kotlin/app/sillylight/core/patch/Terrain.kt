@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * A scan made ready to be drawn: smaller cells, and everything about them that stays the same while the sun moves.
  * Making one takes a few dozen shadow sweeps, so it belongs on a background thread.
  */
-class Terrain internal constructor(scan: Scan) {
+class Terrain(scan: Scan) {
     private val by = (scan.surface.cellM / DRAWN_CELL_M).roundToInt().coerceIn(1, 4)
 
     /** The scan of a lawn is noise of a few centimetres, which a low sun would turn into a ploughed field. */

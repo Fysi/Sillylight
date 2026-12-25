@@ -1,18 +1,142 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="patch_about">Drop a pin on your garden, balcony or yard and see when the sun reaches it.</string>
+    <!-- Before there is a pin -->
+    <string name="patch_title">Find your garden</string>
+    <string name="patch_about">Or a yard, a balcony, a bench. We look it up on a laser scan and work out when the sun gets there.</string>
+    <string name="patch_start_from">Start from %1$s</string>
+    <string name="patch_find">Find it by postcode</string>
+    <string name="patch_find_other">Find another postcode</string>
+    <string name="patch_locate">Use my exact position</string>
+    <string name="patch_open_settings">Open settings</string>
     <string name="patch_example">Try it on the Royal Observatory</string>
-    <string name="patch_making">Working out the sky from here</string>
-    <string name="patch_preparing">The laser scan of this area is on its way. We will keep asking while this is open.</string>
-    <string name="patch_not_covered">There is no laser scan we can use here.</string>
+    <string name="patch_private">Your pin goes to our server to make the picture and the answer, and is not kept there. It stays on this phone, out of backups, until you delete it.</string>
+    <string name="patch_invented">An invented garden on a day in March. Drag across it to move the sun.</string>
+    <string name="patch_invented_described">A model of a row of houses with gardens, fences and trees, and the shade that they throw. The garden is invented.</string>
+    <string name="patch_locating">Looking for this phone</string>
+    <string name="patch_not_allowed">This app may not use your exact position. You can allow it in the phone\'s settings, or start from a postcode.</string>
+    <string name="patch_switched_off">Location is switched off on this phone. Switch it on, or start from a postcode.</string>
+    <string name="patch_not_found">The phone could not tell where it is, which is normal indoors. Try again by a window, or start from a postcode.</string>
+
+    <!-- Waiting -->
+    <string name="patch_fetching">Fetching the laser scan</string>
+    <string name="patch_making">Looking up from your spot</string>
+    <string name="patch_making_how">From 25 points, in 720 directions each, to see what is in the way of the sun.</string>
+    <string name="patch_fetching_how">A plane flew over with a laser and measured the height of everything below, about once every metre.</string>
+    <string name="patch_preparing">Our server is getting the scan of this area for the first time. That takes from half a minute to a few minutes.</string>
+    <string name="patch_busy">The people who publish the scans only let us ask so often, so we have to wait our turn.</string>
+    <string name="patch_leave">You can leave and come back. Your pin stays on this phone.</string>
+    <plurals name="patch_ask_seconds">
+        <item quantity="one">We ask again in %d second.</item>
+        <item quantity="other">We ask again in %d seconds.</item>
+    </plurals>
+    <plurals name="patch_ask_minutes">
+        <item quantity="one">We ask again in %d minute.</item>
+        <item quantity="other">We ask again in %d minutes.</item>
+    </plurals>
+    <string name="patch_drawing">This is a drawing, not your garden.</string>
+    <string name="patch_keep_old">Keep the old patch</string>
+    <string name="patch_start_again">Start again</string>
+    <string name="patch_not_covered">There is no laser scan here</string>
+    <string name="patch_not_covered_why">The scans that we may use cover England and parts of Scotland. Wales, Northern Ireland, Orkney and the sea are not in them.</string>
+    <string name="patch_not_covered_still">The forecast, the questions and your moments work here all the same. Only shade needs a scan.</string>
+    <string name="patch_another_spot">Try another spot</string>
+
+    <!-- Placing the pin -->
+    <string name="patch_place_title">Put the cross on your spot</string>
+    <plurals name="patch_located_within">
+        <item quantity="one">Your phone put it within about %d metre.</item>
+        <item quantity="other">Your phone put it within about %d metres.</item>
+    </plurals>
+    <string name="patch_plan_described">The area from above, north at the top. Your spot is under the cross in the middle.</string>
+    <string name="patch_plan_light">The light is that of a summer morning.</string>
+    <string name="patch_under_ground">Under the cross: the ground.</string>
+    <string name="patch_under_low">Under the cross: something %1$s high.</string>
+    <string name="patch_under_roof">Under the cross: a roof, %1$s up.</string>
+    <string name="patch_under_tree">Under the cross: a tree or something as rough, %1$s up.</string>
+    <string name="patch_under_hole">Under the cross: a hole in the scan.</string>
+    <string name="patch_nearest_roof">Nearest roof: %1$s.</string>
+    <string name="patch_nearest_tree">Nearest tree: %1$s.</string>
+    <string name="patch_nudge_north">Half a metre north</string>
+    <string name="patch_nudge_south">Half a metre south</string>
+    <string name="patch_nudge_east">Half a metre east</string>
+    <string name="patch_nudge_west">Half a metre west</string>
+    <string name="patch_nudges">half a metre at a time</string>
+    <string name="patch_closer">Closer</string>
+    <string name="patch_further">Further away</string>
+    <string name="patch_confirm">This is the spot</string>
+    <string name="patch_more_asking">The next piece of the scan is on its way.</string>
+    <string name="patch_more_not_there">The scan ends here.</string>
+    <string name="patch_more_failed">The next piece of the scan did not come. Move the cross to try again.</string>
+
+    <!-- The sun and the clock -->
+    <string name="patch_dial">Time of day</string>
+    <string name="patch_dial_about">the sun over your skyline</string>
+    <string name="patch_see_it">See it on %1$s</string>
+    <string name="patch_play">Play the day</string>
+    <string name="patch_stop">Stop</string>
+    <string name="patch_lit_all">In the sun</string>
+    <string name="patch_lit_most">Mostly in the sun</string>
+    <string name="patch_lit_some">Mostly in the shade</string>
+    <string name="patch_lit_none">In the shade</string>
+    <string name="patch_sun_down">The sun is down</string>
+    <string name="patch_sun_up">Sun %1$d° up in the %2$s</string>
+    <string name="patch_outside">Something beyond this picture is in the way</string>
+    <string name="patch_clear_chance">%1$d%% chance of a clear sky then</string>
+    <string name="patch_today">Today</string>
+    <string name="patch_shortest">Shortest day</string>
+    <string name="patch_longest">Longest day</string>
+    <string name="patch_pick_day">Another day</string>
+    <string name="patch_pick">Show it</string>
+
+    <!-- What it says -->
+    <string name="patch_model_described">A model of your spot, seen from the south.</string>
+    <string name="patch_model_seat">The best place for a chair is marked, %1$s of the pin.</string>
+    <string name="patch_skyline">The skyline is highest in the %1$s, %2$d° up.</string>
+    <string name="patch_picture_asking">The picture is on its way.</string>
+    <string name="patch_picture_missing">The picture did not come. The answers below work without it.</string>
+    <string name="patch_seat">Put the chair %1$s of the pin</string>
+    <string name="patch_seat_middle">Put the chair on the pin</string>
+    <string name="patch_seat_sun">%1$s of sun there in all, if the sky is clear</string>
+    <string name="patch_hours_of_sun">of sun on most of the patch, if the sky is clear</string>
+    <string name="patch_open_sky">of the sky is open above the pin</string>
+    <string name="patch_best_chance">chance of a clear sky at %1$s, the best hour left</string>
+    <string name="patch_no_sun">No sun</string>
+    <string name="patch_hours_minutes">%1$d h %2$d min</string>
+    <string name="patch_hours">%1$d h</string>
+    <string name="patch_minutes">%1$d min</string>
+    <string name="patch_from_to">%1$s to %2$s</string>
+    <string name="patch_gaps">The scan covers %1$d%% of the view from here</string>
+    <string name="patch_overhead">Where will you sit?</string>
+    <string name="patch_under_it">On the ground, under it</string>
+    <string name="patch_on_top">On top, on the roof or terrace</string>
+    <string name="patch_exactness">All of this is about a circle five metres across. The scan cannot tell one paving stone from the next.</string>
+    <string name="patch_survey">Scan: %1$s, flown %2$s. What was built, planted or cut down since is not in it.</string>
+    <string name="patch_on_now">Ask Now about your patch</string>
+    <string name="patch_move">Move the pin</string>
     <string name="patch_make_again">Make it again</string>
     <string name="patch_forget">Delete this patch</string>
-    <string name="patch_survey">Scan: %1$s, flown %2$s.</string>
-    <string name="patch_open_sky">Open sky from the middle: %1$.0f%%.</string>
-    <string name="patch_sun">%1$s, sun from %2$s to %3$s under a clear sky.</string>
+    <string name="patch_forget_sure">Delete your patch?</string>
+    <string name="patch_forget_what">The pin, the picture and the patch go from this phone. Nobody else has them, so they cannot come back.</string>
+    <string name="patch_delete">Delete</string>
     <string name="patch_all_year">Some sun all year.</string>
     <string name="patch_never">The sun never gets here.</string>
-    <string name="patch_leaves">The sun leaves from about %1$s.</string>
-    <string name="patch_returns">The sun comes back from about %1$s.</string>
+    <string name="patch_leaves">The sun leaves between %1$s and %2$s.</string>
+    <string name="patch_leaves_on">The sun leaves on %1$s.</string>
+    <string name="patch_returns">The sun comes back between %1$s and %2$s.</string>
+    <string name="patch_returns_on">The sun comes back on %1$s.</string>
     <string name="patch_season_unknown">We cannot say how this changes through the year.</string>
+
+    <!-- Distances and directions -->
+    <string name="patch_way">%1$s %2$s</string>
+    <string name="patch_metres">%1$s m</string>
+    <string name="patch_scale">%1$d m</string>
+    <string name="patch_north_letter">N</string>
+    <string name="patch_compass_north">north</string>
+    <string name="patch_compass_north_east">north-east</string>
+    <string name="patch_compass_east">east</string>
+    <string name="patch_compass_south_east">south-east</string>
+    <string name="patch_compass_south">south</string>
+    <string name="patch_compass_south_west">south-west</string>
+    <string name="patch_compass_west">west</string>
+    <string name="patch_compass_north_west">north-west</string>
 </resources>

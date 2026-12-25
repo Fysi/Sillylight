@@ -50,6 +50,9 @@ class AppContainer(context: Context, backend: Backend) {
     val install = Install(api, File(private, "install.json"))
     val replies = FileCache(File(private, "replies"))
 
+    /** The laser scan around the user's pin, as it came, for as long as there is a patch. It shows where they live. */
+    val relief = FileCache(File(private, "relief"))
+
     val loader = Loader(replies, clock)
 
     /** Here and not in the settings, because on a slow line people leave those before the server has answered. */
@@ -67,7 +70,10 @@ class AppContainer(context: Context, backend: Backend) {
         toTheEnd.launch {
             whereabouts.forget()
             labels.forget()
-            withContext(Dispatchers.IO) { replies.clear() }
+            withContext(Dispatchers.IO) {
+                replies.clear()
+                relief.clear()
+            }
             val reply = install.forget()
             // Again, for open screens and for answers that were on their way when we began.
             loader.forgetAll()

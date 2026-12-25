@@ -134,6 +134,9 @@ class Block(private val terrain: Terrain, around: Spot, sideM: Double, private v
         return if (most < 1f) most * 0.9f else 1f
     }
 
+    /** The topmost row with anything in it at this tilt. Above that the picture is empty. */
+    fun top(tilt: Float): Int = (headroom - max(lifts.indices.maxOf { lifts[it] * tilt - (it / cells) * finer }, 0f)).toInt()
+
     /** Where something at [spot], [upM] above what is there, is in the picture. In pixels, to the right and down. */
     fun place(spot: Spot, tilt: Float, upM: Double = 0.0): Pair<Float, Float> {
         val col = floor(spot.rightM / cellM).toInt().coerceIn(firstCol, firstCol + cells - 1) - firstCol
