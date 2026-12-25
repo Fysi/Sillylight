@@ -2,8 +2,10 @@ package app.sillylight.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.dynamiccolor.DynamicScheme
 import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.SchemeNeutral
 import com.materialkolor.scheme.SchemeTonalSpot
 
 /**
@@ -15,7 +17,17 @@ import com.materialkolor.scheme.SchemeTonalSpot
 fun skyColorScheme(seed: Int, dark: Boolean, contrast: Double): ColorScheme =
     SchemeTonalSpot(listOf(Hct.fromInt(seed)), dark, contrast).toColorScheme()
 
-private fun DynamicScheme.toColorScheme(): ColorScheme = ColorScheme(
+/**
+ * For severe weather: slate, and greys that go with it. The same on every phone, because a pink wallpaper must not make
+ * a red warning look sweet. Not red, because how bad it is, is for the Met Office to say.
+ */
+fun severeColorScheme(dark: Boolean, contrast: Double): ColorScheme =
+    SchemeNeutral(listOf(Hct.fromInt(SLATE.toArgb())), dark, contrast).toColorScheme()
+
+/** Dark enough for white words in both themes. */
+val SLATE = Color(0xFF28353E)
+
+internal fun DynamicScheme.toColorScheme(): ColorScheme = ColorScheme(
     primary = Color(primary),
     onPrimary = Color(onPrimary),
     primaryContainer = Color(primaryContainer),

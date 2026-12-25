@@ -10,10 +10,12 @@ import android.text.format.DateFormat
 import android.util.TypedValue
 import android.util.TypedValue.COMPLEX_UNIT_DIP
 import android.util.TypedValue.COMPLEX_UNIT_SP
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +57,7 @@ import app.sillylight.core.sky.skyState
 import app.sillylight.core.time.LocalTimes
 import app.sillylight.core.widget.WidgetSays
 import app.sillylight.core.widget.forWidget
+import app.sillylight.ui.theme.SLATE
 import app.sillylight.ui.theme.skyColorScheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -113,9 +116,14 @@ class ForecastWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_message) 
 
 @Composable
 internal fun WidgetContent(content: OnWidget) {
-    val seed = (content as? OnWidget.Forecast)?.seed
-    val colours = if (seed == null) GlanceTheme.colors else remember(seed) {
-        ColorProviders(light = skyColorScheme(seed, dark = false, contrast = 0.0), dark = skyColorScheme(seed, dark = true, contrast = 0.0))
+    val forecast = content as? OnWidget.Forecast
+    val seed = forecast?.seed
+    val colours = when {
+        forecast?.says?.isSevere == true -> SEVERE
+        seed == null -> GlanceTheme.colors
+        else -> remember(seed) {
+            ColorProviders(light = skyColorScheme(seed, dark = false, contrast = 0.0), dark = skyColorScheme(seed, dark = true, contrast = 0.0))
+        }
     }
     GlanceTheme(colours) {
         Box(
@@ -250,3 +258,6 @@ private fun Context.sizeFor(text: String, room: DpSize): Int {
 }
 
 private val SIDE = 12.dp
+
+/** The two that a widget wears, as at the top of the screen that it leads to. */
+private val SEVERE = ColorProviders(lightColorScheme(primaryContainer = SLATE, onPrimaryContainer = Color.White))

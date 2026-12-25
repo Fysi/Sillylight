@@ -6,8 +6,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import app.sillylight.AppContainer
 import app.sillylight.core.api.Answers
 import app.sillylight.core.api.Forecast
+import app.sillylight.core.api.Mood
 import app.sillylight.core.api.Outlook
 import app.sillylight.core.api.Sky
+import app.sillylight.core.api.WarningStatus
 import app.sillylight.core.load.Screen
 import app.sillylight.core.sky.SkyState
 import app.sillylight.ui.Dressed
@@ -22,6 +24,12 @@ val sky get() = fixture(Sky.serializer(), "sky")
 
 /** An ordinary morning with every reply there. */
 val everything get() = NowState(AppContainer.GREENWICH, chosen = true, fresh(forecast), fresh(outlook), fresh(answers))
+
+/** A day on which the way to the official warnings goes above everything. */
+val severe get() = forecast.copy(
+    mood = Mood.Hazard, officialFirst = true,
+    warnings = forecast.warnings.copy(status = WarningStatus.Active, active = listOf("Red warning of wind")),
+)
 
 /** Writes down which doors were used. */
 class Knocks {
@@ -38,8 +46,8 @@ class Knocks {
 }
 
 @Composable
-fun Now(state: NowState, lookUp: Screen<Sky> = fresh(sky), drawn: SkyState = FIXTURE_SKY, knocks: Knocks = Knocks()) =
-    Dressed(drawn) { NowScreen(state, lookUp, drawn, wallpaperColours = false, knocks.doors) }
+fun Now(state: NowState, lookUp: Screen<Sky> = fresh(sky), drawn: SkyState = FIXTURE_SKY, knocks: Knocks = Knocks(), wallpaperColours: Boolean = true) =
+    Dressed { NowScreen(state, lookUp, drawn, wallpaperColours, knocks.doors) }
 
 /** The one thing on the screen that TalkBack can turn up and down. */
 val isRibbon = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)

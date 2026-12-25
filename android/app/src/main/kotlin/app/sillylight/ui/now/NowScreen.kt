@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,6 +75,8 @@ import app.sillylight.ui.shell.Tab
 import app.sillylight.ui.sky.SkyBackground
 import app.sillylight.ui.sky.toColor
 import app.sillylight.ui.theme.SillylightTheme
+import app.sillylight.ui.theme.severeColours
+import app.sillylight.ui.theme.skyColours
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -116,17 +119,21 @@ fun EntryProviderScope<NavKey>.nowEntries(container: AppContainer, shell: ShellV
                 welcomed = now::welcomed,
             )
         }
+        SideEffect { shell.isSevere = state.forecast.officialFirst(mostSerious(state, sky)) }
         NowScreen(state, sky, drawn, settings.wallpaperColours, doors)
     }
 }
 
+/** The replies come one by one, so one of them can know about a hazard while the others still joke. */
+private fun mostSerious(state: NowState, sky: Screen<Sky>): Mood =
+    mostSerious(listOfNotNull(state.forecast.shown?.mood, state.outlook.shown?.mood, state.answers.shown?.mood, sky.shown?.mood))
+
 @Composable
 fun NowScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpaperColours: Boolean, doors: NowDoors) {
-    // The replies come one by one, so one of them can know about a hazard while the others still joke.
-    val mood = mostSerious(listOfNotNull(state.forecast.shown?.mood, state.outlook.shown?.mood, state.answers.shown?.mood, sky.shown?.mood))
+    val mood = mostSerious(state, sky)
     val serious = mood != Mood.Witty || (state.forecast as? Screen.Shown)?.isOld == true
     CompositionLocalProvider(LocalPlainWords provides (LocalPlainWords.current || serious)) {
-        if (state.forecast.officialFirst(mood)) HazardScreen(state, sky, doors)
+        if (state.forecast.officialFirst(mood)) SillylightTheme(severeColours()) { HazardScreen(state, sky, doors) }
         else SkyScreen(state, sky, drawn, wallpaperColours, isHazard = mood == Mood.Hazard, doors)
     }
 }
@@ -140,7 +147,7 @@ private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpa
     fun skyNow() = hand?.sky ?: drawn
     // Not the sky itself but the colour that grows from it, which changes a few times a day.
     val seed by remember(hand, drawn) { derivedStateOf { skyPalette(skyNow()).seed.toArgb() } }
-    SillylightTheme(seed, wallpaperColours) {
+    SillylightTheme(if (wallpaperColours) MaterialTheme.colorScheme else skyColours(seed)) {
         BoxWithConstraints(Modifier.fillMaxSize().behindTheClock { skyPalette(skyNow()).zenith.toColor() }) {
             if (maxWidth >= 800.dp && maxHeight >= 480.dp) {
                 // Behind both, so that the clock and the battery lie on the sky across the whole width.

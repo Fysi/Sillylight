@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -51,6 +50,7 @@ import app.sillylight.ui.common.label
 import app.sillylight.ui.common.missing
 import app.sillylight.ui.common.oldest
 import app.sillylight.ui.common.words
+import app.sillylight.ui.theme.SLATE
 
 /** Everything under the ribbon, and only what there is. */
 @Composable
@@ -83,14 +83,14 @@ internal fun WarningsInForce(shown: Screen.Shown<Forecast>) {
     if (titles.isEmpty()) return
     Surface(
         Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.extraLarge,
-        color = seriousColour(), contentColor = Color.White,
+        color = SLATE, contentColor = Color.White,
     ) {
         Column(Modifier.padding(20.dp), Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_now_warning), contentDescription = null)
             val old = warnings.statusIn(shown) != WarningStatus.Active
             Text(stringResource(if (old) R.string.now_warnings_stale else R.string.now_warnings_active), style = MaterialTheme.typography.bodyLarge)
             for (title in titles) Text(title, style = MaterialTheme.typography.titleLargeEmphasized)
-            Button(opensWebsite(warnings.url), ButtonDefaults.shapes(), colors = onSkyColours()) { WarningsLink() }
+            WarningsButton(warnings.url)
         }
     }
 }

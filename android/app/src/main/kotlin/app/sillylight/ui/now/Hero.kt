@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -328,7 +329,7 @@ private fun Fitted(text: String, modifier: Modifier = Modifier, small: Boolean =
 
 /** The same pale colours in light and dark, since the sky is the same too. */
 @Composable
-internal fun onSkyColours() = MaterialTheme.colorScheme.run {
+internal fun onSkyColours(scheme: ColorScheme = MaterialTheme.colorScheme) = scheme.run {
     // Disabled ones are on their way out, and a change of colour would only be a flash.
     ButtonDefaults.buttonColors(primaryFixed, onPrimaryFixed, disabledContainerColor = primaryFixed, disabledContentColor = onPrimaryFixed)
 }

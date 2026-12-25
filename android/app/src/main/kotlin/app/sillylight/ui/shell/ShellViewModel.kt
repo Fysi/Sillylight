@@ -1,5 +1,8 @@
 package app.sillylight.ui.shell
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.sillylight.AppContainer
@@ -35,6 +38,9 @@ class ShellViewModel(container: AppContainer) : ViewModel() {
     val skyState: StateFlow<SkyState> = combine(cell, container.clock.everyMinute(), sky) { cell, now, sky ->
         skyState(cell, now, sky.liveAt(now))
     }.whileWatched(viewModelScope, skyState(AppContainer.GREENWICH.cell, container.clock.now(), live = null))
+
+    /** Now shows severe weather, so the bar under it has to look the part as well. */
+    var isSevere by mutableStateOf(false)
 
     fun refresh() {
         refresh.trySend(Unit)

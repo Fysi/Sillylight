@@ -1,5 +1,6 @@
 package app.sillylight.ui
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
@@ -19,10 +20,10 @@ import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.ProblemCode
 import app.sillylight.core.load.Screen
 import app.sillylight.core.sky.SkyState
-import app.sillylight.core.sky.skyPalette
 import app.sillylight.core.sky.sunPosition
 import app.sillylight.ui.common.LocalPlainWords
 import app.sillylight.ui.theme.SillylightTheme
+import app.sillylight.ui.theme.wallpaperColours
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -47,10 +48,10 @@ fun <T> fresh(value: T): Screen<T> = Screen.Fresh(value, Fixtures.NOW - 3.minute
 fun <T> stale(value: T, age: Duration = 9.hours, error: ApiError? = ApiError.Offline): Screen<T> =
     Screen.Stale(value, Fixtures.NOW, Fixtures.NOW + age, error)
 
-/** A screen as the app would dress it. */
+/** A screen as the app would dress it: in the colours of the wallpaper, and here that is the one Android begins with. */
 @Composable
-fun Dressed(sky: SkyState = FIXTURE_SKY, plainWords: Boolean = false, content: @Composable () -> Unit) {
-    SillylightTheme(skyPalette(sky).seed.toArgb(), wallpaperColours = false) {
+fun Dressed(colours: ColorScheme = wallpaperColours(), plainWords: Boolean = false, content: @Composable () -> Unit) {
+    SillylightTheme(colours) {
         CompositionLocalProvider(LocalPlainWords provides plainWords, content = content)
     }
 }

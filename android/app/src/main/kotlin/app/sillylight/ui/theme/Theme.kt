@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
@@ -14,26 +15,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 
-/**
- * Material 3 Expressive, coloured by the sky unless the user prefers their wallpaper.
- *
- * [skySeed] should change with the hour, not with every animation frame: each new seed works out a whole colour scheme.
- */
+/** Material 3 Expressive in [wallpaperColours], [skyColours] or [severeColours]. */
 @Composable
-fun SillylightTheme(skySeed: Int, wallpaperColours: Boolean, content: @Composable () -> Unit) {
+fun SillylightTheme(colours: ColorScheme, content: @Composable () -> Unit) = MaterialExpressiveTheme(
+    colorScheme = colours,
+    motionScheme = MotionScheme.expressive(),
+    typography = SillylightTypography,
+    content = content,
+)
+
+/** What Android made of the wallpaper. Another wallpaper restarts the activity, so [LocalContext] is new then too. */
+@Composable
+fun wallpaperColours(): ColorScheme {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    val colours = if (wallpaperColours) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        remember(skySeed, dark, context) { skyColorScheme(skySeed, dark, contrastPreference(context)) }
-    }
-    MaterialExpressiveTheme(
-        colorScheme = colours,
-        motionScheme = MotionScheme.expressive(),
-        typography = SillylightTypography,
-        content = content,
-    )
+    return remember(dark, context) { if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) }
+}
+
+/** [seed] should change with the hour, not with every animation frame: each new one works out a whole colour scheme. */
+@Composable
+fun skyColours(seed: Int): ColorScheme {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    return remember(seed, dark, context) { skyColorScheme(seed, dark, contrastPreference(context)) }
+}
+
+/** For severe weather, whatever the wallpaper and the sky. */
+@Composable
+fun severeColours(): ColorScheme {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    return remember(dark, context) { severeColorScheme(dark, contrastPreference(context)) }
 }
 
 /**

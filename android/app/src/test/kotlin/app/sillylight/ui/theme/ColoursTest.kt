@@ -1,0 +1,76 @@
+package app.sillylight.ui.theme
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import app.sillylight.core.api.Forecast
+import app.sillylight.core.load.Screen
+import app.sillylight.ui.Dressed
+import app.sillylight.ui.SMALL_PHONE
+import app.sillylight.ui.FIXTURE_SKY
+import app.sillylight.ui.fresh
+import app.sillylight.ui.now.Knocks
+import app.sillylight.ui.now.NowScreen
+import app.sillylight.ui.now.WarningsButton
+import app.sillylight.ui.now.WarningsInForce
+import app.sillylight.ui.now.everything
+import app.sillylight.ui.now.forecast
+import app.sillylight.ui.now.severe
+import app.sillylight.ui.now.sky
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = SMALL_PHONE)
+class ColoursTest {
+    @get:Rule val compose = createComposeRule()
+
+    /** How many different pictures there are of [content] with every wallpaper. */
+    private fun looksOf(content: @Composable () -> Unit): Int {
+        var wallpaper by mutableStateOf(EVERY_WALLPAPER.first())
+        compose.setContent { Dressed(wallpaper.colours(isSystemInDarkTheme()), content = content) }
+        val looks = mutableListOf<Bitmap>()
+        for (next in EVERY_WALLPAPER) {
+            wallpaper = next
+            compose.waitForIdle()
+            val look = compose.onRoot().captureToImage().asAndroidBitmap()
+            if (looks.none(look::sameAs)) looks += look
+        }
+        return looks.size
+    }
+
+    @Composable
+    private fun Now(forecast: Forecast) = NowScreen(everything.copy(forecast = fresh(forecast)), fresh(sky), FIXTURE_SKY, wallpaperColours = true, Knocks().doors)
+
+    /** What says so on the sky screen, without the sky and without the page around it. */
+    @Composable
+    private fun SevereParts() = Column(Modifier.fillMaxSize().background(Color.White)) {
+        WarningsButton(severe.warnings.url)
+        WarningsInForce(fresh(severe) as Screen.Shown)
+    }
+
+    @Test fun `severe weather looks the same with every wallpaper`() = assertEquals(1, looksOf { Now(severe) })
+    @Test @Config(qualifiers = "+night") fun `and in the dark`() = assertEquals(1, looksOf { Now(severe) })
+    @Test fun `so do a warning and the official button on the sky screen`() = assertEquals(1, looksOf { SevereParts() })
+    @Test @Config(qualifiers = "+night") fun `and those in the dark`() = assertEquals(1, looksOf { SevereParts() })
+
+    @Test fun `an ordinary day does not, or this could not tell`() = assertEquals(EVERY_WALLPAPER.size, looksOf { Now(forecast) })
+}

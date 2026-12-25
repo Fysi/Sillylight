@@ -7,9 +7,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.descendants
+import androidx.core.view.drawToBitmap
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import app.sillylight.Fixtures
@@ -23,6 +25,7 @@ import app.sillylight.core.sky.skyState
 import app.sillylight.core.store.Copy
 import app.sillylight.core.widget.forWidget
 import app.sillylight.ui.fixture
+import app.sillylight.ui.theme.SLATE
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.runBlocking
@@ -121,6 +124,16 @@ class ForecastWidgetTest {
         assertTrue(drawn(content(warned), wide).texts().any { it.startsWith("Yellow warning of wind") })
         val icons = (drawn(content(warned), small) as ViewGroup).descendants.filterIsInstance<ImageView>().mapNotNull { it.contentDescription }.toList()
         assertEquals(listOf("Official warning: Yellow warning of wind"), icons)
+    }
+
+    @Test fun `with a warning it wears neither the wallpaper nor the sky`() {
+        val says = Copy(warned, Fixtures.NOW).forWidget(Fixtures.NOW, plainWords = false)!!
+        val looks = listOf(null, 0xFFFF1493.toInt(), 0xFF3D8B37.toInt()).map { seed ->
+            drawn(OnWidget.Forecast(says, seed), wide).drawToBitmap()
+        }
+        assertTrue(looks.all(looks[0]::sameAs))
+        val corner = looks[0].getPixel(looks[0].width / 2, 8)
+        assertEquals(SLATE.toArgb(), corner)
     }
 
     @Test fun `a number that we do not have is not zero`() {

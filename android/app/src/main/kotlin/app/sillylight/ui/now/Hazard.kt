@@ -1,6 +1,5 @@
 package app.sillylight.ui.now
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +50,8 @@ import app.sillylight.ui.common.ScreenState
 import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.day
 import app.sillylight.ui.common.words
+import app.sillylight.ui.theme.SLATE
+import app.sillylight.ui.theme.severeColours
 
 /**
  * When the official page has to come first: then what we know, in plain words. No sky, nothing to play with, and every
@@ -58,11 +59,10 @@ import app.sillylight.ui.common.words
  */
 @Composable
 internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
-    val dark = seriousColour()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        LazyColumn(Modifier.behindTheClock { dark }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+        LazyColumn(Modifier.behindTheClock { SLATE }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             item {
-                Surface(color = dark, contentColor = Color.White) {
+                Surface(color = SLATE, contentColor = Color.White) {
                     OnSky {
                         PlaceAndSettings(state.place.name, doors)
                         when (val forecast = state.forecast) {
@@ -93,10 +93,6 @@ internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
     }
 }
 
-/** Dark enough for white words in both themes. Not red: how bad it is, is for the Met Office to say. */
-@Composable
-internal fun seriousColour() = MaterialTheme.colorScheme.run { if (isSystemInDarkTheme()) surfaceContainerHighest else inverseSurface }
-
 @Composable
 private fun OfficialFirst(shown: Screen.Shown<Forecast>) {
     val warnings = shown.value.warnings
@@ -122,9 +118,10 @@ private fun OfficialFirst(shown: Screen.Shown<Forecast>) {
     }
 }
 
+/** In its own colours on the sky as well. */
 @Composable
 internal fun WarningsButton(url: String, enabled: Boolean = true) =
-    Button(opensWebsite(url), ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), enabled, colors = onSkyColours()) { WarningsLink() }
+    Button(opensWebsite(url), ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), enabled, colors = onSkyColours(severeColours())) { WarningsLink() }
 
 @Composable
 private fun NothingKnown(url: String?) = Column(Modifier.padding(end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {

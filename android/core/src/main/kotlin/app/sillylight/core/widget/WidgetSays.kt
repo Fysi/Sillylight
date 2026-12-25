@@ -20,6 +20,8 @@ class WidgetSays(
     val timeZone: String,
     /** Quoted word for word. */
     val warning: String?,
+    /** The way to the official warnings goes first in the app, and nothing here may look cheerful. */
+    val isSevere: Boolean,
     val sentence: String,
     /** This hour. Null when we do not know. */
     val tempC: Int?,
@@ -40,6 +42,7 @@ fun Copy<Forecast>.forWidget(now: Instant, plainWords: Boolean): WidgetSays? {
         cell = value.cell,
         timeZone = value.timeZone,
         warning = if (warnings.statusIn(shown) == WarningStatus.Active) warnings.inForce(now).firstOrNull() else null,
+        isSevere = value.officialFirst || warnings.inForce(now).isNotEmpty(),
         sentence = if (plainWords || value.mood != Mood.Witty || shown.isOld) value.headline.plain else value.headline.text,
         tempC = hour.tempC?.p50?.roundToInt(),
         rainPct = hour.rainPct,
