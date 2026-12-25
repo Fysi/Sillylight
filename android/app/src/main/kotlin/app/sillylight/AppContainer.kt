@@ -53,6 +53,9 @@ class AppContainer(private val context: Context, backend: Backend) {
     val install = Install(api, File(private, "install.json"))
     val replies = FileCache(File(private, "replies"))
 
+    /** The laser scan around the user's pin, as it came, for as long as there is a patch. It shows where they live. */
+    val relief = FileCache(File(private, "relief"))
+
     val loader = Loader(replies, clock)
     val watch = MomentWatch(context, clock, install, replies, loader, labels, settings, File(private, "following.json"))
     val answered = Kept(File(private, "answered.json"), Answered.serializer(), Answered())
@@ -74,7 +77,10 @@ class AppContainer(private val context: Context, backend: Backend) {
             labels.forget()
             watch.forget()
             answered.forget()
-            withContext(Dispatchers.IO) { replies.clear() }
+            withContext(Dispatchers.IO) {
+                replies.clear()
+                relief.clear()
+            }
             context.redrawWidgets()
             val reply = install.forget()
             // Again, for open screens and for answers that were on their way when we began.

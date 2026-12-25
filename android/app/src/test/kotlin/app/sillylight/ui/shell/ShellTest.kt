@@ -90,7 +90,7 @@ class ShellTest {
     @Test @Config(sdk = [36]) fun `four tabs, each with its own screen`() {
         sees(headline)
         compose.photograph("shell-phone")
-        for ((name, text) in listOf("Patch" to "Drop a pin", "Moments" to "Suggestions", "Receipts" to "The last fortnight here", "Now" to headline)) {
+        for ((name, text) in listOf("Patch" to "Find your garden", "Moments" to "Suggestions", "Receipts" to "The last fortnight here", "Now" to headline)) {
             tab(name).performClick()
             tab(name).assertIsSelected()
             sees(text)

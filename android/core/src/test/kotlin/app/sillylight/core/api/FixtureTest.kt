@@ -15,7 +15,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The invented replies that the app is tested, photographed and developed on. */
+/** The replies that the app is tested, photographed and developed on. All invented, apart from the four of Greenwich. */
 class FixtureTest {
     /** What each file answers. */
     private val answers = mapOf(
@@ -23,6 +23,10 @@ class FixtureTest {
         "answers-patch" to "POST /v1/answers",
         "forecast" to "GET /v1/forecast",
         "garden-day" to "POST /v1/patches/sun",
+        "greenwich-december" to "POST /v1/patches/sun",
+        "greenwich-march" to "POST /v1/patches/sun",
+        "greenwich-patch" to "POST /v1/patches",
+        "greenwich-preview" to "POST /v1/patches/preview",
         "install" to "POST /v1/installs",
         "moment" to "POST /v1/moments",
         "moments" to "GET /v1/moments",
@@ -67,7 +71,9 @@ class FixtureTest {
     @Test fun `the app can read every fixture`() {
         val models = mapOf(
             "answers" to Answers.serializer(), "answers-patch" to Answers.serializer(), "forecast" to Forecast.serializer(),
-            "garden-day" to GardenDay.serializer(), "install" to NewInstall.serializer(), "moment" to Moment.serializer(),
+            "garden-day" to GardenDay.serializer(), "greenwich-december" to GardenDay.serializer(),
+            "greenwich-march" to GardenDay.serializer(), "greenwich-patch" to PatchReply.serializer(),
+            "greenwich-preview" to PreviewReply.serializer(), "install" to NewInstall.serializer(), "moment" to Moment.serializer(),
             "moments" to Moments.serializer(), "outlook" to Outlook.serializer(), "patch" to PatchReply.serializer(),
             "places" to PlacesFound.serializer(), "preview" to PreviewReply.serializer(), "receipts" to Receipts.serializer(),
             "regions" to Regions.serializer(), "sky" to Sky.serializer(), "suggestions" to Suggestions.serializer(),
