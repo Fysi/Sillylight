@@ -418,6 +418,24 @@ fn a_danger_ends_when_it_ends() {
     assert_eq!(windy.headline, Say::StrongWind { gust_ms: 22.0, peak }, "the worst of the next 24 hours");
 }
 
+/// As at 52.90, -3.80 on 29 December 2026: snow "between midnight and 2pm tomorrow, with a 15% chance" began just
+/// inside the next 24 hours, and an hour in the middle of it had 60%.
+#[test]
+fn a_danger_has_the_chance_of_all_the_hours_it_names() {
+    let snow = brief_with(NOON, |near| {
+        change(near, 22..25, |h| h.snow = chance(0.15));
+        change(near, 25..30, |h| h.snow = chance(0.6));
+    });
+    assert_eq!(snow.headline, Say::Snow { window: hours(NOON, 22, 30), chance: pct(60) });
+    // Ice is told a night at a time, so tomorrow's hard frost is no part of tonight's chance.
+    let ice = brief_with(NOON, |near| {
+        change(near, 14..24, |h| h.temp_c = exactly(-1.0));
+        change(near, 24..44, |h| h.temp_c = exactly(-5.0));
+    });
+    assert!(matches!(ice.headline, Say::Ice { .. }));
+    assert_eq!(ice.chance.map(|c| (c.of, c.window)), Some((ChanceOf::Ice, hours(NOON, 14, 24))));
+}
+
 #[test]
 fn a_small_danger_soon_does_not_hide_a_big_one_later() {
     // The Met Office gave 11% and then up to 94% for snow at 56.34, -4.63 on 25 December 2026.

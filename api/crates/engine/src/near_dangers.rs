@@ -34,6 +34,14 @@ pub enum Danger {
     Cold,
 }
 
+impl Danger {
+    /// Whether its sentence gives all of its hours and one chance for them. The others name one hour, day or night,
+    /// and nothing after the next 24 hours counts for them.
+    fn names_its_hours(self) -> bool {
+        matches!(self, Self::Snow | Self::HeavyRain | Self::Thunder | Self::Fog)
+    }
+}
+
 /// A limit that is met, and when.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Met {
@@ -227,8 +235,8 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
     found
 }
 
-/// Those that begin within the first `soon` slots, however long they last, and the worst of each by then. Worst first:
-/// a small chance of snow tonight must not hide a big one in the morning.
+/// Those that begin within the first `soon` slots, and to their end if [`Danger::names_its_hours`]. Worst first: a small
+/// chance of snow tonight must not hide a big one in the morning.
 fn stretches_that_meet(
     check: &Check,
     near: &NearForecast,
@@ -237,14 +245,13 @@ fn stretches_that_meet(
     soon: usize,
 ) -> Vec<Met> {
     let meets = |value: &Result<f64, Input>| value.as_ref().is_ok_and(|v| check.meets(*v));
-    let known = || {
-        let soon = slots.iter().zip(values).take(soon);
-        soon.filter_map(|(slot, value)| Some((slot, (*value).ok()?)))
-    };
+    let reach = if check.danger.names_its_hours() { values.len() } else { soon };
+    let values = values.get(..reach).unwrap_or(values);
     let stretch = |run: std::ops::Range<usize>| {
         let window = Between::new(slots.get(run.start)?.at, slots.get(run.end.checked_sub(1)?)?.end());
-        let (peak, worst) = known()
-            .filter(|(slot, _)| window.contains(slot.at))
+        let known = slots.iter().zip(values).take(run.end).skip(run.start);
+        let (peak, worst) = known
+            .filter_map(|(slot, value)| Some((slot, (*value).ok()?)))
             .reduce(|a, b| if check.badness(b.1) > check.badness(a.1) { b } else { a })?;
         Some(Met {
             danger: check.danger,
