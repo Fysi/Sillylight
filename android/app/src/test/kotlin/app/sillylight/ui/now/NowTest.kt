@@ -58,6 +58,7 @@ import app.sillylight.core.load.Screen
 import app.sillylight.core.store.Garden
 import app.sillylight.core.store.Whereabouts
 import app.sillylight.ui.PHONE
+import app.sillylight.ui.SERVER_ERROR
 import app.sillylight.ui.await
 import app.sillylight.ui.fixture
 import app.sillylight.ui.fresh
@@ -130,8 +131,11 @@ class NowTest {
 
     @Test fun `after its time the sentence goes and the hours stay`() {
         show(everything.copy(forecast = stale(forecast, age = 9.hours)))
-        compose.onNodeWithText(forecast.headline.text).assertDoesNotExist()
-        for (line in forecast.beside + forecast.trackRecord!!) compose.onNodeWithText(line.text).assertDoesNotExist()
+        for (line in forecast.beside + forecast.headline + forecast.trackRecord!!) {
+            doesNotRead(line.text)
+            doesNotRead(line.plain)
+        }
+        compose.onNode(hasScrollAction()).performScrollToIndex(0)
         compose.onNodeWithText(app.getString(R.string.now_too_old)).assertIsDisplayed()
         reads("Updated 9 hours ago.")
         assertEquals("Now: 8 degrees, 80% chance of rain", spoken)
@@ -388,6 +392,15 @@ class NowTest {
         compose.onNodeWithText("Official warnings that were in force when we last managed to check").assertIsDisplayed()
         compose.onNodeWithText("This forecast is too old to sum up.", substring = true).assertIsDisplayed()
         compose.onNode(hasText("Read the official warnings") and hasClickAction()).assertIsDisplayed()
+    }
+
+    /** Without a forecast the server cannot rule a hazard out, so its other replies are as serious as in one. */
+    @Test fun `a hazard without a forecast says that there is none, and that nobody has looked at the warnings`() {
+        val failed = Screen.Failed(SERVER_ERROR)
+        show(everything.copy(forecast = failed, outlook = fresh(outlook.copy(mood = Mood.Hazard)), answers = failed), fresh(sky.copy(mood = Mood.Hazard)))
+        compose.onNodeWithText("There is no forecast to show.").assertIsDisplayed()
+        compose.onNodeWithText("We have no recent check of the official warnings", substring = true).assertIsDisplayed()
+        assertEquals(1, texts().count { it == "Try again" })
     }
 
     @Test fun `a warning is quoted, never reworded, and gone after its end`() {

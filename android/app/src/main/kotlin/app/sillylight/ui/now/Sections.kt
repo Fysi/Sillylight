@@ -233,7 +233,8 @@ internal fun About(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
         .filter { it.first is Screen.Failed }.map { stringResource(it.second) }
     if (failed.isNotEmpty()) {
         Text(stringResource(R.string.now_not_loaded, failed.joinToString()), style = MaterialTheme.typography.bodyMedium)
-        TextButton(doors.refresh, ButtonDefaults.shapes()) { Text(stringResource(R.string.try_again)) }
+        // A forecast that failed has a button of its own.
+        if (forecast != null) TextButton(doors.refresh, ButtonDefaults.shapes()) { Text(stringResource(R.string.try_again)) }
     }
     val sources = forecast?.sources.orEmpty() + state.answers.shown?.sources.orEmpty() + sky.shown?.sources.orEmpty() + state.outlook.shown?.sources.orEmpty()
     Credits(sources.distinctBy { it.id })

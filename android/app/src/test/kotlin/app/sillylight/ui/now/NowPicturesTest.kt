@@ -102,6 +102,9 @@ class NowPicturesTest {
 
     @Test @Config(qualifiers = SMALL_PHONE) fun `somebody new on the smallest phone`() = picture("small-new", new)
 
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun `somebody new in double text on the smallest phone`() = scrolled("small-new-text-2x", new)
+
     @Test @Config(qualifiers = SMALL_PHONE) fun `the smallest phone`() = picture("small")
 
     @Test @Config(qualifiers = TABLET) fun `somebody new on a tablet`() = picture("tablet-new", new)
@@ -131,6 +134,11 @@ class NowPicturesTest {
     @Test fun offline() = picture("offline", everything.copy(forecast = stale(forecast)))
 
     @Test fun failed() = picture("failed", NowState(AppContainer.GREENWICH, chosen = true, Screen.Failed(SERVER_ERROR)))
+
+    @Test fun `no forecast, though the rest is there`() = picture(
+        "hazard-failed",
+        everything.copy(forecast = Screen.Failed(SERVER_ERROR), answers = Screen.Failed(SERVER_ERROR), outlook = fresh(outlook.copy(mood = Mood.Hazard))),
+    )
 
     @Test fun loading() = picture("loading", NowState(AppContainer.GREENWICH, chosen = true))
 

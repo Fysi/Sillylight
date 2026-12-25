@@ -65,7 +65,11 @@ internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
                 Surface(color = dark, contentColor = Color.White) {
                     OnSky {
                         PlaceAndSettings(state.place.name, doors)
-                        (state.forecast as? Screen.Shown)?.let { OfficialFirst(it) }
+                        when (val forecast = state.forecast) {
+                            is Screen.Shown -> OfficialFirst(forecast)
+                            is Screen.Failed -> NothingKnown()
+                            Screen.Loading -> {}
+                        }
                         if (!state.chosen) Welcome(doors)
                     }
                 }
@@ -115,6 +119,13 @@ private fun OfficialFirst(shown: Screen.Shown<Forecast>) {
             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.headlineMediumEmphasized.copy(lineBreak = LineBreak.Heading),
         )
     }
+}
+
+/** The way to the official page comes with the forecast, so there is none. */
+@Composable
+private fun NothingKnown() = Column(Modifier.padding(end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+    Text(stringResource(R.string.now_none), style = MaterialTheme.typography.headlineMediumEmphasized)
+    Text(stringResource(R.string.now_warnings_unknown), style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
