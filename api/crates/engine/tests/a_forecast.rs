@@ -147,6 +147,18 @@ fn unlikely_rain_is_possible_and_vague_rain_is_showers() {
     assert_eq!(slow.headline, Say::Showers { window: hours(NOON, 1, 9), chance: pct(80) });
 }
 
+/// As at 54.10, -5.60 on 25 December 2026, where "showers on and off" stood for hours of 80 to 100% in a row.
+#[test]
+fn hours_of_likely_rain_are_not_showers_because_the_start_is_vague() {
+    let vague = [0.0, 0.0, 0.25, 0.3, 0.3, 0.35, 0.4, 0.45];
+    let then = |rest: &[f32]| brief_with(NOON, |near| odds(near, &[&vague[..], rest].concat())).headline;
+    // A fifth of the peak is 18% and four fifths are 72%: between the second hour and the end of the tenth.
+    let steady = then(&[0.55, 0.7, 0.9, 0.9, 0.8]);
+    assert_eq!(steady, Say::RainLikely { starts: hours(NOON, 2, 11), chance: pct(90) });
+    let with_a_break = then(&[0.55, 0.7, 0.9, 0.9, 0.5]);
+    assert_eq!(with_a_break, Say::Showers { window: hours(NOON, 2, 11), chance: pct(90) });
+}
+
 #[test]
 fn a_likely_night_is_never_called_possible() {
     // As at 57.05, -3.04 on 25 December 2026: no waking hour is likely to be wet, but the night they follow is.

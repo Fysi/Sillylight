@@ -29,6 +29,10 @@ const LIKELY: u8 = 50;
 /// Rain that is only possible for longer than this, or that could start at any time in more hours than this, is
 /// "showers": no one start is worth naming.
 const LONG_H: usize = 6;
+/// Unless this many hours in a row are each likelier than this to be wet, in percent as shown. Then it is steady rain,
+/// whenever it starts. Our judgement.
+const STEADY_H: usize = 3;
+const STEADY: u8 = 75;
 /// Fewer waking hours than this are not "all day".
 const ALL_DAY_H: usize = 6;
 /// A danger less likely than this gives way to other dangers and to rain that is likely, and stands beside them.
@@ -258,7 +262,7 @@ impl<'a> RainLead<'a> {
         let sure =
             (earliest..=peak).find(|h| self.rain.in_hour(*h).is_some_and(|p| p.get() >= SURE * highest))?;
         let starts = at_least_two_hours(earliest..sure + 1);
-        if starts.len() > LONG_H {
+        if starts.len() > LONG_H && !self.is_steady(run) {
             return self.showers(&(starts.start..run.end));
         }
         let wet = starts.start..run.end.max(starts.end);
@@ -269,6 +273,10 @@ impl<'a> RainLead<'a> {
         let say =
             if is_likely { Say::RainLikely { starts, chance } } else { Say::RainPossible { starts, chance } };
         Some(Lead { say, odds: Some(self.rain_in(&wet, odds)), until: Some(starts.to) })
+    }
+
+    fn is_steady(&self, run: &Range<usize>) -> bool {
+        run.clone().any(|first| (first..first + STEADY_H).all(|hour| self.is_above(STEADY, hour)))
     }
 
     fn rain_in(&self, hours: &Range<usize>, odds: Odds) -> Backing {
