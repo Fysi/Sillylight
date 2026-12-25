@@ -185,6 +185,7 @@ async fn a_warning_on_a_dry_day_still_gets_a_headline() {
     let reply = api.get(&format!("/v1/forecast?{HERE}")).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.json);
     assert_eq!(reply.json["warnings"]["active"], json!([title]));
+    assert_eq!(reply.json["warnings"]["active_until"], "2026-12-26T00:00:00Z");
     assert!(reply.json["sources"].to_string().contains("testland-warnings"));
 }
 

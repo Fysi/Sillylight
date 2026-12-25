@@ -15,6 +15,7 @@ mod routes;
 
 pub use access_log::REQUEST_ID_HEADER;
 pub use app::{App, Limits, Parts};
+pub use client::COUNTRY_HEADER;
 
 use crate::problem::Problem;
 use axum::{Router, extract::DefaultBodyLimit, middleware, response::IntoResponse, routing::get};

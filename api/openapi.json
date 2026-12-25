@@ -3848,6 +3848,17 @@
             },
             "description": "Official titles, word for word. With status `stale` they are from the last check that worked."
           },
+          "active_until": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Utc",
+                "description": "When the last of them ends. From then on an old copy must not show them."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "checked_at": {
             "oneOf": [
               {

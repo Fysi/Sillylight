@@ -59,6 +59,8 @@ data class Warnings(
     val status: WarningStatus,
     /** Official titles, word for word. When [WarningStatus.Stale] they are from the last check that worked. */
     val active: List<String>,
+    /** When the last of them ends. From then on an old copy must not show them. */
+    val activeUntil: Instant? = null,
     val checkedAt: Instant? = null,
     val url: String,
 )

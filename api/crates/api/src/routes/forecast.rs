@@ -66,6 +66,8 @@ pub(crate) struct WarningsDto {
     url: String,
     /// Official titles, word for word. With status `stale` they are from the last check that worked.
     active: Vec<String>,
+    /// When the last of them ends. From then on an old copy must not show them.
+    active_until: Option<Utc>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -149,7 +151,13 @@ impl From<Day> for DayDto {
 
 impl From<Warnings> for WarningsDto {
     fn from(w: Warnings) -> Self {
-        Self { status: w.status, checked_at: w.checked_at.map(Utc), url: w.url, active: w.active }
+        Self {
+            status: w.status,
+            checked_at: w.checked_at.map(Utc),
+            url: w.url,
+            active: w.active,
+            active_until: w.active_until.map(Utc),
+        }
     }
 }
 

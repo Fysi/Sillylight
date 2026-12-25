@@ -14,15 +14,12 @@ mod platform;
 
 use axum::{body::Body, response::IntoResponse};
 use http::{HeaderMap, HeaderValue, Response, StatusCode};
-use sl_api::problem::Problem;
+use sl_api::{COUNTRY_HEADER, problem::Problem};
 use sl_core::Error;
 use tower_service::Service;
 use worker::{
     Cf, Context, Env, MessageBatch, ScheduleContext, ScheduledEvent, event, request_from_wasm, web_sys,
 };
-
-/// The header that `sl_api` reads the caller's country from.
-const COUNTRY_HEADER: &str = "cf-ipcountry";
 
 /// Takes the raw request, because the macro answers one that `http` cannot hold with a plain-text 500.
 #[event(fetch)]
