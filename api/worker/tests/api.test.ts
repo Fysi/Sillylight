@@ -50,6 +50,20 @@ test("the UK is served, and a raw model stands in while it has no files", async 
   expect([reply.status, reply.json.calibrated]).toEqual([200, false]);
 });
 
+test("requests that come at once cannot pass the limit on moments", async () => {
+  const { json: install } = await call("POST", "/v1/installs");
+  const headers = { authorization: `Bearer ${install.token}` };
+  const utc = (hours: number) => new Date((Math.ceil(Date.now() / 3_600_000) + hours) * 3_600_000).toISOString().replace(".000", "");
+  // A phone that gives up waiting asks again while its first request is still running.
+  const ask = (n: number) => call("POST", "/v1/moments", { json: { cell: CELL, window: { from: utc(24 + n), to: utc(25 + n) }, kind: "stays_dry" }, headers });
+  const replies = await Promise.all(Array.from({ length: 60 }, (_, n) => ask(n >> 1)));
+  expect(replies.filter(({ status }) => status === 201)).toHaveLength(20);
+  const { moments } = (await call("GET", "/v1/moments", { headers })).json;
+  expect(new Set(moments.map(({ window }: any) => window.from)).size).toBe(20);
+  expect(moments).toHaveLength(20);
+  expect((await call("DELETE", "/v1/installs/me", { headers })).status).toBe(204);
+});
+
 test("a phone gets a token, watches a moment and leaves nothing behind", async () => {
   const { json: install, status } = await call("POST", "/v1/installs");
   expect(status).toBe(201);

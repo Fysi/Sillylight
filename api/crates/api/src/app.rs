@@ -18,7 +18,7 @@ pub struct Parts {
 /// Limits on what one install or one day may cost us.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
-    pub moments_per_install: usize,
+    pub moments_per_install: u32,
     pub reports_per_install_per_day: u32,
     /// These two are shared by everybody.
     pub patches_per_day: f64,

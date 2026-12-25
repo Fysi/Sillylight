@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use utoipa::{IntoParams, ToSchema};
 
 const MAX_AHEAD: i64 = 366 * DAY;
+const TOO_MANY: Error = Error::LimitReached("too many moments; delete one first");
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -246,8 +247,8 @@ pub(crate) async fn create(
     if let Some(moment) = watching.iter().find(same) {
         return Ok((StatusCode::OK, Json(show_one(&app, moment, &words).await?)));
     }
-    if watching.len() >= app.limits.moments_per_install {
-        return Err(Error::LimitReached("too many moments; delete one first").into());
+    if watching.len() >= app.limits.moments_per_install as usize {
+        return Err(TOO_MANY.into());
     }
     let mut moment = Moment {
         id: app.ports.ids.new_id(),
@@ -262,8 +263,13 @@ pub(crate) async fn create(
     };
     // Shown at once if anything is known. The jobs worker takes it from there.
     look_at(&app, &mut moment).await?;
-    app.ports.db.add_moment(&moment).await?;
-    Ok((StatusCode::CREATED, Json(show_one(&app, &moment, &words).await?)))
+    if app.ports.db.add_moment(&moment, app.limits.moments_per_install).await? {
+        return Ok((StatusCode::CREATED, Json(show_one(&app, &moment, &words).await?)));
+    }
+    // Another request got in while this one was looking.
+    let watching = app.ports.db.moments_of(&moment.install_id).await?;
+    let moment = watching.iter().find(same).ok_or(TOO_MANY)?;
+    Ok((StatusCode::OK, Json(show_one(&app, moment, &words).await?)))
 }
 
 /// One moment.

@@ -160,11 +160,16 @@ impl Installs for World {
 
 #[async_trait]
 impl Moments for World {
-    async fn add_moment(&self, moment: &Moment) -> Result<()> {
+    async fn add_moment(&self, moment: &Moment, limit: u32) -> Result<bool> {
         let db = &mut self.open()?.db;
         db.needs_install(&moment.install_id)?;
+        let mine = || db.moments.iter().filter(|m| m.install_id == moment.install_id);
+        let same = |m: &Moment| (m.cell, m.window, m.kind) == (moment.cell, moment.window, moment.kind);
+        if mine().count() >= limit as usize || mine().any(same) {
+            return Ok(false);
+        }
         db.moments.push(moment.clone());
-        Ok(())
+        Ok(true)
     }
 
     async fn moments_of(&self, install_id: &str) -> Result<Vec<Moment>> {
