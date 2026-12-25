@@ -89,11 +89,24 @@ fn scores() {
         (0, 1, "We got our only firm call wrong."),
         (0, 0, "We have not checked any firm calls here yet."),
     ] {
-        assert_eq!(say(Say::Score { right, of }), words);
+        assert_eq!(say(Say::Score { right, of, undecided: 0 }), words);
     }
-    let early = |right, of| say(Say::TooEarlyToScore { right, of });
+    let early = |right, of| say(Say::TooEarlyToScore { right, of, undecided: 0 });
     assert_eq!(early(3, 4), "Too early to score us: so far we have got 3 of our 4 firm calls right.");
     assert_eq!(early(0, 0), "Too early to score us: no firm calls have been checked yet.");
+    // "Our only firm call" and "all of ours" would not be true when there were more.
+    for (right, of, undecided, words) in [
+        (8, 10, 3, "We got 8 of our 10 firm calls right, and 3 more could not be judged."),
+        (10, 10, 1, "We got 10 firm calls right, and 1 more could not be judged."),
+        (0, 2, 1, "We got 2 firm calls wrong, and 1 more could not be judged."),
+        (1, 1, 2, "We got 1 firm call right, and 2 more could not be judged."),
+    ] {
+        assert_eq!(say(Say::Score { right, of, undecided }), words);
+    }
+    assert_eq!(
+        say(Say::TooEarlyToScore { right: 3, of: 4, undecided: 2 }),
+        "Too early to score us: so far we have got 3 of our 4 firm calls right, and 2 more could not be judged."
+    );
     let clean = |days| say(Say::NoMisses { days });
     assert_eq!(clean(14), "No misses in the 14 days we have checked.");
     assert_eq!(clean(1), "No misses in the one day we have checked.");

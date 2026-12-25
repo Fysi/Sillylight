@@ -158,11 +158,11 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
         Say::MomentChance { dry } => format!("There is {} of staying dry.", chance(dry)),
         Say::MomentCollecting => "We are still collecting the different versions of the forecast.".into(),
 
-        Say::Score { right, of } => match calls(right, of) {
+        Say::Score { right, of, undecided } => match calls(right, of, undecided) {
             Some(calls) => format!("We got {calls}."),
             None => "We have not checked any firm calls here yet.".into(),
         },
-        Say::TooEarlyToScore { right, of } => match calls(right, of) {
+        Say::TooEarlyToScore { right, of, undecided } => match calls(right, of, undecided) {
             Some(calls) => format!("Too early to score us: so far we have got {calls}."),
             None => "Too early to score us: no firm calls have been checked yet.".into(),
         },

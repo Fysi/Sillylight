@@ -101,30 +101,53 @@ fn only_the_last_fortnight_is_listed_newest_first() {
     assert_eq!(marks.worst_miss, None, "15 days ago is no longer recent");
 }
 
+fn early(right: u32, of: u32, undecided: u32) -> Option<Say> {
+    Some(Say::TooEarlyToScore { right, of, undecided })
+}
+
 #[test]
 fn the_score_counts_firm_live_calls_that_are_settled() {
     let mut here = vec![
         check(1, 0.80, Some(true)),
         check(2, 0.20, Some(false)),
         check(3, 0.90, Some(false)),
-        // Too vague, not known, not in yet and not ours.
+        // Too vague, not in yet and not ours.
         check(4, 0.70, Some(true)),
-        check(5, 0.90, None),
         Check { pending: true, ..check(6, 0.9, Some(true)) },
         replayed(check(7, 0.9, Some(true))),
     ];
-    assert_eq!(marked(here.clone()).score, Some(Say::TooEarlyToScore { right: 2, of: 3 }));
+    assert_eq!(marked(here.clone()).score, early(2, 3, 0));
     // Four live days are scored so far. With five more it is still early, and with six it is not.
     here.extend((20..25).map(|n| check(n, 0.05, Some(false))));
-    assert_eq!(marked(here.clone()).score, Some(Say::TooEarlyToScore { right: 7, of: 8 }));
+    assert_eq!(marked(here.clone()).score, early(7, 8, 0));
     here.push(check(24, 0.95, Some(true)));
-    assert_eq!(
-        marked(here.clone()).score,
-        Some(Say::TooEarlyToScore { right: 8, of: 9 }),
-        "the same day twice"
-    );
+    assert_eq!(marked(here.clone()).score, early(8, 9, 0), "the same day twice");
     here.push(check(25, 0.05, Some(false)));
-    assert_eq!(marked(here).score, Some(Say::Score { right: 9, of: 10 }));
+    assert_eq!(marked(here).score, Some(Say::Score { right: 9, of: 10, undecided: 0 }));
+}
+
+/// The radar cannot judge between 0.2 and 1 mm, and those are the hard days. Leaving them out in silence flatters us.
+#[test]
+fn firm_calls_that_nobody_could_judge_are_counted_beside_the_score() {
+    let mut here = vec![
+        check(1, 0.10, Some(false)),
+        check(2, 0.20, None),
+        check(3, 0.80, None),
+        // Too vague, still waiting for the measurements and not ours.
+        check(4, 0.25, None),
+        check(5, 0.75, None),
+        Check { pending: true, ..check(6, 0.9, None) },
+        replayed(check(7, 0.9, None)),
+    ];
+    let marks = marked(here.clone());
+    assert_eq!((marks.score, marks.undecided_calls), (early(1, 1, 2), 2));
+
+    here.extend((8..=16).map(|n| check(n, 0.95, Some(true))));
+    let marks = marked(here);
+    assert_eq!(marks.score, Some(Say::Score { right: 10, of: 10, undecided: 2 }));
+
+    let marks = marked(vec![check(1, 0.10, None), check(2, 0.5, Some(true))]);
+    assert_eq!((marks.score, marks.undecided_calls), (None, 1), "nothing was judged, so there is no score");
 }
 
 #[test]

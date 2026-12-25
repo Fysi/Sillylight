@@ -228,10 +228,13 @@ pub enum Say {
     Score {
         right: u32,
         of: u32,
+        /// More firm calls that nobody could judge. `of` does not have them.
+        undecided: u32,
     },
     TooEarlyToScore {
         right: u32,
         of: u32,
+        undecided: u32,
     },
     /// The worst recent miss. Shown first, never hidden.
     WorstMiss {
@@ -406,7 +409,7 @@ mod tests {
             Say::DriestHour { window: Between::new(at, at.plus(3600)), chance },
             Say::WashingIndoors,
             Say::SunsetFair { at },
-            Say::Score { right: 8, of: 10 },
+            Say::Score { right: 8, of: 10, undecided: 0 },
         ];
         let funny_days = |says: &[Say]| {
             let is_joke = |d: i64, say| line(4, Mood::Witty, 20_000 + d, say).unwrap().text != "plain";

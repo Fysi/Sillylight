@@ -3175,6 +3175,7 @@
         "required": [
           "time_zone",
           "mood",
+          "undecided_calls",
           "here",
           "region",
           "sources"
@@ -3200,7 +3201,8 @@
           "score": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Sentence"
+                "$ref": "#/components/schemas/Sentence",
+                "description": "How many of our own firm calls came good, on the days in `here`. A call is firm at 80% or more and at 20% or\nless. Null until one has been judged."
               },
               {
                 "type": "null"
@@ -3215,6 +3217,12 @@
           },
           "time_zone": {
             "type": "string"
+          },
+          "undecided_calls": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Firm calls on the same days that nobody could judge, so that `score` had to leave them out.",
+            "minimum": 0
           },
           "worst_miss": {
             "oneOf": [

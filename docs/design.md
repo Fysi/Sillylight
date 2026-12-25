@@ -97,7 +97,7 @@ A new country is one `region-xx` crate, and a locale crate if nobody here speaks
 
 **Forecast.** One sentence on what will happen, how sure we are and how wide the timing is, with the record for similar calls one tap away. The hourly table is lower down. If the home screen could be mistaken for the Met Office app, it has failed.
 
-**Receipts.** Forecasts issued the evening before, against what fell. The first fortnight is replayed from archived forecasts, labelled as such and kept separate from live scores. Worst recent miss first. Counts only below 30 independent days. Always name the source and its distance. Name the amount of rain when the chance was not of 0.2 mm, as in the forecast.
+**Receipts.** Forecasts issued the evening before, against what fell. The first fortnight is replayed from archived forecasts, labelled as such and kept separate from live scores. Worst recent miss first. Counts only below 30 independent days. Always name the source and its distance. The forecast's chances of rain are of 0.2 mm, so name the amount when a receipt's is not. Beside the score, say how many firm calls nobody could judge.
 
 **Patch.** The exact pin goes to the server in a request body, is used to answer that request and is not kept. The phone sends it again for each new try. The server returns the finished patch and forgets it. The phone stores it and sends it back when it wants patch-aware answers. A patch is an area about 5 m across, not a point, because moving 2 m can change the answer completely. It gives:
 - a relief picture and a height grid, so the phone can draw moving shade

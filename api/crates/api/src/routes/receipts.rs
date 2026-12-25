@@ -20,7 +20,11 @@ pub(crate) struct ReceiptsDto {
     /// Show this first. Null until something has been scored. It names the amount of rain when the chance was not of
     /// 0.2 mm, as every `rain_pct` in the forecast is.
     worst_miss: Option<Sentence>,
+    /// How many of our own firm calls came good, on the days in `here`. A call is firm at 80% or more and at 20% or
+    /// less. Null until one has been judged.
     score: Option<Sentence>,
+    /// Firm calls on the same days that nobody could judge, so that `score` had to leave them out.
+    undecided_calls: u32,
     /// The last fortnight here, newest first.
     here: Vec<CheckDto>,
     /// The whole region, which has enough days to mean something. Live and replayed are kept apart.
@@ -159,6 +163,7 @@ pub(crate) async fn receipts(
         mood: speaker.mood(),
         worst_miss: marks.worst_miss.and_then(|say| speaker.line(&say)),
         score: marks.score.and_then(|say| speaker.line(&say)),
+        undecided_calls: marks.undecided_calls,
         here: marks.fortnight.into_iter().map(CheckDto::from).collect(),
         region: marks.region.into_iter().map(ReliabilityDto::from).collect(),
         sources: receipts.sources,

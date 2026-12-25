@@ -94,20 +94,25 @@ pub fn versions(n: u32, of: u32, one: &str, many: &str) -> Option<String> {
     })
 }
 
-/// "37 of our 41 firm calls right". Only firm ones are scored, see [`Chance::is_firm`]. `None` when there are none
-/// to count.
-pub fn calls(right: u32, of: u32) -> Option<String> {
-    let all = |verdict: &str| match of {
-        1 => format!("our only firm call {verdict}"),
-        2 => format!("both our firm calls {verdict}"),
-        _ => format!("all {} of our firm calls {verdict}", count(of)),
+/// "37 of our 41 firm calls right, and 3 more could not be judged". Only firm ones are scored, see
+/// [`Chance::is_firm`]. `None` when there are none to count.
+pub fn calls(right: u32, of: u32, undecided: u32) -> Option<String> {
+    let all = |verdict: &str| match (of, undecided) {
+        (1, 0) => format!("our only firm call {verdict}"),
+        (2, 0) => format!("both our firm calls {verdict}"),
+        (_, 0) => format!("all {} of our firm calls {verdict}", count(of)),
+        // Not "all of ours", because there were more.
+        (1, _) => format!("1 firm call {verdict}"),
+        _ => format!("{} firm calls {verdict}", count(of)),
     };
-    Some(match right {
+    let judged = match right {
         _ if of == 0 => return None,
         0 => all("wrong"),
         right if right >= of => all("right"),
         right => format!("{} of our {} firm calls right", count(right), count(of)),
-    })
+    };
+    let more = format!(", and {} more could not be judged", count(undecided));
+    Some(if undecided == 0 { judged } else { judged + &more })
 }
 
 /// "rained 34 times in 50". `None` when there are none to count.
