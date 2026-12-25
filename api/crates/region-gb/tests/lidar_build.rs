@@ -10,8 +10,7 @@
 mod common;
 
 use common::{
-    DECEMBER, GREENWICH, GROUND, HOLYROOD, JUNE, SCOTLAND, SEAM, STORE, Scans, english, height_at, ready,
-    sun_minutes,
+    DECEMBER, GREENWICH, GROUND, HOLYROOD, JUNE, SEAM, STORE, Scans, english, height_at, ready, sun_minutes,
 };
 use sl_core::{Patch, Preview, Scan, scan::StandingOn};
 
@@ -221,12 +220,7 @@ async fn an_older_scan_fills_a_hole_and_is_credited() {
         if (10.0..30.0).contains(&e) && n.abs() < 20.0 { f32::NAN } else { 0.0 }
     };
     let scans = Scans::holyrood(hole);
-    let tower = |e: f64, _: f64| {
-        if (HOLYROOD.e + 15.0..HOLYROOD.e + 25.0).contains(&e) { GROUND + 12.0 } else { GROUND }
-    };
-    let phase_3 = common::geotiff::<128>(325_000.0, 670_000.0, 5000.0, &[0.5, 1.0], HOLYROOD.grid(), &tower);
-    let url = format!("{SCOTLAND}lidar/phase-3/dsm/27700/gridded/NT27SE_50CM_DSM_PHASE3.tif");
-    scans.world.serve(&url, 200, phase_3);
+    scans.older_holyrood(|e, _| if (15.0..25.0).contains(&e) { 12.0 } else { 0.0 });
     let patch = scans.build(&HOLYROOD.pin(0.0, 0.0)).await;
     let want = ((12.0 - EYE_M) / 15.0).atan().to_degrees();
     let got = height_at(&patch.points[0], 90.0);
@@ -235,6 +229,13 @@ async fn an_older_scan_fills_a_hole_and_is_credited() {
     let ids: Vec<&str> = patch.sources.iter().map(|s| s.id.as_ref()).collect();
     assert_eq!(ids, ["gb-sct-phase-5", "gb-sct-phase-3"]);
     assert_eq!(patch.survey.id, "gb-sct-phase-5");
+    // Only the part around the hole: at the coast the sea is a hole in every survey there is.
+    let read = |name: &str| -> usize {
+        let state = scans.world.state();
+        state.requests.iter().filter(|r| r.url.contains(name)).map(|r| r.max_bytes).sum()
+    };
+    let (newer, older) = (read("DSM_PHASE5"), read("DSM_PHASE3"));
+    assert!(older * 8 < newer, "{older} bytes of the older file and {newer} of the newer");
     scans.world.assert_no_strays();
 }
 
@@ -292,7 +293,7 @@ async fn a_preview_lands_the_pin_where_it_was_put() {
 async fn grid_north_agrees_with_the_previews_own_corners() {
     // First-order theory: (-2 - lon) * sin(lat), the other way round.
     for (scans, spot, theory) in
-        [(Scans::greenwich(wall), GREENWICH, 1.563), (Scans::holyrood(wall), HOLYROOD, -0.976)]
+        [(Scans::greenwich(wall), GREENWICH, 1.563), (Scans::holyrood(wall), HOLYROOD, -0.962)]
     {
         let preview = scans.preview(&spot.pin(0.0, 0.0)).await;
         let [_, _, lat_down, _, _, lon_down] = preview.to_lat_lon;

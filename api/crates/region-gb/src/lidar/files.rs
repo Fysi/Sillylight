@@ -17,8 +17,9 @@ pub const COPERNICUS_BUCKET: &str = "https://copernicus-dem-30m.s3.eu-central-1.
 const PROVIDER: &str = "terrain files";
 const AT_ONCE: usize = 4;
 const TIMEOUT_MS: u32 = 10_000;
-/// The most one request may read. The busiest places need about 25 MB.
-const MOST_BYTES: u64 = 64 * 1024 * 1024;
+/// The most one request may read, with room to spare: the busiest place tried reads 38 MB, where a cliff and the sea
+/// leave gaps for older surveys to fill. It is never all in memory: a file's pieces go once they are unpacked.
+const MOST_BYTES: u64 = 96 * 1024 * 1024;
 
 /// The files one request reads, and how much more it may.
 pub struct Files<'a> {

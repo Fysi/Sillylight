@@ -37,8 +37,7 @@ pub async fn preview(files: &Files<'_>, site: &Site) -> Result<Preview, Stop> {
 
     let base_m = surface.lowest().min(bare.lowest()).floor();
     let mut credits = vec![&under_pin];
-    credits.extend(&used);
-    credits.extend(&ground.used);
+    credits.extend(used.iter().chain(&ground.used).map(|(tile, _)| tile));
     Ok(Preview {
         survey: under_pin.describe(),
         sources: sources(&credits),
@@ -67,7 +66,7 @@ fn above(heights: &Raster, base_m: f32) -> Vec<u16> {
     (0..heights.h).flat_map(|row| heights.row(row)).map(cm).collect()
 }
 
-/// Fitted to three corners. Over 100 m the fourth is within a millimetre.
+/// Fitted to three corners. Over 100 m the fourth is within a few millimetres.
 fn to_lat_lon(view: Bbox, cell_m: f64) -> Result<[f64; 6]> {
     let corner = |e, n| to_latlon(GridPoint { e, n });
     let (nw, ne, sw) =

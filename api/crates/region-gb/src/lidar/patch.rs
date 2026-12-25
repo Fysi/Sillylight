@@ -71,8 +71,7 @@ pub async fn build(
     };
     let overhead = Some(top - floor).filter(|height| *height > OVERHEAD_M);
     let mut credits = vec![&under_pin];
-    credits.extend(&used);
-    credits.extend(&ground.used);
+    credits.extend(used.iter().chain(&ground.used).map(|(tile, _)| tile));
     let mut sources = sources(&credits);
     if !around.hills.is_empty() {
         credit(&mut sources, [hills_source()]);

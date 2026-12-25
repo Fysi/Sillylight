@@ -40,8 +40,8 @@ pub struct Site {
 /// Heights cut out around the pin, and the files they came from.
 pub struct Heights {
     pub raster: Raster,
-    /// Newest first. Everything that filled something in the whole square.
-    pub used: Vec<Tile>,
+    /// Every file that filled something in the whole square, newest first, and the part of it that was read.
+    pub used: Vec<(Tile, Bbox)>,
     /// The newest file with data at the pin.
     pub at_pin: Option<Tile>,
 }
@@ -86,14 +86,13 @@ impl Site {
         let (mut used, mut at_pin) = (Vec::new(), None);
         for tile in &self.tiles {
             let Some(place) = tile.place(model) else { continue };
-            let Some(part) = tile.bbox().overlap(&area).filter(|part| whole.coverage(*part) < 1.0) else {
-                continue;
-            };
+            // The sea is a gap in every survey, so only its corner of an older file is read.
+            let Some(part) = tile.bbox().overlap(&area).and_then(|part| whole.gaps(part)) else { continue };
             let file = files.open(place).await?;
             let Some(level) = file.level_for(SCAN_CELL_M) else { continue };
             let Some(read) = file.read(level, part, part).await.map_err(unreadable)? else { continue };
             if whole.fill_from(&read) {
-                used.push(tile.clone());
+                used.push((tile.clone(), part));
             }
             if at_pin.is_none() && whole.nearest(self.pin.e, self.pin.n, AT_PIN_M).is_some() {
                 at_pin = Some(tile.clone());
@@ -105,14 +104,15 @@ impl Site {
     }
 
     /// The surface in half-metre cells within `reach` metres of the pin, from those of `used` that are that fine.
-    pub async fn fine_surface(&self, files: &Files<'_>, used: &[Tile], reach: f64) -> Result<Raster> {
+    pub async fn fine_surface(&self, files: &Files<'_>, used: &[(Tile, Bbox)], reach: f64) -> Result<Raster> {
         let area = self.square.grown(reach);
         let mut fine = self.around_pin(reach, FINE_CELL_M)?;
-        for tile in used.iter().filter(|t| t.survey.cell_m < SCAN_CELL_M && t.bbox().intersects(&area)) {
+        for (tile, part) in used.iter().filter(|(tile, _)| tile.survey.cell_m < SCAN_CELL_M) {
+            let Some(part) = part.overlap(&area) else { continue };
             let Some(place) = tile.place(Model::Surface) else { continue };
             let file = files.open(place).await?;
             let Some(level) = file.level_for(FINE_CELL_M) else { continue };
-            if let Some(read) = file.read(level, area, fine.bbox()).await.map_err(unreadable)? {
+            if let Some(read) = file.read(level, part, fine.bbox()).await.map_err(unreadable)? {
                 fine.fill_from(&read);
             }
         }

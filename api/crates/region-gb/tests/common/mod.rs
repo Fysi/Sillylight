@@ -57,13 +57,13 @@ pub const SEAM: Spot = Spot {
     north: (0.000_898_64, 0.000_039_00),
 };
 
-/// The slope of Holyrood Park in Edinburgh, inside Scotland's phase 5 square NT27SE.
+/// The top of Arthur's Seat in Holyrood Park, Edinburgh, inside Scotland's phase 5 square NT27SE.
 pub const HOLYROOD: Spot = Spot {
-    e: 326_500.25,
-    n: 672_700.25,
-    at: LatLon { lat: 55.941_701_79, lon: -3.178_291_63 },
-    east: (0.000_015_27, 0.001_600_56),
-    north: (0.000_898_31, -0.000_027_31),
+    e: 327_540.25,
+    n: 672_940.25,
+    at: LatLon { lat: 55.944_015_53, lon: -3.161_710_32 },
+    east: (0.000_015_05, 0.001_600_68),
+    north: (0.000_898_27, -0.000_026_91),
 };
 
 impl Spot {
@@ -118,6 +118,14 @@ impl Scans {
         let ground = square(&|_, _| GROUND);
         scans.world.serve(&format!("{phase_5}dtm/27700/gridded/NT27SE_50CM_DTM_PHASE5.tif"), 200, ground);
         scans
+    }
+
+    /// The surface of the same square as an older survey saw it.
+    pub fn older_holyrood(&self, above: impl Fn(f64, f64) -> f32) {
+        let at = |e: f64, n: f64| GROUND + above(e - HOLYROOD.e, n - HOLYROOD.n);
+        let tif = geotiff::<128>(325_000.0, 670_000.0, 5000.0, &[0.5, 1.0], HOLYROOD.grid(), &at);
+        let url = format!("{SCOTLAND}lidar/phase-3/dsm/27700/gridded/NT27SE_50CM_DSM_PHASE3.tif");
+        self.world.serve(&url, 200, tif);
     }
 
     /// Puts an English file in our bucket as if a job had copied it.

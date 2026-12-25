@@ -241,6 +241,28 @@ impl Raster {
         out
     }
 
+    /// The smallest box around every cell inside `b` that has no data.
+    #[must_use]
+    pub fn gaps(&self, b: Bbox) -> Option<Bbox> {
+        let (x0, y0) = self.cell_of(b.west + self.sx / 2.0, b.north - self.sy / 2.0);
+        let (x1, y1) = self.cell_of(b.east - self.sx / 2.0, b.south + self.sy / 2.0);
+        let (mut cols, mut rows) = ((i64::MAX, i64::MIN), (i64::MAX, i64::MIN));
+        for y in y0.max(0)..=y1.min(self.h as i64 - 1) {
+            for x in x0.max(0)..=x1.min(self.w as i64 - 1) {
+                if self.get(x, y).is_none() {
+                    cols = (cols.0.min(x), cols.1.max(x));
+                    rows = (rows.0.min(y), rows.1.max(y));
+                }
+            }
+        }
+        (cols.0 <= cols.1).then(|| Bbox {
+            west: self.x0 + cols.0 as f64 * self.sx,
+            north: self.y0 - rows.0 as f64 * self.sy,
+            east: self.x0 + (cols.1 + 1) as f64 * self.sx,
+            south: self.y0 - (rows.1 + 1) as f64 * self.sy,
+        })
+    }
+
     /// Share of cells inside `b` that hold data, 0 to 1.
     #[must_use]
     pub fn coverage(&self, b: Bbox) -> f64 {
@@ -269,7 +291,14 @@ mod tests {
         for y in 0..2 {
             older.row_mut(y).fill(5.0);
         }
-        newest.fill_from(&older);
+        newest.set(1, 0, 10.0);
+        // Everything but the two cells in the north-west: the box around that is the whole of it.
+        assert!(newest.gaps(b) == Some(b));
+        let north = Bbox { south: 1.0, ..b };
+        assert!(newest.gaps(north) == Some(Bbox { west: 2.0, ..north }));
+        assert!(newest.fill_from(&older));
+        assert!(!newest.fill_from(&older), "nothing left to fill");
+        assert!(newest.gaps(b).is_none());
         assert_eq!(newest.at(0.5, 1.5), Some(10.0));
         assert_eq!(newest.at(3.5, 0.5), Some(5.0));
         assert_eq!(newest.at(4.5, 0.5), None);

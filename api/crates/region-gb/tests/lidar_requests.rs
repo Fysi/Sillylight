@@ -26,9 +26,8 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-/// Two spots 300 m apart inside one 500 m square, as metres from the scene's middle.
-const GREENWICH_PAIR: [(f64, f64); 2] = [(-170.0, -150.0), (10.0, 90.0)];
-const HOLYROOD_PAIR: [(f64, f64); 2] = [(20.0, -150.0), (200.0, 90.0)];
+/// Two spots 300 m apart, in one 500 m square and one public park, as metres from the scene's middle.
+const PAIR: [(f64, f64); 2] = [(-30.0, -230.0), (100.0, 40.0)];
 
 /// Our own bucket, writing down which bytes of which file were read. Cloudflare sees those too.
 struct Watched {
@@ -92,16 +91,19 @@ async fn two_pins_in_one_square_ask_for_exactly_the_same_bytes() {
     let greenwich = Scans::greenwich(|_, _| 0.0);
     small_tiles_of_hills(&greenwich, 0.0, 51.0);
     small_tiles_of_hills(&greenwich, -1.0, 51.0);
-    let holyrood = Scans::holyrood(|_, _| 0.0);
+    // With a hole that an older survey fills.
+    let hole = |e: f64, n: f64| (30.0..90.0).contains(&e) && (-100.0..40.0).contains(&n);
+    let holyrood = Scans::holyrood(move |e, n| if hole(e, n) { f32::NAN } else { 0.0 });
+    holyrood.older_holyrood(|_, _| 0.0);
     small_tiles_of_hills(&holyrood, -4.0, 55.0);
-    for (scans, spot, pair) in [(greenwich, GREENWICH, GREENWICH_PAIR), (holyrood, HOLYROOD, HOLYROOD_PAIR)] {
-        let [first, second] = pair.map(|(east, north)| spot.pin(east, north));
+    for (scans, spot) in [(greenwich, GREENWICH), (holyrood, HOLYROOD)] {
+        let [first, second] = PAIR.map(|(east, north)| spot.pin(east, north));
         let (first, second) = (asked(&scans, &first).await, asked(&scans, &second).await);
-        // Preview, scan, detail, ground and hills all read something.
         assert!(first.len() > 10, "{first:#?}");
-        assert_eq!(first, second);
+        let differs = first.iter().zip(&second).find(|(a, b)| a != b);
+        assert_eq!((first.len(), differs), (second.len(), None));
         // The next square over is a different place, so the test can fail.
-        let elsewhere = asked(&scans, &spot.pin(pair[1].0 + 500.0, pair[1].1)).await;
+        let elsewhere = asked(&scans, &spot.pin(PAIR[1].0 + 500.0, PAIR[1].1)).await;
         assert_ne!(first, elsewhere);
         scans.world.assert_no_strays();
     }
@@ -232,7 +234,7 @@ async fn one_request_never_reads_more_than_its_share() {
     .await;
     assert_eq!(build(&scans).await, Err(Error::upstream("terrain files", Fault::TooLarge)));
     let asked: usize = scans.world.state().requests.iter().map(|r| r.max_bytes).sum();
-    assert!(asked <= 64 * 1024 * 1024, "{asked}");
+    assert!(asked <= 96 * 1024 * 1024, "{asked}");
 }
 
 /// Answers on the second look, so that several builds are under way together.
