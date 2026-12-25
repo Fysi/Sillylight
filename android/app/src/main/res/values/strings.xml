@@ -114,7 +114,7 @@
 
     <string name="privacy">Privacy</string>
     <string name="privacy_place">There are no accounts. For a forecast, our server gets your place rounded to about a kilometre.</string>
-    <string name="privacy_pin">To work out the sun in your patch, the exact spot goes to our server, which uses it and does not keep it. The finished patch lives on this phone. It goes back to the server whenever you ask about it, and is not kept there either.</string>
+    <string name="privacy_pin">To work out the sun in your patch, the exact spot goes to our server, which uses it and does not keep it. The finished patch and the picture around it live on this phone. The patch goes back to the server whenever you ask about it, and is not kept there either.</string>
     <string name="privacy_postcode">If you search for a postcode, our server asks postcodes.io where it is, and does not keep it.</string>
     <string name="privacy_moments">When you save a moment or send a report, the server makes a random code for this phone. With it, it keeps the rounded place and the time. What you call a moment stays on this phone. Moments are deleted a week after they pass and reports after 180 days.</string>
     <string name="privacy_delete">Delete my data, in the settings, removes all of it. Our backups keep it for up to 30 more days.</string>

@@ -45,6 +45,29 @@ class BlockTest {
         }
     }
 
+    /** The garden on a slope, [metres] higher at its front than at its back, with a pit of ten metres just behind the front. */
+    private fun onASlope(metres: Double): Block {
+        fun Grid.sloping() = Grid(width, height, cellM, FloatArray(this.metres.size) {
+            val row = it / width
+            val pit = if (row in 90..93 && it % width in 40..60) 10 else 0
+            this.metres[it] + (metres * row / height).toFloat() - pit
+        })
+        val scan = Scan(
+            garden.surface.sloping(), garden.ground.sloping(), garden.gridNorthDeg, garden.pin, garden.survey, garden.sources, List(6) { 0.0 },
+        )
+        return Block(Terrain(scan), garden.pin, 40.0, finer = 2)
+    }
+
+    @Test fun `it stands on the bottom of the picture on any slope`() {
+        for (slope in listOf(-12.0, 0.0, 12.0)) for (tilt in listOf(0.5f, 1f)) {
+            val block = onASlope(slope)
+            val picture = Picture(block.width, block.height).also { block.draw(flat, ReliefPaint.Light, tilt, it) }
+            val lowest = (0 until block.width).minOf { x -> (0 until block.height).last { picture.argb[it * block.width + x] ushr 24 > 0 } }
+            val spare = (block.height - 1 - lowest) / block.scale
+            assertTrue("$spare m at $slope and $tilt", spare <= 3.0 * 0.55 * (1 - tilt) + 0.6)
+        }
+    }
+
     @Test fun `it is tilted less where a house would hide the garden behind it`() {
         assertEquals("the lawn has only a fence and trees in front", 1f, block.tiltThatShows(garden.pin, 2.0), 0f)
         val behindTheHouses = Spot(20.0, 7.0)

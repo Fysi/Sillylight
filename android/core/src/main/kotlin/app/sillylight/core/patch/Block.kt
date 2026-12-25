@@ -23,30 +23,30 @@ class Block(private val terrain: Terrain, around: Spot, sideM: Double, private v
     val scale = finer / cellM
     val width = cells * finer
 
-    /** Of each cell above the lowest one, in pixels at full tilt. */
-    private val lifts: FloatArray
+    /** From the front edge of the plan down to the bottom of the block, at full tilt. */
+    private val depth = (BASE_M * scale * TILT).toFloat()
 
-    /** Of the ground along the front. */
+    /** Of the ground along the front above its lowest point, in pixels at full tilt. */
     private val frontLifts: FloatArray
+
+    /** Of each cell above that same point. What lies lower than the bottom of the block is drawn as low as that. */
+    private val lifts: FloatArray
     private val headroom: Int
 
-    /** From the front edge of the plan down to the bottom of the block, at full tilt. */
-    private val depth: Float
-
     init {
-        val heights = FloatArray(cells * cells) { terrain.surface.metres[index(it % cells, it / cells)] }
-        val low = heights.filterNot { it.isNaN() }.minOrNull() ?: 0f
-        lifts = FloatArray(heights.size) { if (heights[it].isNaN()) 0f else (heights[it] - low) * (scale * TILT).toFloat() }
-        frontLifts = FloatArray(cells) { col ->
-            val ground = terrain.ground.metres[index(col, cells - 1)]
-            if (ground.isNaN()) 0f else (ground - low) * (scale * TILT).toFloat()
+        val front = FloatArray(cells) { terrain.ground.metres[index(it, cells - 1)] }
+        val low = front.filterNot { it.isNaN() }.minOrNull() ?: 0f
+        fun lift(metres: Float) = if (metres.isNaN()) 0f else (metres - low) * (scale * TILT).toFloat()
+        frontLifts = FloatArray(cells) { lift(front[it]) }
+        lifts = FloatArray(cells * cells) {
+            val row = it / cells
+            max(lift(terrain.surface.metres[index(it % cells, row)]), ((row + 0.5f) - cells) * finer - depth)
         }
-        depth = (BASE_M * scale * TILT).toFloat() - frontLifts.min()
         headroom = ceil(max(lifts.indices.maxOf { lifts[it] - (it / cells) * finer }, 0f)).toInt()
     }
 
     /** The same however much it is tilted. */
-    val height = headroom + width + ceil(max(depth, 0f)).toInt()
+    val height = headroom + width + ceil(depth).toInt()
 
     /**
      * @param flat the whole scan from above
