@@ -40,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "xhdpi")
+@Config(sdk = [37], qualifiers = "xhdpi")
 class ForecastWidgetTest {
     private val forecast = fixture(Forecast.serializer(), "forecast")
     private val warned = forecast.copy(
