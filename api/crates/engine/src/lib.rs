@@ -6,9 +6,12 @@
 pub mod answers;
 pub mod forecast;
 pub mod garden;
+mod garden_light;
 pub mod moments;
 pub mod receipts;
 pub mod sky;
+mod sky_odds;
+mod sky_sun;
 pub mod voice;
 
 use serde::{Deserialize, Serialize};
