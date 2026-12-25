@@ -46,6 +46,11 @@ impl<T> Default for Credited<T> {
     }
 }
 
+/// What a name or a code stands for.
+///
+/// - `postcode`: a whole postcode.
+/// - `settlement`: a city, a town, a village or a part of one.
+/// - `landmark`: a building, a park or another sight. Not used yet.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]

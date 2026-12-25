@@ -56,6 +56,12 @@ pub struct Look {
     pub sources: Vec<Source>,
 }
 
+/// How far along the forecast for a moment is.
+///
+/// - `too_far`: more than 14 days ahead, so there is no answer yet. `answer_from` says when it comes into range.
+/// - `watching`: it can still go either way.
+/// - `settled`: the chance of staying dry was 90% or more, or 10% or less, on three looks at least 3 hours apart.
+/// - `over`: the window has ended.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -67,6 +73,12 @@ pub enum MomentState {
 }
 
 /// One step of one version. Rain is all the ensembles give us, so it is all that is drawn.
+///
+/// - `dry`: less than `damp`.
+/// - `damp`: from 0.2 mm in an hour, or 0.5 mm in six.
+/// - `wet`: from 0.5 mm in an hour, or 1.2 mm in six.
+/// - `washout`: from 4 mm in an hour, or 9.8 mm in six.
+/// - `unknown`: the version does not say. Not used yet, because a version with gaps is left out.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -78,6 +90,11 @@ pub enum SkyStep {
     Unknown,
 }
 
+/// Why there is news about a moment. Each comes at most once, and nothing comes after `final`.
+///
+/// - `settled`: the forecast has made its mind up.
+/// - `flipped`: it had settled, and then three runs in a row said the opposite.
+/// - `final`: the last word, 6 hours before the start, or the evening before when that would be at night.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

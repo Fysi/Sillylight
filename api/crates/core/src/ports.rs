@@ -250,6 +250,10 @@ pub trait Installs: Send + Sync {
     async fn forget_idle_installs(&self, made_before: UnixTime) -> Result<u32>;
 }
 
+/// What is being watched for.
+///
+/// - `stays_dry`: no rain in the whole window. A trace still counts as dry: less than 0.2 mm, or less than 0.5 mm in
+///   six hours where the forecast has nothing finer.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -292,6 +296,12 @@ pub trait Moments: Send + Sync {
     async fn forget_moments(&self, before: UnixTime) -> Result<u32>;
 }
 
+/// What somebody saw.
+///
+/// - `frost_here`: there was frost or ice.
+/// - `no_frost_here`: there was none.
+/// - `washing_dried`: the washing got dry.
+/// - `washing_still_damp`: it did not.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

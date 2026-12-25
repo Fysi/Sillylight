@@ -37,6 +37,12 @@ pub struct Scene<'a> {
 }
 
 /// How much weight an answer can bear. Shown beside it.
+///
+/// - `measured`: read from an instrument. Not used yet.
+/// - `good_estimate`: worked out from a forecast that has everything it needs.
+/// - `rule_of_thumb`: part of it is a guess of ours, or the forecast behind it is raw or lacks something.
+/// - `experimental`: it leaves out things that matter, so do not count on it.
+/// - `just_for_fun`: nothing to decide by. Not used yet.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -60,8 +60,10 @@ impl From<Window> for Between {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CellPoint {
+    /// Degrees north.
     #[schema(minimum = -90, maximum = 90, example = 51.48)]
     pub lat: f64,
+    /// Degrees east. Negative is west.
     #[schema(minimum = -180, maximum = 180, example = 0.0)]
     pub lon: f64,
 }
@@ -101,6 +103,10 @@ pub struct Here {
     pub locale: Option<String>,
 }
 
+/// How the sentences may sound.
+///
+/// - `witty`: jokes where they fit. A hazard never has one.
+/// - `plain`: no jokes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Voice {
@@ -185,10 +191,15 @@ impl From<Line> for Sentence {
 /// between `p10` and `p90`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, ToSchema)]
 pub struct Range {
+    /// One time in ten it is lower than this.
     pub p10: f64,
+    /// One time in four it is lower than this.
     pub p25: f64,
+    /// As likely to be higher as lower. The one to show when there is room for one number.
     pub p50: f64,
+    /// One time in four it is higher than this.
     pub p75: f64,
+    /// One time in ten it is higher than this.
     pub p90: f64,
 }
 

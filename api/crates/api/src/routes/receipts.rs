@@ -4,7 +4,7 @@ use crate::{
     dto::{Here, Sentence, Utc, Window, pct, round},
     extract::{Json, Query},
     gather::mood_at,
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, TooManyRequests},
 };
 use axum::extract::State;
 use serde::Serialize;
@@ -35,6 +35,7 @@ pub(crate) struct CheckDto {
     window: Window,
     issued_at: Utc,
     event: RainEventDto,
+    /// The chance of `event` that we gave, in percent.
     #[schema(minimum = 5, maximum = 95)]
     said_pct: u8,
     /// Null while `pending`, and when the measurements were not good enough to tell. Never count those either way.
@@ -51,7 +52,9 @@ pub(crate) struct CheckDto {
 #[derive(Serialize, ToSchema)]
 #[schema(as = RainEvent)]
 pub(crate) struct RainEventDto {
+    /// At least this much, in millimetres.
     min_mm: f64,
+    /// In this many hours.
     period_h: u8,
 }
 
@@ -61,14 +64,17 @@ impl From<RainEvent> for RainEventDto {
     }
 }
 
+/// Switch on `kind`.
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum MeasuredBy {
+    /// A rain gauge nearby.
     Gauge {
         name: String,
-        /// From the place asked about.
+        /// Kilometres from the place asked about.
         distance_km: f64,
     },
+    /// The rain radar, over the place itself.
     Radar,
 }
 
@@ -77,7 +83,7 @@ pub(crate) enum MeasuredBy {
 pub(crate) struct ReliabilityDto {
     replayed: bool,
     event: RainEventDto,
-    /// Below 30, show counts and no percentages.
+    /// How many days it covers. Below 30, show counts and no percentages.
     days: u32,
     bins: Vec<BinDto>,
     /// Share of the error removed compared with always saying the average, in percent. Null below 30 days.
@@ -89,9 +95,11 @@ pub(crate) struct ReliabilityDto {
 #[derive(Serialize, ToSchema)]
 #[schema(as = Bin)]
 pub(crate) struct BinDto {
-    /// The average chance we gave in this bin.
+    /// The average chance of `event` that we gave in this bin, in percent.
     said_pct: f64,
+    /// How often it happened.
     happened: u32,
+    /// Out of how many times we said so.
     of: u32,
 }
 
@@ -138,6 +146,7 @@ impl From<Reliability> for ReliabilityDto {
 #[utoipa::path(get, path = "/v1/receipts", tag = "receipts", params(Here), responses(
     (status = 200, description = "The receipts. Empty lists mean nothing has been scored yet", body = ReceiptsDto),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "The scores are unavailable", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn receipts(

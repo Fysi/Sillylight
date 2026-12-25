@@ -8,7 +8,7 @@ use crate::{
     dto::{Asked, CellPoint, Sentence, Utc, Voice, Window, pct, round},
     extract::Json,
     gather::near_forecast,
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, ServiceUnavailable, TooManyRequests},
 };
 use axum::{extract::State, http::StatusCode};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
@@ -49,8 +49,10 @@ fn ground() -> StandingOn {
 /// An exact position in degrees, as many decimals as you have.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Pin {
+    /// Degrees north.
     #[schema(minimum = -90, maximum = 90, example = 51.4779)]
     lat: f64,
+    /// Degrees east. Negative is west.
     #[schema(minimum = -180, maximum = 180, example = -0.0015)]
     lon: f64,
 }
@@ -67,29 +69,41 @@ impl From<ExactPin> for Pin {
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub(crate) enum PreviewReply {
-    Ready {
-        preview: Box<PreviewDto>,
-    },
+    /// Here it is.
+    Ready { preview: Box<PreviewDto> },
     /// This area's scan is being fetched. Send the same request again after the wait. Nothing was kept, and it
     /// does not count towards any limit but the one on requests.
     Preparing {
+        /// Seconds to wait.
         retry_after_secs: u32,
     },
     /// Nobody has flown a scan here, or we may not use it.
     NotCovered,
+    /// The publisher of the scan is not answering. Send the same request again after the wait.
     SourceBusy {
+        /// Seconds to wait.
         retry_after_secs: u32,
     },
 }
 
-/// Switch on `status`. The meanings are the same as for a preview.
+/// Switch on `status`.
 #[derive(Serialize, ToSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub(crate) enum PatchReply {
+    /// Here it is.
     Ready { patch: Box<PatchDto> },
-    Preparing { retry_after_secs: u32 },
+    /// The same as for a preview.
+    Preparing {
+        /// Seconds to wait.
+        retry_after_secs: u32,
+    },
+    /// The same as for a preview.
     NotCovered,
-    SourceBusy { retry_after_secs: u32 },
+    /// The same as for a preview.
+    SourceBusy {
+        /// Seconds to wait.
+        retry_after_secs: u32,
+    },
 }
 
 /// Heights around the pin, for drawing the relief and its moving shade.
@@ -99,17 +113,22 @@ pub(crate) struct PreviewDto {
     survey: SurveyDto,
     /// Everything that went into it, the survey under the pin first.
     sources: Vec<Source>,
+    /// Cells from west to east.
     width: u16,
+    /// Cells from north to south.
     height: u16,
+    /// The side of a cell, in metres.
     cell_m: f64,
     /// Base64 of little-endian 16-bit numbers, row by row from the north-west corner: centimetres above
     /// `base_m`, buildings and trees included. 65535 is a gap.
     heights_cm: String,
     /// The same grid without buildings and trees.
     ground_cm: String,
+    /// The lowest height in the view, rounded down to a metre.
     base_m: f64,
     /// Where the pin landed, in cells from the north-west corner.
     pin_col: f64,
+    /// The same, counted from the north.
     pin_row: f64,
     /// `lat = a + b*col + c*row`, then the same three for `lon`.
     to_lat_lon: Vec<f64>,
@@ -128,6 +147,7 @@ pub(crate) struct SurveyDto {
     /// As its publisher puts it. Show it: a new extension will not be in an old scan.
     #[schema(example = "2016 to 2022")]
     flown: String,
+    /// The side of a cell in the scan, in metres.
     cell_m: f64,
 }
 
@@ -136,15 +156,16 @@ pub(crate) struct SurveyDto {
 #[derive(Serialize, Deserialize, ToSchema)]
 #[schema(as = Patch)]
 pub(crate) struct PatchDto {
+    /// Send it back as it is. An older version is refused with `patch_outdated`.
     version: u16,
     made_at: Utc,
     survey: SurveyDto,
     /// Everything that went into it, the survey under the pin first.
     sources: Vec<Source>,
     standing_on: StandingOn,
-    /// Height of what is overhead at ground level: a roof, a tree or a parked van.
+    /// Height in metres of what is overhead at ground level: a roof, a tree or a parked van. Null when nothing is.
     covered_by_m: Option<f64>,
-    /// Share of the surroundings that the scan covers. Gaps count as open sky, so say so when it is low.
+    /// Percent of the surroundings that the scan covers. Gaps count as open sky, so say so when it is low.
     coverage_pct: f64,
     /// The middle first.
     points: Vec<PointDto>,
@@ -153,9 +174,11 @@ pub(crate) struct PatchDto {
 #[derive(Serialize, Deserialize, ToSchema)]
 #[schema(as = PatchPoint)]
 pub(crate) struct PointDto {
+    /// Metres east of the middle of the patch.
     east_m: f64,
+    /// Metres north of the middle of the patch.
     north_m: f64,
-    /// Share of the sky that is open.
+    /// Percent of the sky that is open. What is overhead weighs more than what is near the horizon.
     sky_pct: f64,
     /// Base64 of 720 little-endian 16-bit numbers: skyline height in hundredths of a degree, every half degree
     /// clockwise from true north.
@@ -300,7 +323,9 @@ impl PatchReply {
     (status = 200, description = "The relief, or why there is none", body = PreviewReply),
     (status = 202, description = "Being fetched; ask again", body = PreviewReply),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Today's allowance is used up, or something broke", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 503, response = ServiceUnavailable),
 ))]
 pub(crate) async fn preview(
     State(app): State<App>,
@@ -320,7 +345,9 @@ pub(crate) async fn preview(
     (status = 200, description = "The patch, or why there is none", body = PatchReply),
     (status = 202, description = "Being fetched; ask again", body = PatchReply),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Today's allowance is used up, or something broke", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 503, response = ServiceUnavailable),
 ))]
 pub(crate) async fn build(
     State(app): State<App>,
@@ -364,6 +391,7 @@ pub(crate) struct GardenDayDto {
     /// Share of the patch in sun under a clear sky, 0 to 100, one for each `step_min` minutes from `from`.
     #[schema(value_type = Vec<u32>)]
     lit_pct: Vec<u16>,
+    /// Minutes.
     step_min: u8,
     /// Stretches when most of the patch is lit.
     windows: Vec<Window>,
@@ -380,19 +408,22 @@ pub(crate) struct GardenDayDto {
 #[schema(as = GardenHour)]
 pub(crate) struct GardenHourDto {
     at: Utc,
-    /// Minutes lit under a clear sky.
+    /// Minutes of the hour in which most of the patch is lit under a clear sky.
     lit_min: u8,
-    /// Chance that the sky is clear enough to notice. Null when there is no cloud forecast that far ahead.
+    /// Percent chance that the sky is clear enough to notice. Null when there is no cloud forecast that far ahead.
     clear_pct: Option<u8>,
 }
 
 #[derive(Serialize, ToSchema)]
 #[schema(as = Seat)]
 pub(crate) struct SeatDto {
-    /// Metres from the middle of the patch.
+    /// Metres east of the middle of the patch.
     east_m: f64,
+    /// Metres north of the middle of the patch.
     north_m: f64,
+    /// Minutes of sun there that day, under a clear sky.
     lit_min: u16,
+    /// The longest stretch of it.
     window: Window,
 }
 
@@ -403,12 +434,14 @@ pub(crate) struct SeatDto {
 pub(crate) enum SeasonDto {
     /// Some sun every day of the year.
     AllYear,
+    /// There is none now, and it comes back between these dates.
     Returns {
         #[schema(format = Date, example = "2027-02-08")]
         earliest: String,
         #[schema(format = Date, example = "2027-02-14")]
         latest: String,
     },
+    /// There is some now, and it goes between these dates.
     Leaves {
         #[schema(format = Date, example = "2027-10-30")]
         earliest: String,
@@ -460,6 +493,7 @@ impl From<Seat> for SeatDto {
 #[utoipa::path(post, path = "/v1/patches/sun", tag = "patches", request_body = SunRequest, responses(
     (status = 200, description = "One day of sun and shade", body = GardenDayDto),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn sun(

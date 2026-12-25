@@ -13,14 +13,17 @@ use std::{
 };
 
 /// How the whole screen speaks.
+///
+/// - `witty`: the fact first, then perhaps a joke.
+/// - `plain`: the same facts, no jokes.
+/// - `hazard`: something here could hurt someone, or too much is missing to rule that out. No jokes, and nothing that
+///   reassures.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mood {
     Witty,
-    /// Same facts, no jokes.
     Plain,
-    /// Something here could hurt someone. No jokes, and nothing that reassures.
     Hazard,
 }
 

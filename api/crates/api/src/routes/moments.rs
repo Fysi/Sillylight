@@ -5,7 +5,7 @@ use crate::{
     extract::{Json, Path, Query},
     gather::mood_at,
     jobs::{look_at, read_progress},
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, TooManyRequests},
 };
 use axum::{extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -41,7 +41,7 @@ pub(crate) struct MomentDto {
     kind: MomentKind,
     mood: Mood,
     state: MomentState,
-    /// Chance that it stays dry.
+    /// Percent chance that it stays dry, 5 to 95 in steps of 5.
     #[schema(minimum = 5, maximum = 95)]
     dry_pct: Option<u8>,
     /// The day as each forecast version sees it. Null until it comes into range, and when `missing` says so.
@@ -70,6 +70,7 @@ pub(crate) struct VersionsDto {
     step_h: u8,
     /// How many stay dry throughout.
     dry: u32,
+    /// How many versions there are.
     of: u32,
     /// One row for each version, grim to glorious.
     skies: Vec<Vec<SkyStep>>,
@@ -186,6 +187,7 @@ fn versions(look: &Look) -> Option<VersionsDto> {
 #[utoipa::path(get, path = "/v1/moments/suggestions", tag = "moments", params(Here), responses(
     (status = 200, description = "Suggestions, possibly none", body = Suggestions),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
 ))]
 pub(crate) async fn suggestions(
     State(app): State<App>,
@@ -206,6 +208,7 @@ pub(crate) async fn suggestions(
 #[utoipa::path(get, path = "/v1/moments", tag = "moments", params(Words), security(("install" = [])), responses(
     (status = 200, description = "The moments", body = Moments),
     (status = "4XX", description = "Over the limit, or the token is wrong", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn list(
@@ -223,6 +226,7 @@ pub(crate) async fn list(
     (status = 200, description = "Already watching", body = MomentDto),
     (status = 201, description = "Watching", body = MomentDto),
     (status = "4XX", description = "The request needs fixing, is over the limit, or the token is wrong", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn create(
@@ -276,6 +280,7 @@ pub(crate) async fn create(
 #[utoipa::path(get, path = "/v1/moments/{id}", tag = "moments", params(("id" = String, Path, description = "The moment's id"), Words), security(("install" = [])), responses(
     (status = 200, description = "The moment", body = MomentDto),
     (status = "4XX", description = "No such moment, or the token is wrong", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn read(
@@ -293,6 +298,7 @@ pub(crate) async fn read(
 #[utoipa::path(delete, path = "/v1/moments/{id}", tag = "moments", params(("id" = String, Path, description = "The moment's id")), security(("install" = [])), responses(
     (status = 204, description = "Gone"),
     (status = "4XX", description = "No such moment, or the token is wrong", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn delete(

@@ -10,30 +10,36 @@ use http::{
 };
 use serde::{Deserialize, Serialize};
 use sl_core::Error;
-use utoipa::ToSchema;
+use utoipa::{ToResponse, ToSchema};
 
 pub const PROBLEM_JSON: &str = "application/problem+json";
 
 /// Stable machine-readable reason, for clients to switch on.
+///
+/// - `invalid_request`: something in it is missing or wrong. `detail` says what, and never repeats what was sent.
+/// - `unauthorized`: the install token is missing or wrong.
+/// - `not_found`: there is nothing here, or it belongs to another install.
+/// - `not_covered`: no region covers this place.
+/// - `method_not_allowed`: the address exists, but not for this method.
+/// - `rate_limited`: too many requests from this address. Wait as long as `Retry-After` says.
+/// - `limit_reached`: this install has as many as it may have. `detail` says of what.
+/// - `patch_outdated`: the patch was made by another version of the service, or it is damaged. Make it again.
+/// - `over_budget`: the service has used up its own allowance for now. Wait as long as `Retry-After` says.
+/// - `try_again`: being fetched for somebody else right now. Wait as long as `Retry-After` says.
+/// - `upstream_unavailable`: a source of ours does not answer, and there is nothing older to fall back on.
+/// - `internal`: something broke on our side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ProblemCode {
     InvalidRequest,
-    /// The install token is missing or wrong.
     Unauthorized,
     NotFound,
-    /// No region covers this place.
     NotCovered,
     MethodNotAllowed,
-    /// Too many requests from this address. Wait as long as `Retry-After` says.
     RateLimited,
-    /// This install has as many as it may have. `detail` says of what.
     LimitReached,
-    /// The patch was made by another version of the service, or it is damaged. Make it again.
     PatchOutdated,
-    /// The service has used up its own allowance for today. Wait as long as `Retry-After` says.
     OverBudget,
-    /// Being fetched for somebody else right now. Wait as long as `Retry-After` says.
     TryAgain,
     UpstreamUnavailable,
     Internal,
@@ -47,12 +53,26 @@ pub struct ProblemBody {
     #[schema(example = "about:blank")]
     pub kind: String,
     pub title: String,
+    /// The HTTP status, once more.
     pub status: u16,
     pub code: ProblemCode,
     /// What to fix, when the caller can fix it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
 }
+
+/// Too many requests. Wait as long as `Retry-After` says. Without that header `code` is `limit_reached`, and
+/// waiting does not help, or not soon.
+#[derive(ToResponse)]
+#[response(content_type = "application/problem+json", headers(("Retry-After" = u32, description = "Seconds to wait")))]
+#[expect(dead_code, reason = "only describes a response")]
+pub(crate) struct TooManyRequests(ProblemBody);
+
+/// Not now. `code` says why. Wait as long as `Retry-After` says.
+#[derive(ToResponse)]
+#[response(content_type = "application/problem+json", headers(("Retry-After" = u32, description = "Seconds to wait")))]
+#[expect(dead_code, reason = "only describes a response")]
+pub(crate) struct ServiceUnavailable(ProblemBody);
 
 /// An error on its way out.
 #[derive(Debug, Clone)]

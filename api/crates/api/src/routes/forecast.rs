@@ -4,7 +4,7 @@ use crate::{
     dto::{CellPoint, Here, Range, Sentence, Utc, Window, pct, round},
     extract::{Json, Query},
     gather::{near_forecast, optional},
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, TooManyRequests},
 };
 use axum::extract::State;
 use serde::Serialize;
@@ -57,7 +57,7 @@ pub(crate) struct Forecast {
 #[derive(Serialize, ToSchema)]
 #[schema(as = HeadlineChance)]
 pub(crate) struct ChanceDto {
-    /// In 5% steps.
+    /// Percent, 5 to 95 in steps of 5.
     #[schema(minimum = 5, maximum = 95, example = 70)]
     pct: u8,
     of: ChanceOf,
@@ -68,7 +68,9 @@ pub(crate) struct ChanceDto {
 #[schema(as = Site)]
 pub(crate) struct SiteDto {
     name: Option<String>,
+    /// Kilometres from the middle of `cell`.
     distance_km: f64,
+    /// Metres above sea level.
     altitude_m: f64,
 }
 
@@ -95,12 +97,14 @@ pub(crate) struct DayDto {
     date: String,
     from: Utc,
     to: Utc,
+    /// The coldest hour in whole °C, by the middle of its range.
     low_c: Option<i16>,
+    /// The warmest hour in whole °C, by the middle of its range.
     high_c: Option<i16>,
-    /// Chance of 0.2 mm or more that day, when the source publishes one. Snow counts, as the water in it.
+    /// Percent chance of 0.2 mm or more that day, when the source publishes one. Snow counts, as the water in it.
     rain_pct: Option<u8>,
-    /// The highest chance of snow in any one hour, so the chance for the day is at least this. Any snow counts, also
-    /// when none of it settles.
+    /// The highest percent chance of snow in any one hour, so the chance for the day is at least this. Any snow
+    /// counts, also when none of it settles.
     snow_pct: Option<u8>,
     /// Absent when the sun does not rise that day.
     sunrise: Option<Utc>,
@@ -113,22 +117,32 @@ pub(crate) struct DayDto {
 #[schema(as = Hour)]
 pub(crate) struct HourDto {
     at: Utc,
+    /// °C.
     temp_c: Option<Range>,
+    /// How warm it feels, °C.
     feels_c: Option<Range>,
-    /// Chance of 0.2 mm or more, 5 to 95 in steps of 5.
+    /// Percent chance of 0.2 mm or more, 5 to 95 in steps of 5. Snow counts, as the water in it.
     #[schema(minimum = 5, maximum = 95)]
     rain_pct: Option<u8>,
+    /// Percent chance of any snow that can be measured, also when none of it settles.
     snow_pct: Option<u8>,
-    /// Chance of lightning nearby.
+    /// Percent chance of lightning nearby.
     lightning_pct: Option<u8>,
+    /// Metres per second, 10 m above the ground.
     wind_ms: Option<Range>,
+    /// The strongest gust in the hour, metres per second.
     gust_ms: Option<Range>,
     /// Where the wind comes from, degrees clockwise from north.
     wind_from_deg: Option<f64>,
+    /// Relative humidity, percent.
     humidity_pct: Option<Range>,
+    /// Percent of the sky that is covered.
     cloud_pct: Option<Range>,
+    /// How far one can see, metres.
     visibility_m: Option<Range>,
+    /// Hectopascals at sea level.
     pressure_hpa: Option<f64>,
+    /// UV index.
     uv: Option<f64>,
 }
 
@@ -187,6 +201,7 @@ impl From<Warnings> for WarningsDto {
 #[utoipa::path(get, path = "/v1/forecast", tag = "forecast", params(Here), responses(
     (status = 200, description = "The forecast", body = Forecast),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "No forecast is available", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn forecast(

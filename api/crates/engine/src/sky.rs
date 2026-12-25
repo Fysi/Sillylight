@@ -39,11 +39,15 @@ pub struct Live {
     pub visibility_m: Option<f32>,
 }
 
+/// What to look up for.
+///
+/// - `rainbow`: whether there could be one now. Gone in minutes, so only for a client that is open.
+/// - `sunset`: how colourful the next one could be, judged from the cloud overhead only.
+/// - `first_frost`: the first night of the season with a fair chance of an air frost.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SkyMomentKind {
-    /// Only for a client that is open now.
     Rainbow,
     Sunset,
     FirstFrost,

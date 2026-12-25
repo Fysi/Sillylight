@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sillylight API",
-    "description": "Weather that says how sure it is. Times are UTC. Places are rounded to 0.01 degrees; an exact position goes only in the body of a patch request, is used once and is not kept. Every data response credits its sources, and clients must show those credits. Sentences hold until the next local midnight unless `valid_until` says otherwise; after that, show the numbers and their age. Within v1, responses may gain fields, enum values and union tags. Clients must ignore the ones they do not know, including inside lists.",
+    "description": "Weather that says how sure it is. Times are UTC. Places are rounded to 0.01 degrees; an exact position goes only in the body of a patch request, is used once and is not kept. Every data response credits its sources, and clients must show those credits; the licence of the data is there too, reply by reply. The address of the service comes with the first deploy. Sentences hold until the next local midnight unless `valid_until` says otherwise; after that, show the numbers and their age. Within v1, responses may gain fields, enum values and union tags. Clients must ignore the ones they do not know, including inside lists.",
     "license": {
       "name": ""
     },
@@ -81,6 +81,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -108,6 +109,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
@@ -157,6 +161,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
@@ -222,6 +229,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -249,6 +257,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
@@ -291,6 +302,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "Over the limit",
             "content": {
@@ -300,6 +314,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           },
           "5XX": {
             "description": "Something broke, or today's allowance is used up",
@@ -324,6 +341,9 @@
         "responses": {
           "204": {
             "description": "Gone"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The token is missing or wrong",
@@ -368,6 +388,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -394,6 +415,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "Over the limit, or the token is wrong",
@@ -436,6 +460,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -482,6 +507,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or the token is wrong",
@@ -552,6 +580,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -579,6 +608,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
@@ -617,6 +649,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -643,6 +676,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "No such moment, or the token is wrong",
@@ -691,6 +727,9 @@
         "responses": {
           "204": {
             "description": "Gone"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "No such moment, or the token is wrong",
@@ -761,6 +800,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -789,6 +829,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
             "content": {
@@ -798,6 +841,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           },
           "5XX": {
             "description": "No outlook is available, today's allowance is used up, or it is being fetched",
@@ -850,6 +896,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
             "content": {
@@ -859,6 +908,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           },
           "5XX": {
             "description": "Today's allowance is used up, or something broke",
@@ -911,6 +963,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
             "content": {
@@ -920,6 +975,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           },
           "5XX": {
             "description": "Today's allowance is used up, or something broke",
@@ -961,6 +1019,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
@@ -1013,6 +1074,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "4XX": {
             "description": "The request needs fixing, or is over the limit",
             "content": {
@@ -1022,6 +1086,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           },
           "5XX": {
             "description": "The place finder is unavailable",
@@ -1077,6 +1144,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -1104,6 +1172,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
@@ -1169,6 +1240,9 @@
         "responses": {
           "204": {
             "description": "Thank you"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or the token is wrong",
@@ -1239,6 +1313,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -1266,6 +1341,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "4XX": {
             "description": "The request needs fixing, is over the limit, or no region covers the place",
@@ -1344,6 +1422,7 @@
       },
       "AnswerKind": {
         "type": "string",
+        "description": "What an answer is about.\n\n- `washing`: when to hang it out, in daylight today or tomorrow, and how long it takes to dry, or that it had\n  better stay in.\n- `windscreen`: whether it will need scraping between 5 and 10 in the morning. About the glass only: it never says\n  that a road is clear.\n- `driest_hour`: the hour with the least chance of rain in the next 12 waking hours.",
         "enum": [
           "washing",
           "windscreen",
@@ -1428,17 +1507,19 @@
           "happened": {
             "type": "integer",
             "format": "int32",
+            "description": "How often it happened.",
             "minimum": 0
           },
           "of": {
             "type": "integer",
             "format": "int32",
+            "description": "Out of how many times we said so.",
             "minimum": 0
           },
           "said_pct": {
             "type": "number",
             "format": "double",
-            "description": "The average chance we gave in this bin."
+            "description": "The average chance of `event` that we gave in this bin, in percent."
           }
         }
       },
@@ -1453,19 +1534,23 @@
         "properties": {
           "east": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Degrees east. Negative is west."
           },
           "north": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Degrees north."
           },
           "south": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Degrees north."
           },
           "west": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Degrees east. Negative is west."
           }
         }
       },
@@ -1480,6 +1565,7 @@
           "lat": {
             "type": "number",
             "format": "double",
+            "description": "Degrees north.",
             "example": 51.48,
             "maximum": 90,
             "minimum": -90
@@ -1487,6 +1573,7 @@
           "lon": {
             "type": "number",
             "format": "double",
+            "description": "Degrees east. Negative is west.",
             "example": 0.0,
             "maximum": 180,
             "minimum": -180
@@ -1496,7 +1583,7 @@
       },
       "ChanceOf": {
         "type": "string",
-        "description": "What a chance is a chance of.",
+        "description": "What a chance is a chance of.\n\n- `rain`: 0.2 mm or more in the window. Snow counts, as the water in it.\n- `heavy_rain`: 10 mm or more in an hour, or 30 mm in a day.\n- `snow`: any that can be measured, also when none of it settles.\n- `thunder`: lightning nearby.\n- `ice`: the ground freezes. Whether it is wet there is not known, so it counts as wet.\n- `fog`: visibility under 200 m.\n\nThe chance of `rain` is for the whole window. The others are for the worst hour in it, or for the day when it is a\nday's rain, so the chance for the whole window is at least that.",
         "enum": [
           "rain",
           "heavy_rain",
@@ -1558,6 +1645,7 @@
           "said_pct": {
             "type": "integer",
             "format": "int32",
+            "description": "The chance of `event` that we gave, in percent.",
             "maximum": 95,
             "minimum": 5
           },
@@ -1589,14 +1677,16 @@
               "integer",
               "null"
             ],
-            "format": "int32"
+            "format": "int32",
+            "description": "The warmest hour in whole °C, by the middle of its range."
           },
           "low_c": {
             "type": [
               "integer",
               "null"
             ],
-            "format": "int32"
+            "format": "int32",
+            "description": "The coldest hour in whole °C, by the middle of its range."
           },
           "rain_pct": {
             "type": [
@@ -1604,7 +1694,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance of 0.2 mm or more that day, when the source publishes one. Snow counts, as the water in it.",
+            "description": "Percent chance of 0.2 mm or more that day, when the source publishes one. Snow counts, as the water in it.",
             "minimum": 0
           },
           "snow_pct": {
@@ -1613,7 +1703,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The highest chance of snow in any one hour, so the chance for the day is at least this. Any snow counts, also\nwhen none of it settles.",
+            "description": "The highest percent chance of snow in any one hour, so the chance for the day is at least this. Any snow\ncounts, also when none of it settles.",
             "minimum": 0
           },
           "sunrise": {
@@ -1858,6 +1948,7 @@
           "step_min": {
             "type": "integer",
             "format": "int32",
+            "description": "Minutes.",
             "minimum": 0
           },
           "time_zone": {
@@ -1888,13 +1979,13 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance that the sky is clear enough to notice. Null when there is no cloud forecast that far ahead.",
+            "description": "Percent chance that the sky is clear enough to notice. Null when there is no cloud forecast that far ahead.",
             "minimum": 0
           },
           "lit_min": {
             "type": "integer",
             "format": "int32",
-            "description": "Minutes lit under a clear sky.",
+            "description": "Minutes of the hour in which most of the patch is lit under a clear sky.",
             "minimum": 0
           }
         }
@@ -1914,7 +2005,7 @@
           "pct": {
             "type": "integer",
             "format": "int32",
-            "description": "In 5% steps.",
+            "description": "Percent, 5 to 95 in steps of 5.",
             "example": 70,
             "maximum": 95,
             "minimum": 5
@@ -1945,6 +2036,7 @@
       },
       "HealthStatus": {
         "type": "string",
+        "description": "How the service is.\n\n- `ok`: everything is arriving on time.\n- `degraded`: something is late. The service still answers, with the age of what it has.\n- `down`: the database does not answer.",
         "enum": [
           "ok",
           "degraded",
@@ -1964,7 +2056,8 @@
           "cloud_pct": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Range"
+                "$ref": "#/components/schemas/Range",
+                "description": "Percent of the sky that is covered."
               },
               {
                 "type": "null"
@@ -1974,7 +2067,8 @@
           "feels_c": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Range"
+                "$ref": "#/components/schemas/Range",
+                "description": "How warm it feels, °C."
               },
               {
                 "type": "null"
@@ -1984,7 +2078,8 @@
           "gust_ms": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Range"
+                "$ref": "#/components/schemas/Range",
+                "description": "The strongest gust in the hour, metres per second."
               },
               {
                 "type": "null"
@@ -1994,7 +2089,8 @@
           "humidity_pct": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Range"
+                "$ref": "#/components/schemas/Range",
+                "description": "Relative humidity, percent."
               },
               {
                 "type": "null"
@@ -2007,7 +2103,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance of lightning nearby.",
+            "description": "Percent chance of lightning nearby.",
             "minimum": 0
           },
           "pressure_hpa": {
@@ -2015,7 +2111,8 @@
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "Hectopascals at sea level."
           },
           "rain_pct": {
             "type": [
@@ -2023,7 +2120,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance of 0.2 mm or more, 5 to 95 in steps of 5.",
+            "description": "Percent chance of 0.2 mm or more, 5 to 95 in steps of 5. Snow counts, as the water in it.",
             "maximum": 95,
             "minimum": 5
           },
@@ -2033,12 +2130,14 @@
               "null"
             ],
             "format": "int32",
+            "description": "Percent chance of any snow that can be measured, also when none of it settles.",
             "minimum": 0
           },
           "temp_c": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Range"
+                "$ref": "#/components/schemas/Range",
+                "description": "°C."
               },
               {
                 "type": "null"
@@ -2050,12 +2149,14 @@
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "UV index."
           },
           "visibility_m": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Range"
+                "$ref": "#/components/schemas/Range",
+                "description": "How far one can see, metres."
               },
               {
                 "type": "null"
@@ -2073,7 +2174,8 @@
           "wind_ms": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Range"
+                "$ref": "#/components/schemas/Range",
+                "description": "Metres per second, 10 m above the ground."
               },
               {
                 "type": "null"
@@ -2084,7 +2186,7 @@
       },
       "Input": {
         "type": "string",
-        "description": "Something a feature may need. Responses list the ones that are missing.",
+        "description": "Something a feature may need. Responses list the ones that are missing.\n\n- `temperature`: the temperature of the air.\n- `feels_like`: how warm it feels.\n- `rain`: the chance of rain.\n- `snow`: the chance of snow.\n- `lightning`: the chance of lightning nearby.\n- `wind`: the wind speed.\n- `gusts`: the strongest gusts.\n- `wind_direction`: where the wind comes from.\n- `humidity`: the humidity of the air.\n- `cloud`: how much of the sky is covered, or how much of it by low cloud.\n- `visibility`: how far one can see.\n- `pressure`: the air pressure.\n- `uv`: the UV index.\n- `radiation`: how strong the sunshine is.\n- `radar`: a fresh frame of the rain radar.\n- `warnings`: the official warnings. Not listed yet: `warnings.status` in the forecast says it.\n- `outlook`: the forecast for two weeks. Not listed yet.\n- `versions`: the different ways an ensemble says it could go.\n- `patch`: the scan of your own spot. Not listed yet.",
         "enum": [
           "temperature",
           "feels_like",
@@ -2120,7 +2222,8 @@
           },
           "max_age_secs": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "It is late when it is older than this many seconds."
           },
           "name": {
             "type": "string",
@@ -2141,7 +2244,7 @@
       },
       "Label": {
         "type": "string",
-        "description": "How much weight an answer can bear. Shown beside it.",
+        "description": "How much weight an answer can bear. Shown beside it.\n\n- `measured`: read from an instrument. Not used yet.\n- `good_estimate`: worked out from a forecast that has everything it needs.\n- `rule_of_thumb`: part of it is a guess of ours, or the forecast behind it is raw or lacks something.\n- `experimental`: it leaves out things that matter, so do not count on it.\n- `just_for_fun`: nothing to decide by. Not used yet.",
         "enum": [
           "measured",
           "good_estimate",
@@ -2152,7 +2255,7 @@
       },
       "LicenceClass": {
         "type": "string",
-        "description": "Licences sorted by what they stop us mixing.",
+        "description": "Licences sorted by what they stop us mixing.\n\n- `share_alike`: CC BY-SA. Anything built from it goes out on the same terms.\n- `weather_next`: Google's WeatherNext terms: never raw for a future time, and not everywhere.\n- `open`: credit is all it asks for.",
         "enum": [
           "share_alike",
           "weather_next",
@@ -2168,14 +2271,16 @@
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "Percent of the sky that is covered."
           },
           "rain_mm_h": {
             "type": [
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "Millimetres an hour, from the radar when there is a fresh frame, or else from the forecast."
           },
           "snow_pct": {
             "type": [
@@ -2183,6 +2288,7 @@
               "null"
             ],
             "format": "int32",
+            "description": "Percent chance of any snow that can be measured.",
             "minimum": 0
           },
           "visibility_m": {
@@ -2190,21 +2296,24 @@
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "How far one can see, metres."
           },
           "wind_from_deg": {
             "type": [
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "Where the wind comes from, degrees clockwise from north."
           },
           "wind_ms": {
             "type": [
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "Metres per second, 10 m above the ground."
           }
         }
       },
@@ -2212,6 +2321,7 @@
         "oneOf": [
           {
             "type": "object",
+            "description": "A rain gauge nearby.",
             "required": [
               "name",
               "distance_km",
@@ -2221,7 +2331,7 @@
               "distance_km": {
                 "type": "number",
                 "format": "double",
-                "description": "From the place asked about."
+                "description": "Kilometres from the place asked about."
               },
               "kind": {
                 "type": "string",
@@ -2236,6 +2346,7 @@
           },
           {
             "type": "object",
+            "description": "The rain radar, over the place itself.",
             "required": [
               "kind"
             ],
@@ -2248,7 +2359,8 @@
               }
             }
           }
-        ]
+        ],
+        "description": "Switch on `kind`."
       },
       "Moment": {
         "type": "object",
@@ -2288,7 +2400,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance that it stays dry.",
+            "description": "Percent chance that it stays dry, 5 to 95 in steps of 5.",
             "maximum": 95,
             "minimum": 5
           },
@@ -2365,12 +2477,14 @@
       },
       "MomentKind": {
         "type": "string",
+        "description": "What is being watched for.\n\n- `stays_dry`: no rain in the whole window. A trace still counts as dry: less than 0.2 mm, or less than 0.5 mm in\n  six hours where the forecast has nothing finer.",
         "enum": [
           "stays_dry"
         ]
       },
       "MomentState": {
         "type": "string",
+        "description": "How far along the forecast for a moment is.\n\n- `too_far`: more than 14 days ahead, so there is no answer yet. `answer_from` says when it comes into range.\n- `watching`: it can still go either way.\n- `settled`: the chance of staying dry was 90% or more, or 10% or less, on three looks at least 3 hours apart.\n- `over`: the window has ended.",
         "enum": [
           "too_far",
           "watching",
@@ -2395,7 +2509,7 @@
       },
       "Mood": {
         "type": "string",
-        "description": "How the whole screen speaks.",
+        "description": "How the whole screen speaks.\n\n- `witty`: the fact first, then perhaps a joke.\n- `plain`: the same facts, no jokes.\n- `hazard`: something here could hurt someone, or too much is missing to rule that out. No jokes, and nothing that\n  reassures.",
         "enum": [
           "witty",
           "plain",
@@ -2478,6 +2592,7 @@
       },
       "NoticeKind": {
         "type": "string",
+        "description": "Why there is news about a moment. Each comes at most once, and nothing comes after `final`.\n\n- `settled`: the forecast has made its mind up.\n- `flipped`: it had settled, and then three runs in a row said the opposite.\n- `final`: the last word, 6 hours before the start, or the evening before when that would be at night.",
         "enum": [
           "settled",
           "flipped",
@@ -2556,7 +2671,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "In tens.",
+            "description": "Percent of the sky that is covered, on average, in tens.",
             "minimum": 0
           },
           "from": {
@@ -2567,14 +2682,16 @@
               "integer",
               "null"
             ],
-            "format": "int32"
+            "format": "int32",
+            "description": "°C. One time in ten the warmest hour is warmer than this."
           },
           "low_c": {
             "type": [
               "integer",
               "null"
             ],
-            "format": "int32"
+            "format": "int32",
+            "description": "°C. One time in ten the coldest hour is colder than this."
           },
           "rain_pct": {
             "type": [
@@ -2582,7 +2699,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Chance of 0.5 mm or more in the six hours, 5 to 95 in steps of 5.",
+            "description": "Percent chance of 0.5 mm or more in the six hours, 5 to 95 in steps of 5.",
             "maximum": 95,
             "minimum": 5
           },
@@ -2601,6 +2718,7 @@
               "null"
             ],
             "format": "int32",
+            "description": "The average wind over the six hours, metres per second.",
             "minimum": 0
           }
         }
@@ -2621,7 +2739,7 @@
           "coverage_pct": {
             "type": "number",
             "format": "double",
-            "description": "Share of the surroundings that the scan covers. Gaps count as open sky, so say so when it is low."
+            "description": "Percent of the surroundings that the scan covers. Gaps count as open sky, so say so when it is low."
           },
           "covered_by_m": {
             "type": [
@@ -2629,7 +2747,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Height of what is overhead at ground level: a roof, a tree or a parked van."
+            "description": "Height in metres of what is overhead at ground level: a roof, a tree or a parked van. Null when nothing is."
           },
           "made_at": {
             "$ref": "#/components/schemas/Utc"
@@ -2657,6 +2775,7 @@
           "version": {
             "type": "integer",
             "format": "int32",
+            "description": "Send it back as it is. An older version is refused with `patch_outdated`.",
             "minimum": 0
           }
         }
@@ -2672,16 +2791,18 @@
         "properties": {
           "east_m": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Metres east of the middle of the patch."
           },
           "north_m": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Metres north of the middle of the patch."
           },
           "sky_pct": {
             "type": "number",
             "format": "double",
-            "description": "Share of the sky that is open."
+            "description": "Percent of the sky that is open. What is overhead weighs more than what is near the horizon."
           },
           "skyline": {
             "type": "string",
@@ -2693,6 +2814,7 @@
         "oneOf": [
           {
             "type": "object",
+            "description": "Here it is.",
             "required": [
               "patch",
               "status"
@@ -2711,6 +2833,7 @@
           },
           {
             "type": "object",
+            "description": "The same as for a preview.",
             "required": [
               "retry_after_secs",
               "status"
@@ -2719,6 +2842,7 @@
               "retry_after_secs": {
                 "type": "integer",
                 "format": "int32",
+                "description": "Seconds to wait.",
                 "minimum": 0
               },
               "status": {
@@ -2731,6 +2855,7 @@
           },
           {
             "type": "object",
+            "description": "The same as for a preview.",
             "required": [
               "status"
             ],
@@ -2745,6 +2870,7 @@
           },
           {
             "type": "object",
+            "description": "The same as for a preview.",
             "required": [
               "retry_after_secs",
               "status"
@@ -2753,6 +2879,7 @@
               "retry_after_secs": {
                 "type": "integer",
                 "format": "int32",
+                "description": "Seconds to wait.",
                 "minimum": 0
               },
               "status": {
@@ -2764,7 +2891,7 @@
             }
           }
         ],
-        "description": "Switch on `status`. The meanings are the same as for a preview."
+        "description": "Switch on `status`."
       },
       "PatchRequest": {
         "type": "object",
@@ -2792,6 +2919,7 @@
           "lat": {
             "type": "number",
             "format": "double",
+            "description": "Degrees north.",
             "example": 51.4779,
             "maximum": 90,
             "minimum": -90
@@ -2799,6 +2927,7 @@
           "lon": {
             "type": "number",
             "format": "double",
+            "description": "Degrees east. Negative is west.",
             "example": -0.0015,
             "maximum": 180,
             "minimum": -180
@@ -2838,6 +2967,7 @@
       },
       "PlaceKind": {
         "type": "string",
+        "description": "What a name or a code stands for.\n\n- `postcode`: a whole postcode.\n- `settlement`: a city, a town, a village or a part of one.\n- `landmark`: a building, a park or another sight. Not used yet.",
         "enum": [
           "postcode",
           "settlement",
@@ -2910,11 +3040,13 @@
         "properties": {
           "base_m": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "The lowest height in the view, rounded down to a metre."
           },
           "cell_m": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "The side of a cell, in metres."
           },
           "grid_north_deg": {
             "type": "number",
@@ -2928,6 +3060,7 @@
           "height": {
             "type": "integer",
             "format": "int32",
+            "description": "Cells from north to south.",
             "minimum": 0
           },
           "heights_cm": {
@@ -2941,7 +3074,8 @@
           },
           "pin_row": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "The same, counted from the north."
           },
           "relief_png": {
             "type": "string",
@@ -2968,6 +3102,7 @@
           "width": {
             "type": "integer",
             "format": "int32",
+            "description": "Cells from west to east.",
             "minimum": 0
           }
         }
@@ -2976,6 +3111,7 @@
         "oneOf": [
           {
             "type": "object",
+            "description": "Here it is.",
             "required": [
               "preview",
               "status"
@@ -3003,6 +3139,7 @@
               "retry_after_secs": {
                 "type": "integer",
                 "format": "int32",
+                "description": "Seconds to wait.",
                 "minimum": 0
               },
               "status": {
@@ -3030,6 +3167,7 @@
           },
           {
             "type": "object",
+            "description": "The publisher of the scan is not answering. Send the same request again after the wait.",
             "required": [
               "retry_after_secs",
               "status"
@@ -3038,6 +3176,7 @@
               "retry_after_secs": {
                 "type": "integer",
                 "format": "int32",
+                "description": "Seconds to wait.",
                 "minimum": 0
               },
               "status": {
@@ -3087,6 +3226,7 @@
           "status": {
             "type": "integer",
             "format": "int32",
+            "description": "The HTTP status, once more.",
             "minimum": 0
           },
           "title": {
@@ -3100,7 +3240,7 @@
       },
       "ProblemCode": {
         "type": "string",
-        "description": "Stable machine-readable reason, for clients to switch on.",
+        "description": "Stable machine-readable reason, for clients to switch on.\n\n- `invalid_request`: something in it is missing or wrong. `detail` says what, and never repeats what was sent.\n- `unauthorized`: the install token is missing or wrong.\n- `not_found`: there is nothing here, or it belongs to another install.\n- `not_covered`: no region covers this place.\n- `method_not_allowed`: the address exists, but not for this method.\n- `rate_limited`: too many requests from this address. Wait as long as `Retry-After` says.\n- `limit_reached`: this install has as many as it may have. `detail` says of what.\n- `patch_outdated`: the patch was made by another version of the service, or it is damaged. Make it again.\n- `over_budget`: the service has used up its own allowance for now. Wait as long as `Retry-After` says.\n- `try_again`: being fetched for somebody else right now. Wait as long as `Retry-After` says.\n- `upstream_unavailable`: a source of ours does not answer, and there is nothing older to fall back on.\n- `internal`: something broke on our side.",
         "enum": [
           "invalid_request",
           "unauthorized",
@@ -3126,11 +3266,13 @@
         "properties": {
           "min_mm": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "At least this much, in millimetres."
           },
           "period_h": {
             "type": "integer",
             "format": "int32",
+            "description": "In this many hours.",
             "minimum": 0
           }
         }
@@ -3148,23 +3290,28 @@
         "properties": {
           "p10": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "One time in ten it is lower than this."
           },
           "p25": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "One time in four it is lower than this."
           },
           "p50": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "As likely to be higher as lower. The one to show when there is room for one number."
           },
           "p75": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "One time in four it is higher than this."
           },
           "p90": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "One time in ten it is higher than this."
           }
         }
       },
@@ -3302,7 +3449,7 @@
           "days": {
             "type": "integer",
             "format": "int32",
-            "description": "Below 30, show counts and no percentages.",
+            "description": "How many days it covers. Below 30, show counts and no percentages.",
             "minimum": 0
           },
           "event": {
@@ -3329,6 +3476,7 @@
       },
       "ReportKind": {
         "type": "string",
+        "description": "What somebody saw.\n\n- `frost_here`: there was frost or ice.\n- `no_frost_here`: there was none.\n- `washing_dried`: the washing got dry.\n- `washing_still_damp`: it did not.",
         "enum": [
           "frost_here",
           "no_frost_here",
@@ -3355,6 +3503,7 @@
           },
           {
             "type": "object",
+            "description": "There is none now, and it comes back between these dates.",
             "required": [
               "earliest",
               "latest",
@@ -3381,6 +3530,7 @@
           },
           {
             "type": "object",
+            "description": "There is some now, and it goes between these dates.",
             "required": [
               "earliest",
               "latest",
@@ -3450,19 +3600,22 @@
           "east_m": {
             "type": "number",
             "format": "double",
-            "description": "Metres from the middle of the patch."
+            "description": "Metres east of the middle of the patch."
           },
           "lit_min": {
             "type": "integer",
             "format": "int32",
+            "description": "Minutes of sun there that day, under a clear sky.",
             "minimum": 0
           },
           "north_m": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Metres north of the middle of the patch."
           },
           "window": {
-            "$ref": "#/components/schemas/Window"
+            "$ref": "#/components/schemas/Window",
+            "description": "The longest stretch of it."
           }
         }
       },
@@ -3492,11 +3645,13 @@
         "properties": {
           "altitude_m": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Metres above sea level."
           },
           "distance_km": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Kilometres from the middle of `cell`."
           },
           "name": {
             "type": [
@@ -3611,6 +3766,7 @@
       },
       "SkyMomentKind": {
         "type": "string",
+        "description": "What to look up for.\n\n- `rainbow`: whether there could be one now. Gone in minutes, so only for a client that is open.\n- `sunset`: how colourful the next one could be, judged from the cloud overhead only.\n- `first_frost`: the first night of the season with a fair chance of an air frost.",
         "enum": [
           "rainbow",
           "sunset",
@@ -3619,7 +3775,7 @@
       },
       "SkyStep": {
         "type": "string",
-        "description": "One step of one version. Rain is all the ensembles give us, so it is all that is drawn.",
+        "description": "One step of one version. Rain is all the ensembles give us, so it is all that is drawn.\n\n- `dry`: less than `damp`.\n- `damp`: from 0.2 mm in an hour, or 0.5 mm in six.\n- `wet`: from 0.5 mm in an hour, or 1.2 mm in six.\n- `washout`: from 4 mm in an hour, or 9.8 mm in six.\n- `unknown`: the version does not say. Not used yet, because a version with gaps is left out.",
         "enum": [
           "dry",
           "damp",
@@ -3673,6 +3829,7 @@
       },
       "StandingOn": {
         "type": "string",
+        "description": "Where the pin is.\n\n- `ground`: on the ground, also when a roof or a tree is above it.\n- `roof`: on top of whatever the scan saw there, such as a roof terrace.",
         "enum": [
           "ground",
           "roof"
@@ -3807,7 +3964,8 @@
         "properties": {
           "cell_m": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "The side of a cell in the scan, in metres."
           },
           "flown": {
             "type": "string",
@@ -3861,6 +4019,7 @@
           "of": {
             "type": "integer",
             "format": "int32",
+            "description": "How many versions there are.",
             "minimum": 0
           },
           "skies": {
@@ -3883,6 +4042,7 @@
       },
       "Voice": {
         "type": "string",
+        "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
         "enum": [
           "witty",
           "plain"
@@ -3890,6 +4050,7 @@
       },
       "WarningStatus": {
         "type": "string",
+        "description": "What the last look at the official warnings found.\n\n- `not_configured`: nobody looks, because this server has no key for them yet. It does not mean that there are none.\n- `clear`: none for this place.\n- `active`: at least one for this place.\n- `stale`: the last check failed or is too old to rely on.",
         "enum": [
           "not_configured",
           "clear",
@@ -3959,6 +4120,48 @@
           }
         },
         "additionalProperties": false
+      }
+    },
+    "responses": {
+      "ServiceUnavailable": {
+        "description": "Not now. `code` says why. Wait as long as `Retry-After` says.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Seconds to wait"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Too many requests. Wait as long as `Retry-After` says. Without that header `code` is `limit_reached`, and\nwaiting does not help, or not soon.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Seconds to wait"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
