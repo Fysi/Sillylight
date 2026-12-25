@@ -494,7 +494,7 @@
             }
           },
           "5XX": {
-            "description": "Something broke",
+            "description": "Something broke, or today's allowance is used up",
             "content": {
               "application/problem+json": {
                 "schema": {

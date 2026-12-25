@@ -155,14 +155,20 @@ A dry day under a warning still gets a first line: that there is a warning. Sent
 - Workers invocation logs and traces are off. One structured line per request: id, route template, status, duration.
 - A stored moment is a cell, a time window and a type. The user's own label stays on the phone. Deleted 7 days after it passes.
 - One-tap reports tune things privately, never feed public scores and are deleted after 180 days. An install that owns nothing is deleted 30 days after it was made.
-- `DELETE /v1/installs/me` removes everything. Backups keep it for up to 30 days, and the privacy notice says so. The list of rounded places and hours to fetch forecasts for can keep an entry for two days longer. It never says who asked.
+- `DELETE /v1/installs/me` deletes the install with its moments and reports. Backups keep them for up to 30 days, and the privacy notice says so. What everybody's forecasts share is not part of an install, so it stays a while. None of it says who asked:
+  - The list of rounded places and hours to fetch versions for keeps an entry for up to three days after its last use.
+  - A stored hour of the UK ensemble names the rounded places that were watched then. It goes one to two days after that hour.
+  - The outlook and the stand-in forecast are kept by squares of 0.25 and 0.1 degrees, for three days at most.
+  - The 5 km squares of England's laser scan that somebody asked for stay until their 40 GB are full. Then the ones that nobody has used for longest go. A note that a square has no scan is never deleted.
 - On Android, pins and patches are excluded from cloud backup and device transfer.
 
 A test records every outbound request and log line for a known pin and postcode, and fails if either appears.
 
 ## Limits
 
-An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches and new installs a day in total, moments and reports per install. Waiting for a laser scan to arrive costs nothing.
+An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches, new installs and new moments a day in total, moments and reports per install. Waiting for a laser scan to arrive costs nothing.
+
+The limit on new cells slows down someone who walks the map, and does not stop one who comes back every day. Their squares then need refreshing like all others, and with 30 squares that other people use that takes the whole allowance. New squares get a 503 for the rest of the day. Known ones are served from an older run: up to 37 hours old instead of 25 in a simulation of six days. No copy is kept for more than three days.
 
 Patches need no token, so nothing links one to a phone. A rate limit per address covers them instead, with a lower limit for whatever uses up something shared: patches, new installs and new moments.
 

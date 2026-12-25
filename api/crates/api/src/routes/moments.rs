@@ -1,5 +1,6 @@
 use crate::{
     App,
+    app::spend,
     client::{CostlyRateLimited, Install, RateLimited},
     dto::{Asked, CellPoint, Here, Sentence, Utc, Voice, Window, pct},
     extract::{Json, Path, Query},
@@ -223,7 +224,7 @@ pub(crate) async fn list(
     (status = 200, description = "Already watching", body = MomentDto),
     (status = 201, description = "Watching", body = MomentDto),
     (status = "4XX", description = "The request needs fixing, is over the limit, or the token is wrong", body = ProblemBody, content_type = "application/problem+json"),
-    (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
+    (status = "5XX", description = "Something broke, or today's allowance is used up", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn create(
     State(app): State<App>,
@@ -250,6 +251,7 @@ pub(crate) async fn create(
     if watching.len() >= app.limits.moments_per_install as usize {
         return Err(TOO_MANY.into());
     }
+    spend(&app, "moments", app.limits.moments_per_day).await?;
     let mut moment = Moment {
         id: app.ports.ids.new_id(),
         install_id,

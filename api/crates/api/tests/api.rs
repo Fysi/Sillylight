@@ -303,6 +303,29 @@ async fn moments_belong_to_one_install() {
     assert!(!kept.contains(&theirs), "tokens are stored as hashes");
 }
 
+/// Everybody shares it, so a phone that asks again after a lost reply, or has no room left, must not use it up.
+#[tokio::test]
+async fn new_moments_share_a_daily_allowance() {
+    let limits = Limits { moments_per_install: 1, moments_per_day: 1.0, ..Limits::default() };
+    let api = Api::made_of(Testland::default(), TestOutlook { down: false }, limits);
+    let (mine, theirs) = (api.install().await, api.install().await);
+    assert_eq!(api.watch(&mine).await.status, StatusCode::CREATED);
+    assert_eq!(api.watch(&mine).await.status, StatusCode::OK, "it is already watched");
+
+    let over = api.watch(&theirs).await;
+    assert_eq!((over.status.as_u16(), &over.json["code"]), (503, &json!("over_budget")));
+    assert!(over.headers.contains_key(header::RETRY_AFTER));
+    let looks = api.world.state().events.iter().filter(|(what, _)| *what == "testland.gather").count();
+    assert_eq!(looks, 1, "refused before the work");
+
+    api.wait(DAY);
+    let mut other = afternoon();
+    other["window"]["to"] = json!("2026-12-28T19:00:00Z");
+    let full = api.call("POST", "/v1/moments", Some(&mine), Some(other)).await;
+    assert_eq!(full.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(api.watch(&theirs).await.status, StatusCode::CREATED, "a new day");
+}
+
 /// Runs keep coming, so asking once is not enough.
 #[tokio::test]
 async fn every_look_asks_for_newer_runs() {
