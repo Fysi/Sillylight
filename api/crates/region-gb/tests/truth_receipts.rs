@@ -536,3 +536,23 @@ async fn a_frame_of_another_time_says_nothing_about_a_day() {
     uk.catch_up(t(FIRST)).await;
     assert_eq!(check(&uk, GREENWICH).await.happened, None);
 }
+
+/// The row of a day holds its score, and must not be used to say that a later look failed.
+#[tokio::test]
+async fn a_day_keeps_its_score_when_a_later_look_fails() {
+    let uk = uk().await;
+    uk.catch_up(t(FIRST)).await;
+    let scored = receipts(&uk, EDINBURGH).await.unwrap().region;
+    assert_eq!(scored.len(), 1);
+
+    uk.trouble(|url| url.contains("radar").then(|| Ok(reply(503, ""))));
+    assert_ne!(uk.catch_up(t("20261226T0500Z")).await, []);
+    assert_eq!(receipts(&uk, EDINBURGH).await.unwrap().region, scored);
+
+    // The queue tries the same job again within the hour, and then it counts.
+    uk.trouble(|_| None);
+    uk.no_radar.lock().unwrap().clear();
+    let job = serde_json::json!({ "truth": { "score": { "date": DAY_ZERO } } });
+    assert_eq!(uk.run(job).await, Ok(()));
+    assert_eq!(check(&uk, GREENWICH).await.happened, Some(false));
+}
