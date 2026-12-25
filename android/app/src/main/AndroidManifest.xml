@@ -3,6 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only asked for when somebody taps a button that needs it: rough for the forecast, exact for a pin in a garden. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- enableOnBackInvokedCallback: on by default only when both the app targets 36 and the phone runs Android 16.
          Setting it turns predictive back on for Android 13 to 15 as well.

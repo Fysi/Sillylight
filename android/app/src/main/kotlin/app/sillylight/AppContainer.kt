@@ -79,6 +79,9 @@ class AppContainer(context: Context, backend: Backend) {
     }
 
     companion object {
+        /** The only country so far. The server lists what it has at `/v1/regions`. */
+        const val REGION = "gb"
+
         /** Somewhere to look before the user has chosen a place. */
         val GREENWICH = Place("Royal Observatory, Greenwich", PlaceKind.Landmark, CellPoint(51.48, 0.0))
     }

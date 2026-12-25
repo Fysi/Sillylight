@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="place_title">Where to?</string>
+    <string name="place_hint">Postcode, town or village</string>
+    <string name="place_search">Search</string>
+    <string name="place_searching">Searching</string>
+</resources>

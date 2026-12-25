@@ -49,6 +49,7 @@ import app.sillylight.ui.moments.momentsEntries
 import app.sillylight.ui.now.NowKey
 import app.sillylight.ui.now.nowEntries
 import app.sillylight.ui.patch.patchEntries
+import app.sillylight.ui.place.placeEntries
 import app.sillylight.ui.receipts.receiptsEntries
 import app.sillylight.ui.settings.settingsEntries
 import app.sillylight.ui.theme.SillylightTheme
@@ -77,6 +78,7 @@ private fun Screens(container: AppContainer, shell: ShellViewModel, navigator: N
             patchEntries(container, navigator)
             momentsEntries(container, navigator)
             receiptsEntries(container, navigator)
+            placeEntries(container, navigator)
             settingsEntries(container, navigator)
         }
     }
