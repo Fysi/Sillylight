@@ -17,6 +17,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -24,12 +25,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 
 /** From a pin to a patch and away again, with everything real but the network. */
 @RunWith(RobolectricTestRunner::class)
 class PatchViewModelTest {
     private val whereabouts get() = app.container.whereabouts
-    private fun files(folder: String) = File(app.noBackupFilesDir, "private/$folder").list().orEmpty().size
+    /** Without the ones that are being written. */
+    private fun files(folder: String) = File(app.noBackupFilesDir, "private/$folder").list().orEmpty().count { it.endsWith(".json") }
     private fun keep(garden: Garden) = runBlocking { whereabouts.update { it.copy(garden = garden) } }
 
     private inline fun <reified T : PatchState> PatchViewModel.awaitA(what: String, crossinline wanted: (T) -> Boolean = { true }): T =
@@ -225,6 +228,23 @@ class PatchViewModelTest {
         model.state.await("nothing") { it is PatchState.Start && files("relief") == 0 && files("replies") == 0 }
         assertNull(whereabouts.value.value.garden)
         assertNull(model.cross.value)
+    }
+
+    @Test fun `nothing outside the private files says where the patch is`() {
+        val model = PatchViewModel(app.container)
+        model.lookAround(OBSERVATORY)
+        model.awaitA<PatchState.Placing>("the picture")
+        model.confirm()
+        model.awaitThePicture()
+        model.state.await("a copy") { files("relief") == 1 }
+        val pin = Regex("51\\.47\\d|0\\.0015")
+        val private = File(app.noBackupFilesDir, "private")
+        for (file in app.dataDir.walk().filter(File::isFile)) {
+            assertFalse(file.path, pin.containsMatchIn(file.path))
+            if (!file.startsWith(private)) assertFalse(file.path, pin.containsMatchIn(file.readText(Charsets.ISO_8859_1)))
+        }
+        for (line in ShadowLog.getLogs()) assertFalse("${line.tag}: ${line.msg}", pin.containsMatchIn("${line.tag} ${line.msg}"))
+        for (route in app.fixtures.asked) assertFalse(route, pin.containsMatchIn(route))
     }
 
     @Test fun `delete my data takes the picture too`() {

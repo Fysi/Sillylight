@@ -105,7 +105,7 @@
     <string name="patch_hours">%1$d h</string>
     <string name="patch_minutes">%1$d min</string>
     <string name="patch_from_to">%1$s to %2$s</string>
-    <string name="patch_gaps">The scan covers %1$d%% of the view from here</string>
+    <string name="patch_gaps">Gaps in the scan: %1$d%% covered</string>
     <string name="patch_overhead">Where will you sit?</string>
     <string name="patch_under_it">On the ground, under it</string>
     <string name="patch_on_top">On top, on the roof or terrace</string>
