@@ -263,9 +263,16 @@ impl OutlookSource for OpenMeteo {
 /// What is stored has run out, which takes a provider that has been stuck for days.
 const NOTHING_AHEAD: Error = Error::upstream(PROVIDER, Fault::Incomplete("nothing for the time ahead"));
 
-/// `Busy` stays an error, so that the queue brings the job back: whoever is fetching may not get everything.
+/// `Busy` stays an error, so that the queue brings the job back: whoever is fetching may not get everything. A job that
+/// would wait longer than it keeps the next one from being queued is over, or they would pile up.
 fn refreshed(outcome: Result<Update>) -> Result<()> {
-    outcome?.failure.map_or(Ok(()), Err)
+    match outcome.and_then(|update| update.failure.map_or(Ok(()), Err)) {
+        Err(
+            Error::OverBudget { retry_after_secs, .. }
+            | Error::Upstream { fault: Fault::Limited { retry_after_secs: Some(retry_after_secs) }, .. },
+        ) if retry_after_secs >= QUEUE_LEASE_SECS => Ok(()),
+        outcome => outcome,
+    }
 }
 
 fn queued_key(product: Product, place: Cell) -> String {

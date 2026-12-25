@@ -297,6 +297,31 @@ async fn when_they_say_wait_we_wait_that_long_for_everything() {
     }
 }
 
+/// The next one to look queues another job every half hour. With one request broken for good, twelve places had left
+/// 466 of them waiting and 1,729 given up on after six days.
+#[tokio::test]
+async fn a_job_gives_up_when_the_wait_is_longer_than_until_the_next_one() {
+    let refresh = async |fake: &Fake| open_meteo(true).refresh(&fake.ports(), greenwich(), fake.now()).await;
+    for (wait, gives_up) in [("120", false), ("1799", false), ("1800", true), ("49628", true)] {
+        let fake = Fake::at(RECORDED);
+        fake.twist(Kind::Rain, move |_| Ok(limited(429, Some(wait))));
+        assert_eq!(refresh(&fake).await.is_ok(), gives_up, "{wait}: as the refusal arrives");
+        assert_eq!(refresh(&fake).await.is_ok(), gives_up, "{wait}: while it lasts");
+    }
+
+    let fake = Fake::at(RECORDED);
+    fake.twist(Kind::WeatherNext, |_| Ok(reply(400, "")));
+    let mut outcomes = Vec::new();
+    for _ in 0..4 {
+        // Once to try, and once while it rests: for 10, 20, 40 and 80 minutes.
+        let _ = refresh(&fake).await;
+        fake.advance(5 * MINUTE);
+        outcomes.push(refresh(&fake).await.is_ok());
+        fake.advance(2 * HOUR);
+    }
+    assert_eq!(outcomes, [false, false, true, true]);
+}
+
 #[tokio::test]
 async fn trouble_with_run_times_costs_nothing_and_never_loops() {
     let fake = Fake::at(RECORDED);
