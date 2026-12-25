@@ -110,6 +110,26 @@ async fn one_download_at_a_time_whoever_asks() {
     assert_eq!(scans.run_jobs().await, [Ok(()), Ok(())]);
 }
 
+/// A job that finds another one downloading comes back every half minute. That must not use up the pace, or an hour
+/// of waiting would stop all downloads.
+#[tokio::test]
+async fn waiting_for_another_download_costs_nothing() {
+    let scans = Scans::none();
+    scans.world.serve(AGENCY, 200, greenwich_zip());
+    let _ = scans.check(&pin()).await;
+    let jobs = scans.world.state().jobs.clone();
+    let ports = scans.ports();
+    let now = ports.clock.now();
+    assert!(ports.db.lease("gb/lidar/download", 60, now).await.unwrap());
+    for _ in 0..100 {
+        scans.world.state().jobs = jobs.clone();
+        assert_eq!(scans.run_jobs().await[0], Err(Error::Busy { retry_after_secs: 30 }));
+    }
+    ports.db.release("gb/lidar/download").await.unwrap();
+    scans.world.state().jobs = jobs;
+    assert_eq!(scans.run_jobs().await, [Ok(()), Ok(())]);
+}
+
 /// The Agency's own "no data" is believed, for a month.
 #[tokio::test]
 async fn a_square_the_agency_does_not_have_is_confirmed_empty() {
@@ -263,11 +283,54 @@ async fn tidying_keeps_the_bucket_under_its_size() {
     scans.gb.run_job(&ports, serde_json::json!({"lidar": "tidy"}), now).await.unwrap();
     // 60 GB came down to the 40 GB limit: two squares of 15 GB, not the older two nor the stray.
     assert_eq!(scans.stored(), ["ground", "surface"].map(|m| format!("{STORE}TQ3575/{m}.tif")));
-    let rows: Vec<String> = scans.world.state().db.states.keys().cloned().collect();
-    assert_eq!(rows, ["ground", "surface"].map(|m| format!("{STORE}TQ3575/{m}")));
-    // Once a day is enough.
-    let again = scans.gb.plan_jobs(&ports, now.plus(3600)).await.unwrap();
-    assert!(!again.contains(&serde_json::json!({"lidar": "tidy"})));
+    let state = scans.world.state();
+    let rows: Vec<&String> = state.db.states.keys().filter(|key| key.starts_with(STORE)).collect();
+    assert_eq!(rows, ["ground", "surface"].map(|m| format!("{STORE}TQ3575/{m}")).each_ref());
+}
+
+/// A listing stops at 1,000 names. What was dropped to make room goes anyway.
+#[tokio::test]
+async fn tidying_removes_files_that_a_listing_does_not_reach() {
+    let scans = Scans::none();
+    let square = |name: &str, bytes: u64, used_days_ago: i64| {
+        let mut state = scans.world.state();
+        let used_at = sl_testkit::NOON.plus(-used_days_ago * 86_400);
+        state
+            .db
+            .states
+            .insert(format!("{STORE}{name}"), (format!(r#"{{"stored":{{"bytes":{bytes}}}}}"#), used_at));
+        state.blobs.insert(format!("{STORE}{name}.tif"), "tif".into());
+    };
+    for i in 0..1000 {
+        square(&format!("NY{i:04}/surface"), 30_000_000, 1);
+    }
+    square("TQ3575/surface", 15_000_000_000, 9);
+    let tidy = serde_json::json!({"lidar": "tidy"});
+    scans.gb.run_job(&scans.ports(), tidy, sl_testkit::NOON).await.unwrap();
+    assert_eq!(scans.stored().len(), 1000);
+    assert!(!scans.stored().contains(&format!("{STORE}TQ3575/surface.tif")));
+}
+
+/// A planned job may never run, so it is planned again until it has.
+#[tokio::test]
+async fn tidying_is_planned_until_it_is_done() {
+    let scans = Scans::none();
+    let ports = scans.ports();
+    let tidy = serde_json::json!({"lidar": "tidy"});
+    let day = 86_400;
+    for (ran_at, asked_at, planned) in [
+        (None, 0, true),
+        (None, 300, true),
+        (Some(300), 300, false),
+        (None, day, false),
+        (None, day + 300, true),
+    ] {
+        if let Some(at) = ran_at {
+            scans.gb.run_job(&ports, tidy.clone(), sl_testkit::NOON.plus(at)).await.unwrap();
+        }
+        let jobs = scans.gb.plan_jobs(&ports, sl_testkit::NOON.plus(asked_at)).await.unwrap();
+        assert_eq!(jobs.contains(&tidy), planned, "{asked_at} seconds after noon");
+    }
 }
 
 /// A copy in progress has no row yet, so tidying waits for it.

@@ -199,14 +199,17 @@ pub async fn copy(ports: &Ports, file: EnglishFile, now: UnixTime) -> Result<()>
     if matches!(before, Some(Copy::Stored { .. })) {
         return Ok(());
     }
-    if let Spend::Refused { retry_at } = ports.db.spend(PACE_ACCOUNT, 1.0, PACE, now).await? {
-        return Err(Error::RateLimited { retry_after_secs: wait(now, retry_at) });
-    }
     if !ports.db.lease(DOWNLOAD_LEASE, DOWNLOAD_LEASE_SECS, now).await? {
         return Err(Error::Busy { retry_after_secs: SECS_PER_FILE });
     }
-    let fetched = fetch(ports, file).await;
+    // Only now, because waiting for a turn is not a download.
+    let fetched = match ports.db.spend(PACE_ACCOUNT, 1.0, PACE, now).await {
+        Ok(Spend::Granted) => Ok(fetch(ports, file).await),
+        Ok(Spend::Refused { retry_at }) => Err(Error::RateLimited { retry_after_secs: wait(now, retry_at) }),
+        Err(error) => Err(error),
+    };
     ports.db.release(DOWNLOAD_LEASE).await?;
+    let fetched = fetched?;
     // Downloading took a while.
     let now = ports.clock.now();
     let copy = match fetched {
@@ -335,19 +338,24 @@ async fn make_room(ports: &Ports, most_bytes: u64, now: UnixTime) -> Result<(i64
     }
     stored.sort_by_key(|(used_at, _, _)| std::cmp::Reverse(*used_at));
     let mut total = 0u64;
-    let mut kept = Vec::new();
+    let (mut kept, mut gone) = (Vec::new(), Vec::new());
     for (_, key, bytes) in stored {
         total = total.saturating_add(bytes);
+        let file = format!("{key}.tif");
         if total <= most_bytes {
-            kept.push(format!("{key}.tif"));
+            kept.push(file);
         } else {
             // The row goes first. A row without its file would promise a scan that is not there.
             ports.db.forget_states(&key, now.plus(1)).await?;
+            gone.push(file);
         }
     }
-    let mut unknown = ports.blobs.list(PREFIX).await?;
-    unknown.retain(|key| !kept.contains(key));
-    ports.blobs.delete(&unknown).await?;
+    // A listing stops at 1,000 names, so it may not have the ones that go.
+    let listed = ports.blobs.list(PREFIX).await?;
+    let strays = listed.into_iter().filter(|file| !kept.contains(file) && !gone.contains(file));
+    let strays: Vec<String> = strays.collect();
+    gone.extend(strays);
+    ports.blobs.delete(&gone).await?;
     let count = |list: &[String]| i64::try_from(list.len()).unwrap_or(i64::MAX);
-    Ok((count(&kept), count(&unknown)))
+    Ok((count(&kept), count(&gone)))
 }
