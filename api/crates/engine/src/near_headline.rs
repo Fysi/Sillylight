@@ -4,7 +4,7 @@ use crate::{
     Scene,
     near_dangers::{Danger, Dangers, Met},
     near_days::whole_degrees,
-    near_hours::{Slot, ahead, local_day, runs},
+    near_hours::{Slot, ahead, is_afternoon, local_day, runs},
     near_rain::{Odds, Rain, shown},
     voice::warning_in_force,
 };
@@ -84,16 +84,18 @@ pub fn leads(
 }
 
 impl Lead {
-    /// The kind of danger and the day, or night, that it names. Its worst hour stands for all the others then, so
-    /// a second line would only repeat it. `None` for what names its hours.
-    fn day(&self, scene: Scene<'_>) -> Option<(Discriminant<Say>, i64)> {
-        let day = match self.say {
-            Say::StrongWind { peak: t, .. } | Say::Heat { day: t, .. } | Say::Cold { day: t, .. } => t,
-            // From noon to noon.
-            Say::Ice { night, .. } => night.plus(NOON * HOUR),
+    /// The kind of danger and the day, afternoon or night that it names. Its worst hour stands for all the others
+    /// then, so a second line would only repeat it. `None` for what names its hours.
+    fn day(&self, scene: Scene<'_>) -> Option<(Discriminant<Say>, i64, bool)> {
+        let (day, in_afternoon) = match self.say {
+            Say::StrongWind { peak: t, .. } | Say::Heat { day: t, .. } | Say::Cold { day: t, .. } => {
+                (t, false)
+            }
+            // A night runs from noon to noon, and is not what people call its afternoon.
+            Say::Ice { night, .. } => (night.plus(NOON * HOUR), is_afternoon(scene.clock, night)),
             _ => return None,
         };
-        Some((discriminant(&self.say), scene.clock.local_day(day)))
+        Some((discriminant(&self.say), scene.clock.local_day(day), in_afternoon))
     }
 }
 

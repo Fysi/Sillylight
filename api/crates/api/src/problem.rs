@@ -86,6 +86,11 @@ impl Problem {
         Self { detail: Some(detail.into()), ..Self::new(status, ProblemCode::InvalidRequest) }
     }
 
+    /// Adds what the caller can do about it.
+    pub fn fix(self, detail: &str) -> Self {
+        Self { detail: Some(detail.to_owned()), ..self }
+    }
+
     fn body(&self) -> ProblemBody {
         ProblemBody {
             kind: "about:blank".to_owned(),
@@ -103,8 +108,10 @@ impl From<Error> for Problem {
         match error {
             Error::InvalidInput(detail) => Self::invalid(StatusCode::BAD_REQUEST, detail),
             Error::NotFound => Self::not_found(),
-            Error::NotCovered => Self::new(StatusCode::NOT_FOUND, ProblemCode::NotCovered),
-            Error::Unauthorized => Self::new(StatusCode::UNAUTHORIZED, ProblemCode::Unauthorized),
+            Error::NotCovered => Self::new(StatusCode::NOT_FOUND, ProblemCode::NotCovered)
+                .fix("no region covers this place; /v1/regions has the ones there are"),
+            Error::Unauthorized => Self::new(StatusCode::UNAUTHORIZED, ProblemCode::Unauthorized)
+                .fix("get a token with POST /v1/installs and send it as Authorization: Bearer"),
             Error::RateLimited { retry_after_secs } => Self {
                 retry_after_secs: Some(retry_after_secs),
                 ..Self::new(StatusCode::TOO_MANY_REQUESTS, ProblemCode::RateLimited)

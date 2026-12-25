@@ -13,9 +13,14 @@ pub fn chance(c: Chance) -> String {
     format!("{article} {percent}% chance")
 }
 
-/// "likely" when it is more likely than not, else "possible".
-pub fn likely(c: Chance) -> &'static str {
-    if c.percent() > 50 { "likely" } else { "possible" }
+/// More likely than not.
+pub const fn is_likely(c: Chance) -> bool {
+    c.percent() > 50
+}
+
+/// "likely" or "possible".
+pub const fn likely(c: Chance) -> &'static str {
+    if is_likely(c) { "likely" } else { "possible" }
 }
 
 /// "12,345".

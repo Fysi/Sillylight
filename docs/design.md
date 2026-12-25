@@ -51,8 +51,8 @@ The outlook starts at day 0, so WeatherNext 3 is visible from day 0. Up to day 5
 - **Rain** is 0.2 mm or more in a clock hour. Every probability and observation carries its `RainEvent { min_mm, period_h }`, and the scorer rejects a mismatched pair. BPF has no 0.2 mm threshold, so it is interpolated between 0.1 and 0.25 mm.
 - **What happened** is judged by a gauge for 0.2 mm in 12 hours. At about 9 in 10 places there is none within 5 km, and the radar judges 0.5 mm: under 0.2 mm is dry (right 96 times in 100), 1 mm or more is rain (92 in 100), and in between it cannot tell (16% of days). It misses drizzle, so asked about 0.2 mm, one in four of the days it calls dry would be wrong. The region's score uses gauges only.
 - **Chances** are never shown as 0% or 100%, and go in 5% steps from 5 to 95.
-- **Timing** is a range from the forecast's own spread, never tighter than an hour.
-- **Settled** is 90% or more, or 10% or less, on three looks at least 3 hours apart. **Flipped** is three runs in a row on the other side of 50%. Both came from nine December days, so they are config values and marked provisional.
+- **Timing** is a range from the forecast's own spread. The start and the end of rain are out by about an hour either way, so neither range is ever tighter than two hours. A danger names the hours that meet its limit, and that can be a single one.
+- **Settled** is 90% or more, or 10% or less, on three looks at least 3 hours apart. **Flipped** is three runs in a row on the other side of 50%. Both came from nine December days, so `engine/src/moments.rs` marks them as provisional.
 - **Cell**: a place rounded to 0.01 degrees. Requests with more decimals are refused, so an exact position cannot end up in a URL.
 - **Times** are UTC in the API, with the region's time zone given beside them.
 
@@ -64,13 +64,13 @@ Three states, chosen for the whole screen:
 |---|---|---|
 | `Witty` | Warnings are fresh and clear. If no warnings source is connected yet, only when every hazard number is well below its limit | Fact first, one joke |
 | `Plain` | The user asked for it, a warnings check is stale, or there is no warnings source and the day is not clearly calm | Same facts, no jokes |
-| `Hazard` | Any warning, any hazard limit met, or an input needed to rule one out is missing | Plain, and every reassuring line is dropped |
+| `Hazard` | Any warning, any hazard limit met in the next 24 hours, or an input needed to rule one out is missing | Plain, and every line that `Say::reassures` lists is dropped |
 
 - The joke is on the weather or on us. Never on the user, their area or their accent.
 - Never funny: ice, flood, storm damage, heat, lightning, snow on roads.
 - Never written at all: "safe", "fine to drive", "roads are OK", "no need to worry".
 - No repeat of a line within 14 days.
-- Copy lives in a locale crate keyed by phrase id. Language is a separate setting from region.
+- Copy lives in a locale crate, with one plain sentence for every fact in `Say`, so that a fact without words does not compile. Language is a separate setting from region.
 - Official warnings are linked to, never graded, reworded or imitated.
 
 ## How the code is split
@@ -87,7 +87,9 @@ Three states, chosen for the whole screen:
 | `api` | Routes, response types, background jobs |
 | `testkit` | In-memory ports and a made-up country |
 
-`api/worker` connects the traits to Cloudflare and holds no logic. A handler fetches, the engine decides, the locale finds the words. Requests read stored files only; queue jobs do the downloading. The one exception is a cell nobody has asked about before, whose outlook is fetched while the caller waits.
+`api/worker` connects the traits to Cloudflare and holds no logic. A handler fetches, the engine decides, the locale finds the words. Requests read Met Office data from stored files only; queue jobs do the downloading. These are fetched while the caller waits: Open-Meteo data that nobody has asked for before (the outlook of a new cell, and the model that stands in when the Met Office files are late), a postcode, and pieces of laser scans that are still in a public bucket.
+
+A new country is one `region-xx` crate, and a locale crate if nobody here speaks its language yet. Both are then named in `api/Cargo.toml`, `api/worker/Cargo.toml` and `api/worker/src/parts.rs`. It needs a forecast of its own: the model that stands in only covers the British Isles and their neighbours. The app asks for `gb` and shows miles an hour, so it needs work too.
 
 ## Features
 
@@ -110,7 +112,7 @@ Wind shelter and parking advice are out: the evidence is too weak and the cost o
 
 **Sky.** Live sky, rainbow, sunset, first frost. Rainbow only while the app is open, with the radar time shown.
 
-Each answer carries a label: `measured`, `good_estimate`, `rule_of_thumb`, `experimental`, `just_for_fun`.
+Each answer carries a label: `good_estimate`, `rule_of_thumb` or `experimental`. `measured` and `just_for_fun` are in the contract, and nothing uses them yet.
 
 Left out of the first version: frizz, petrichor, garden evening, settling snow, wind shelter, scans of Wales, Northern Ireland and Orkney, landmarks and islands in place search, dialect copy, BigQuery access to WeatherNext, Play Integrity.
 

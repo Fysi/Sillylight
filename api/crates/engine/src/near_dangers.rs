@@ -7,7 +7,7 @@
 use crate::{
     Scene,
     near_frost::{Air, GROUND, chance_below_zero},
-    near_hours::{Slot, ahead, runs},
+    near_hours::{Slot, ahead, is_afternoon, runs},
     sky_odds::chance_up_to,
 };
 use sl_core::{
@@ -220,7 +220,7 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
                 Err(input) => found.lacks(*input),
             }
         }
-        found.met.extend(stretches_that_meet(check, near, &slots, &values));
+        found.met.extend(stretches_that_meet(check, scene, near, &slots, &values));
     }
     found.add_day_rain(near, &slots);
     found.met.sort_by_key(|met| met.danger);
@@ -230,6 +230,7 @@ pub fn dangers(scene: Scene<'_>, near: &NearForecast) -> Dangers {
 /// Worst first: a small chance of snow tonight must not hide a big one in the morning.
 fn stretches_that_meet(
     check: &Check,
+    scene: Scene<'_>,
     near: &NearForecast,
     slots: &[&Slot<'_>],
     values: &[Result<f64, Input>],
@@ -249,7 +250,11 @@ fn stretches_that_meet(
             chance: check.chance(near, peak, worst),
         })
     };
-    let mut met: Vec<Met> = runs(values, GAP_H, meets).into_iter().filter_map(stretch).collect();
+    // The words for ice name an afternoon or a night, so neither may stand for the other.
+    let in_afternoon = |slot: &Slot<'_>| check.danger == Danger::Ice && is_afternoon(scene.clock, slot.at);
+    let hours: Vec<_> = slots.iter().zip(values).collect();
+    let runs_in = |part| runs(&hours, GAP_H, |(slot, value)| in_afternoon(slot) == part && meets(value));
+    let mut met: Vec<Met> = [true, false].into_iter().flat_map(runs_in).filter_map(stretch).collect();
     met.sort_by(|a, b| check.badness(b.worst).total_cmp(&check.badness(a.worst)));
     met
 }

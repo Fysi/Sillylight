@@ -111,7 +111,7 @@ fn hundredths(text: &str, limit: i32) -> Result<i32> {
     }
     if fraction.len() > 2 {
         return Err(Error::InvalidInput(
-            "round lat and lon to 2 decimal places; exact positions go in a POST body",
+            "round lat and lon to 2 decimal places; only the `pin` of a patch request may be exact",
         ));
     }
     let value: i32 = format!("{whole}{fraction:0<2}").parse().map_err(|_| bad())?;

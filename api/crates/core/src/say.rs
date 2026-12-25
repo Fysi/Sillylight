@@ -94,7 +94,7 @@ pub enum Say {
         window: Between,
         chance: Option<Chance>,
     },
-    /// `night` is a moment inside the night or morning meant, not midnight of its date.
+    /// `night` is a moment inside the night, morning or afternoon meant, not midnight of its date.
     Ice {
         night: UnixTime,
         chance: Chance,
@@ -148,13 +148,16 @@ pub enum Say {
         dry_in_h: f32,
     },
     WashingIndoors,
-    /// Always with its number, however small: there is no all-clear.
+    /// Always with its number, however small: there is no all-clear. `morning` is a moment inside the one meant.
     WindscreenMaybe {
+        morning: UnixTime,
         chance: Chance,
     },
     WindscreenIcy {
+        morning: UnixTime,
         chance: Chance,
     },
+    /// The first of the driest hours. Others may be just as dry.
     DriestHour {
         window: Between,
         chance: Chance,
@@ -180,7 +183,7 @@ pub enum Say {
     SunsetGrey {
         at: UnixTime,
     },
-    /// `night` is as for `Ice`.
+    /// `night` is a moment inside the night meant, from midday to midday.
     FirstFrost {
         night: UnixTime,
         chance: Chance,
@@ -288,7 +291,7 @@ impl Say {
             | Self::BestSeat { .. }
             | Self::SunsetGood { .. }
             | Self::RainbowNow { .. } => true,
-            Self::WindscreenMaybe { chance } => chance.percent() <= LOW_CHANCE_PCT,
+            Self::WindscreenMaybe { chance, .. } => chance.percent() <= LOW_CHANCE_PCT,
             _ => false,
         }
     }
@@ -413,7 +416,7 @@ mod tests {
 
     #[test]
     fn hazards_silence_jokes_and_comfort() {
-        let frost = |pct: u8| Say::WindscreenMaybe { chance: pct.try_into().unwrap() };
+        let frost = |pct: u8| Say::WindscreenMaybe { morning: UnixTime(0), chance: pct.try_into().unwrap() };
         assert_eq!(line(9, Mood::Hazard, 1, &frost(5)), None);
         assert_eq!(line(9, Mood::Hazard, 1, &frost(40)).unwrap().text, "plain");
         assert_eq!(line(9, Mood::Hazard, 1, &Say::WarningInForce).unwrap().text, "plain");

@@ -223,6 +223,9 @@ fn a_chance_goes_with_its_own_words() {
     let snow = |percent| say(Say::Snow { window, chance: pct(percent) });
     assert_eq!(snow(50), "Snow is possible between 2 and 5pm today, with a 50% chance.");
     assert_eq!(snow(55), "Snow is likely between 2 and 5pm today, with a 55% chance.");
+    let showers = |percent| say(Say::Showers { window, chance: pct(percent) });
+    assert_eq!(showers(50), "Showers are possible between 2 and 5pm today, with a 50% chance of rain.");
+    assert_eq!(showers(55), "Showers on and off between 2 and 5pm today, with a 55% chance of rain.");
     let chance = Some(pct(20));
     assert_eq!(
         say(Say::HeavyRain { window, chance }),

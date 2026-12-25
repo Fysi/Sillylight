@@ -352,6 +352,26 @@ fn one_night_of_ice_is_told_once() {
     // At 1am, and worse at 11pm: that is another night.
     let both = [night("2026-12-10T23:00:00Z"), night("2026-12-10T01:00:00Z")];
     assert_eq!(ice("2026-12-10T01:00:00Z", 0, 22), both);
+    // At 1pm, and worse at 10pm: the words for the night leave the afternoon out.
+    let both =
+        [night("2026-12-10T22:00:00Z"), Say::Ice { night: at("2026-12-10T13:00:00Z"), chance: pct(75) }];
+    assert_eq!(ice("2026-12-10T10:00:00Z", 3, 12), both);
+}
+
+/// The forecast of 25 December 2026 had places that froze from the afternoon to the next morning, worst at 4pm.
+#[test]
+fn an_icy_afternoon_does_not_hide_the_night_after_it() {
+    let midday = "2026-12-10T12:00:00Z";
+    let mut near = calm(at(midday));
+    change(&mut near, 3..19, |h| h.temp_c = exactly(-3.0));
+    change(&mut near, 4..5, |h| h.temp_c = exactly(-4.0));
+    change(&mut near, 9..10, |h| h.temp_c = exactly(-3.5));
+    let brief = brief_at(midday, &near, &warnings(WarningStatus::NotConfigured, None));
+    let ice = |t| Say::Ice { night: at(t), chance: pct(95) };
+    assert_eq!(brief.headline, ice("2026-12-10T16:00:00Z"));
+    assert!(brief.beside.contains(&ice("2026-12-10T21:00:00Z")), "{:?}", brief.beside);
+    // "This afternoon" stops being true at 6pm, however long the frost lasts.
+    assert_eq!(brief.valid_until, at("2026-12-10T18:00:00Z"));
 }
 
 #[test]

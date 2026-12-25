@@ -1,7 +1,9 @@
 //! The fact and nothing else.
 
 use crate::{
-    numbers::{calls, chance, compass, count, degrees, hours, likely, metres, mph, rained, versions},
+    numbers::{
+        calls, chance, compass, count, degrees, hours, is_likely, likely, metres, mph, rained, versions,
+    },
     when::When,
 };
 use sl_core::{Chance, Input, Say, say::Context};
@@ -21,10 +23,11 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Rain is possible, with {}, starting {}.", chance(c), when.loosely(starts))
         }
         Say::Showers { window, chance: c } => {
-            format!("Showers on and off {}, with {} of rain.", when.during(window), chance(c))
+            let are = if is_likely(c) { "on and off" } else { "are possible" };
+            format!("Showers {are} {}, with {} of rain.", when.during(window), chance(c))
         }
         Say::WetAllDay { day, chance: c } => {
-            format!("Wet all day {}, with {} of rain.", when.day(day), chance(c))
+            format!("Wet {}, with {} of rain.", when.all_of(day), chance(c))
         }
         Say::RainEasing { ends } => format!("The rain should ease off {}.", when.loosely(ends)),
         Say::HeavyRain { window, chance: c } => {
@@ -44,7 +47,8 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("There is {} of fog {}.", chance_or_risk(c), when.during(window))
         }
         Say::Ice { night, chance: c } => {
-            format!("There is {} of ice {}, including on roads and pavements.", chance(c), when.night(night))
+            let then = when.afternoon_or_night(night);
+            format!("There is {} of ice {then}, including on roads and pavements.", chance(c))
         }
         Say::Heat { high_c, day } => format!("Hot {}, reaching {}°C.", when.day(day), degrees(high_c)),
         Say::Cold { feels_c, day } => {
@@ -54,10 +58,10 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
         Say::NoForecast => "We have no forecast for here right now.".into(),
 
         Say::Temperatures { low_c, high_c, day } if low_c == high_c => {
-            format!("About {}°C all day {}.", degrees(low_c), when.day(day))
+            format!("About {}°C {}.", degrees(low_c), when.all_of(day))
         }
         Say::Temperatures { low_c, high_c, day } => {
-            format!("Between {} and {}°C {}.", degrees(low_c), degrees(high_c), when.day(day))
+            format!("Between {} and {}°C {}.", degrees(low_c), degrees(high_c), when.rest_of(day))
         }
         Say::TrackRecord { chance: c, happened, of } => match rained(happened, of) {
             Some(rained) => format!("When we said about {}%, it {rained}.", c.percent()),
@@ -87,14 +91,19 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Washing hung out {} will dry slowly{time}.", when.through(hang))
         }
         Say::WashingIndoors => "The washing is better off indoors.".into(),
-        Say::WindscreenMaybe { chance: c } => {
-            format!("There is {} of ice on the windscreen, which says nothing about the roads.", chance(c))
+        Say::WindscreenMaybe { morning, chance: c } => {
+            let morning = when.morning(morning);
+            let chance = chance(c);
+            format!(
+                "There is {chance} of ice on the windscreen {morning}, which says nothing about the roads."
+            )
         }
-        Say::WindscreenIcy { chance: c } => {
-            format!("Expect ice on the windscreen, with {}, and roads may be icy too.", chance(c))
+        Say::WindscreenIcy { morning, chance: c } => {
+            let morning = when.morning(morning);
+            format!("Expect ice on the windscreen {morning}, with {}, and roads may be icy too.", chance(c))
         }
         Say::DriestHour { window, chance: c } => {
-            format!("The driest hour is {}, with {} of rain.", when.between(window), chance(c))
+            format!("It is as dry as it gets {}, with {} of rain.", when.between(window), chance(c))
         }
         Say::NoDryHour { least_bad, chance: c } => {
             format!("No hour looks dry: the best is {}, with {} of rain.", when.between(least_bad), chance(c))
