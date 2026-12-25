@@ -74,9 +74,13 @@ class BlockTest {
         val whole = Block(terrain, behindTheHouses, 40.0, finer = 2)
         val tilt = whole.tiltThatShows(behindTheHouses, 1.0)
         assertTrue("$tilt", tilt in 0.02f..0.6f)
-        // Nothing nearer is drawn on top of it.
-        val here = whole.place(behindTheHouses, tilt).second
-        for (metres in 1..20) assertTrue(whole.place(behindTheHouses.moved(0.0, -metres.toDouble()), tilt).second > here)
+        // Nothing nearer is drawn on top of any of it, not even of the part that is closest to the wall.
+        for (closer in listOf(0.0, 1.0)) {
+            val here = whole.place(behindTheHouses.moved(0.0, -closer), tilt).second
+            for (quarter in 1..80) {
+                assertTrue("$closer, $quarter", whole.place(behindTheHouses.moved(0.0, -closer - quarter / 4.0), tilt).second > here)
+            }
+        }
     }
 
     @Test fun `near an edge it stays on the scan`() {

@@ -51,6 +51,18 @@ class ReliefTest {
         assertTrue("${apart.max()}", apart.max() <= 5)
     }
 
+    /** A wall of ten metres shades the ground for ten metres at 45 degrees, and a face at 1.5 m for one and a half less. */
+    @Test fun `shade is what somebody standing there has on their face, as on the server`() {
+        val ground = Grid(60, 60, 1.0, FloatArray(3600) { 5f })
+        val wall = Grid(60, 60, 1.0, FloatArray(3600) { if (it / 60 in 40..42) 15f else 5f })
+        val scene = Scan(wall, ground, 0.0, Spot(30.0, 20.0), scan.survey, emptyList(), listOf(0.0, 0.0, -1.0, 0.0, 1.0, 0.0))
+        val drawn = Terrain(scene)
+        val relief = Relief(scene, drawn, ReliefPaint.Light)
+        relief.draw(SunPosition(45.0, 180.0), Picture(drawn.width, drawn.height))
+        assertEquals("7 m from the wall", 0f, relief.light(Spot(30.0, 33.0))!!, 0.05f)
+        assertEquals("a bit over 9 m from the wall", 1f, relief.light(Spot(30.0, 30.6))!!, 0.05f)
+    }
+
     @Test fun `something outside the picture darkens all of it`() {
         // The same patch, with a wall of 30 degrees all round that is not on the scan.
         val walled = Skylines(skylines.points.map { Lookout(it.eastM, it.northM, FloatArray(Lookout.BEARINGS) { 30f }) })
