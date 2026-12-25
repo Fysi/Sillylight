@@ -183,7 +183,8 @@ fn never_funny() {
     let mut most = BTreeMap::new();
     for say in examples() {
         let jokes = witty(&say).len();
-        assert!(jokes == 0 || (3..=5).contains(&jokes), "{say:?}: {jokes}");
+        // Each has a day of its own in a cycle of 14.
+        assert!(jokes == 0 || (3..=14).contains(&jokes), "{say:?}: {jokes}");
         let seen = most.entry(kind(&say)).or_insert(0);
         *seen = jokes.max(*seen);
     }
