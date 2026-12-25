@@ -144,6 +144,13 @@ test("a compressed body is unpacked, and the limit counts what comes out", async
   expect((await ask("http", "/packed")).body.size).toBe(900);
   answer("/bomb", head(packed(100_000)), packed(100_000));
   await expect(ask("http", "/bomb")).rejects.toThrow("fault: TooLarge");
+  // The length says nothing about the unpacked bytes, so only the packing itself can show that some are missing.
+  answer("/packed-cut", head(packed(900)), packed(900).subarray(0, 15), "close");
+  answer("/packed-short", [OK, "Content-Encoding: gzip", "Content-Length: 15"], packed(900).subarray(0, 15));
+  answer("/packed-chunk", [OK, "Content-Encoding: gzip", "Transfer-Encoding: chunked"], Buffer.concat([Buffer.from("f\r\n"), packed(900).subarray(0, 15), Buffer.from("\r\n0\r\n\r\n")]));
+  for (const path of ["/packed-cut", "/packed-short", "/packed-chunk"]) {
+    for (const op of both) await expect(ask(op, path), `${op} ${path}`).rejects.toThrow("fault: Network");
+  }
 });
 
 test("one deadline covers the headers and the whole body", async () => {
