@@ -65,6 +65,12 @@ class PatchPicturesTest {
     @Test @Config(qualifiers = "w411dp-h2400dp-xhdpi") fun `overhead and gaps`() = picture("patch-made-overhead", Greenwich.overhead())
     @Test fun offline() = Greenwich.made().let { picture("patch-made-offline", it.copy(day = stale(Greenwich.december, 9.hours), sun = Greenwich.sun("2026-12-25", Fixtures.NOW + 9.hours))) }
 
+    // The oldest Android that this app runs on.
+    @Test @Config(sdk = [31]) fun `start on Android 12`() = picture("patch-start-31", PatchState.Start(null))
+    @Test @Config(sdk = [31]) fun `placing on Android 12`() =
+        picture("patch-placing-31", PatchState.Placing(Greenwich.around, PatchState.More.Asking, withinM = null, replaces = true))
+    @Test @Config(sdk = [31]) fun `march on Android 12`() = picture("patch-made-31", Greenwich.march())
+
     private fun picture(name: String, state: PatchState, after: Long = 7_000) {
         compose.mainClock.autoAdvance = false
         compose.setContent { Dressed { PatchScreen(state, OBSERVATORY, PatchDoors()) } }
