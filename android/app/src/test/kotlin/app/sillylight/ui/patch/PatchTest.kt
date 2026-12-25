@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.sillylight.Fixtures
 import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.core.api.ApiError
@@ -27,6 +28,7 @@ import app.sillylight.ui.stale
 import app.sillylight.ui.texts
 import java.io.File
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -88,6 +90,12 @@ class PatchTest {
         compose.setContent { Patch(PatchState.Made(patch, fresh(day.copy(season = Season.Unknown, missing = listOf(Input.Cloud))))) }
         val texts = compose.texts()
         assertTrue("$texts", "We cannot say how this changes through the year." in texts && "Not available: cloud." in texts)
+    }
+
+    @Test fun `an old forecast behind today's sun says its age`() {
+        compose.setContent { Patch(PatchState.Made(patch, fresh(day.copy(oldestAt = Fixtures.NOW - 11.hours, calibrated = false)))) }
+        val texts = compose.texts()
+        assertTrue("$texts", "Oldest number in it: updated 11 hours ago." in texts && texts.any { "The usual forecast is late" in it })
     }
 
     @Test fun `there is always a way out`() {

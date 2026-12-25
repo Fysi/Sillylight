@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="now_too_old">This forecast is too old to sum up. Here are the hours as we last had them.</string>
-    <string name="now_made">Oldest number in it: %1$s</string>
-    <string name="now_not_calibrated">The usual forecast is late, so a rougher one is standing in.</string>
     <string name="now_site">For %1$s, %2$.1f km away.</string>
     <string name="now_site_unnamed">the nearest forecast point</string>
     <string name="now_warnings_active">Official warnings are in force. Read them here: %1$s</string>

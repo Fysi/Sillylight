@@ -49,6 +49,7 @@ import app.sillylight.R
 import app.sillylight.core.api.Answers
 import app.sillylight.core.api.Forecast
 import app.sillylight.core.api.Hour
+import app.sillylight.core.api.Mood
 import app.sillylight.core.api.Outlook
 import app.sillylight.core.api.Range
 import app.sillylight.core.api.Sky
@@ -60,13 +61,14 @@ import app.sillylight.core.sky.TEXT_BAND
 import app.sillylight.core.time.LocalTimes
 import app.sillylight.ui.common.Credits
 import app.sillylight.ui.common.Heading
+import app.sillylight.ui.common.LocalPlainWords
+import app.sillylight.ui.common.MadeFrom
 import app.sillylight.ui.common.Missing
 import app.sillylight.ui.common.ScreenState
 import app.sillylight.ui.common.SettingsButton
 import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.day
 import app.sillylight.ui.common.label
-import app.sillylight.ui.common.updated
 import app.sillylight.ui.common.words
 import app.sillylight.ui.settings.SettingsKey
 import app.sillylight.ui.shell.Navigator
@@ -100,18 +102,33 @@ fun EntryProviderScope<NavKey>.nowEntries(container: AppContainer, shell: ShellV
 /** For now, real data as plain text under the real sky. */
 @Composable
 fun NowScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, onRefresh: () -> Unit, onSettings: () -> Unit) {
+    // The replies come one by one, so one of them can know about a hazard while the others still joke.
+    val moods = listOfNotNull(state.forecast.shown?.mood, state.outlook.shown?.mood, state.answers.shown?.mood, sky.shown?.mood)
+    val serious = moods.any { it != Mood.Witty } || (state.forecast as? Screen.Shown)?.isOld == true
+    CompositionLocalProvider(LocalPlainWords provides (LocalPlainWords.current || serious)) {
+        SkyAndSheet(state, sky, drawn, onRefresh, onSettings)
+    }
+}
+
+private val <T> Screen<T>.shown: T? get() = (this as? Screen.Shown)?.value
+
+@Composable
+private fun SkyAndSheet(state: NowState, sky: Screen<Sky>, drawn: SkyState, onRefresh: () -> Unit, onSettings: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenHeight = constraints.maxHeight
+        // The clock and battery are white here, so a light sheet must never slide under them.
+        val clock = WindowInsets.safeDrawing.getTop(LocalDensity.current)
         var textHeight by remember { mutableIntStateOf(0) }
-        SkyBackground(drawn, textBottom = { textHeight.toFloat() / screenHeight })
-        LazyColumn(Modifier.fillMaxSize()) {
+        val textBottom = clock + textHeight
+        SkyBackground(drawn, textBottom = { textBottom.toFloat() / screenHeight })
+        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             item {
                 Box(Modifier.fillMaxWidth().onSizeChanged { textHeight = it.height }) { Headline(state, onSettings) }
             }
             // The strip where the sun lives: from the end of the text down to the horizon.
-            item { Spacer(Modifier.height(with(LocalDensity.current) { (textHeight * (1 / TEXT_BAND - 1)).toInt().toDp() })) }
+            item { Spacer(Modifier.height(with(LocalDensity.current) { (textBottom * (1 / TEXT_BAND - 1)).toInt().toDp() })) }
             item {
-                val rest = with(LocalDensity.current) { (screenHeight - textHeight / TEXT_BAND).toInt().coerceAtLeast(0).toDp() }
+                val rest = with(LocalDensity.current) { (screenHeight - textBottom / TEXT_BAND).toInt().coerceAtLeast(0).toDp() }
                 Surface(Modifier.fillParentMaxWidth().heightIn(min = rest), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
                     Box(contentAlignment = Alignment.TopCenter) {
                         Column(
@@ -139,7 +156,7 @@ private fun Headline(state: NowState, onSettings: () -> Unit) {
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Column(
             Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .padding(start = 20.dp, end = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -167,8 +184,7 @@ private fun ForecastText(shown: Screen.Shown<Forecast>) {
     val forecast = shown.value
     val times = remember(forecast.timeZone) { LocalTimes(forecast.timeZone) }
     val site = forecast.site
-    Text(stringResource(R.string.now_made, resources.updated(shown.now - forecast.oldestAt).replaceFirstChar(Char::lowercase)))
-    if (!forecast.calibrated) Text(stringResource(R.string.now_not_calibrated))
+    MadeFrom(forecast.oldestAt, forecast.calibrated, shown.now)
     Text(stringResource(R.string.now_site, site.name ?: stringResource(R.string.now_site_unnamed), site.distanceKm))
     val warnings = forecast.warnings
     Text(
@@ -211,6 +227,7 @@ private fun AnswersText(shown: Screen.Shown<Answers>) {
     val resources = LocalResources.current
     val times = remember(shown.value.timeZone) { LocalTimes(shown.value.timeZone) }
     val current = times.stillToday(shown.at, shown.now)
+    MadeFrom(shown.value.oldestAt, shown.value.calibrated, shown.now)
     if (!current) Text(stringResource(R.string.yesterdays_words))
     for (answer in shown.value.answers) {
         answer.line?.takeIf { current && answer.window?.isOver(shown.now) != true }?.let { Text("${it.words} (${resources.label(answer.label)})") }
@@ -223,6 +240,7 @@ private fun AnswersText(shown: Screen.Shown<Answers>) {
 private fun SkyText(shown: Screen.Shown<Sky>) {
     val times = remember(shown.value.timeZone) { LocalTimes(shown.value.timeZone) }
     val sky = shown.value
+    MadeFrom(sky.oldestAt, sky.calibrated, shown.now)
     if (times.stillToday(shown.at, shown.now)) {
         for (moment in sky.moments) if (moment.window?.isOver(shown.now) != true) Text("${moment.line.words} (${LocalResources.current.label(moment.label)})")
         sky.sun.sets?.let { Text(stringResource(R.string.now_sunset, times.clock(it))) }
@@ -238,6 +256,7 @@ private fun OutlookText(shown: Screen.Shown<Outlook>) {
     val resources = LocalResources.current
     val outlook = shown.value
     val times = remember(outlook.timeZone) { LocalTimes(outlook.timeZone) }
+    MadeFrom(outlook.issuedAt, calibrated = null, shown.now)
     if (times.stillToday(shown.at, shown.now)) outlook.secondOpinion?.let { Text(it.words) }
     Missing(outlook.missing)
     for (part in outlook.parts.filter { it.to > shown.now }) {

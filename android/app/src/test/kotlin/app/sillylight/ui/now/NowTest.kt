@@ -147,8 +147,38 @@ class NowTest {
             Dressed { NowScreen(good.copy(answers = stale(answers, evening)), stale(sky, evening), FIXTURE_SKY, onRefresh = {}, onSettings = {}) }
         }
         val texts = texts().joinToString("\n")
-        for (answer in answers.answers) assertEquals("${answer.kind}", answer.window!!.to > Fixtures.NOW + evening, answer.line!!.text in texts)
-        assertFalse(texts, sky.moments.single().line.text in texts)
+        for (answer in answers.answers) assertEquals("${answer.kind}", answer.window!!.to > Fixtures.NOW + evening, answer.line!!.plain in texts)
+        assertFalse(texts, sky.moments.single().line.plain in texts)
+    }
+
+    @Test fun `there are no jokes while nobody has looked at the warnings lately`() {
+        show(good.copy(forecast = stale(forecast, age = 2.hours)))
+        compose.onNodeWithText(forecast.headline.plain).assertIsDisplayed()
+        compose.onNodeWithText(forecast.headline.text).assertDoesNotExist()
+    }
+
+    /** The replies are asked for one by one, so one of them can know about a hazard before the others do. */
+    @Test fun `one reply that is serious silences the jokes on the whole screen`() {
+        val answers = fixture(Answers.serializer(), "answers")
+        show(good.copy(answers = fresh(answers.copy(mood = Mood.Hazard))))
+        compose.onNodeWithText(forecast.headline.plain).assertIsDisplayed()
+        val texts = texts()
+        assertTrue("$texts", texts.none { "The other models agree about the rain" in it })
+    }
+
+    @Test fun `every part says how old its numbers are and when a rougher forecast stands in`() {
+        val answers = fixture(Answers.serializer(), "answers")
+        val sky = fixture(Sky.serializer(), "sky")
+        compose.setContent {
+            Dressed {
+                NowScreen(
+                    good.copy(answers = fresh(answers.copy(oldestAt = Fixtures.NOW - 11.hours, calibrated = false))),
+                    fresh(sky.copy(oldestAt = Fixtures.NOW - 7.hours)), FIXTURE_SKY, onRefresh = {}, onSettings = {},
+                )
+            }
+        }
+        for (hours in listOf(3, 11, 7, 9)) reads("Oldest number in it: updated $hours hours ago.")
+        reads("The usual forecast is late")
     }
 
     @Test fun `a copy that has run out of hours says so and calls nothing now`() {

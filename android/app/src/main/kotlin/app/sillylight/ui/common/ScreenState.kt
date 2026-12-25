@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -25,10 +26,11 @@ import androidx.compose.ui.unit.dp
 import app.sillylight.R
 import app.sillylight.core.api.ApiError
 import app.sillylight.core.load.Screen
+import kotlin.time.Instant
 
 /**
- * The part that is the same on every screen: waiting, failing with a way out, and how old a copy is. [content] is only
- * called with something to show.
+ * The part that is the same on every screen: waiting, failing with a way out, how old a copy is, and no jokes in an old
+ * one. [content] is only called with something to show.
  */
 @Composable
 fun <T> ScreenState(screen: Screen<T>, onRefresh: () -> Unit, content: @Composable (Screen.Shown<T>) -> Unit) {
@@ -37,7 +39,7 @@ fun <T> ScreenState(screen: Screen<T>, onRefresh: () -> Unit, content: @Composab
         is Screen.Failed -> Failure(screen.error, onRefresh)
         is Screen.Shown -> {
             Age(screen, onRefresh)
-            content(screen)
+            CompositionLocalProvider(LocalPlainWords provides (LocalPlainWords.current || screen.isOld)) { content(screen) }
         }
     }
 }
@@ -52,6 +54,16 @@ fun Waiting(what: String, modifier: Modifier = Modifier) {
         CircularProgressIndicator(Modifier.size(24.dp).clearAndSetSemantics {}, strokeWidth = 3.dp)
         Text(what, style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+/**
+ * How old the oldest number behind a reply is, which is not when the phone got it, and whether a rougher forecast stands
+ * in. Null is for a reply that was made without a forecast.
+ */
+@Composable
+fun MadeFrom(oldestAt: Instant?, calibrated: Boolean?, now: Instant) {
+    oldestAt?.let { Text(stringResource(R.string.made_from, LocalResources.current.updated(now - it).replaceFirstChar(Char::lowercase))) }
+    if (calibrated == false) Text(stringResource(R.string.not_calibrated))
 }
 
 /** There is nothing to show, and this is why. */

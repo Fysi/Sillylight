@@ -25,6 +25,7 @@ import app.sillylight.core.load.Screen
 import app.sillylight.core.time.LocalTimes
 import app.sillylight.ui.common.Credits
 import app.sillylight.ui.common.Failure
+import app.sillylight.ui.common.MadeFrom
 import app.sillylight.ui.common.Missing
 import app.sillylight.ui.common.Page
 import app.sillylight.ui.common.ScreenState
@@ -97,6 +98,7 @@ private fun DayText(shown: Screen.Shown<GardenDay>) {
     val resources = LocalResources.current
     val day = shown.value
     val times = remember(day.timeZone) { LocalTimes(day.timeZone) }
+    MadeFrom(day.oldestAt, day.calibrated, shown.now)
     if (times.stillToday(day.from, shown.now)) for (line in day.lines) Text(line.words)
     else Text(stringResource(R.string.yesterdays_words))
     for (sun in day.windows) {
