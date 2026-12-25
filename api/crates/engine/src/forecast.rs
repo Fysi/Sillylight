@@ -10,8 +10,8 @@ use crate::{
     voice::relied_on_until,
 };
 use sl_core::{
-    Chance, Input, Mood, NearForecast, Outlook, OutlookPart, RainEvent, Receipts, Say, UnixTime,
-    WarningStatus, Warnings, time::HOUR,
+    Chance, Input, Mood, NearForecast, Outlook, OutlookPart, RainEvent, Receipts, Say, UnixTime, Warnings,
+    time::HOUR,
 };
 
 /// What leads the forecast screen.
@@ -96,7 +96,7 @@ fn caveats(scene: Scene<'_>, near: &NearForecast, unknown: &[Input], warnings: &
     if !near.calibrated {
         said.push(Say::Uncalibrated);
     }
-    if matches!(warnings.status, WarningStatus::NotConfigured | WarningStatus::Stale) {
+    if relied_on_until(warnings, scene.now).is_none() {
         said.push(Say::WarningsUnchecked);
     }
     said

@@ -462,6 +462,17 @@ fn what_makes_it_worth_less_stands_beside_it() {
 }
 
 #[test]
+fn a_warnings_check_that_got_too_old_is_no_check() {
+    let near = calm(at(NOON));
+    let says_so = |minutes: i64| {
+        let checked = no_warnings(at(NOON).plus(-60 * minutes));
+        brief_at(NOON, &near, &checked).beside.contains(&Say::WarningsUnchecked)
+    };
+    assert!(!says_so(9));
+    assert!(says_so(10), "it silences the jokes, so the screen says why");
+}
+
+#[test]
 fn temperatures_are_for_the_rest_of_today_or_for_tomorrow() {
     let spoiled = |now: &str| {
         brief_with(now, |near| {
