@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn by hand: the sun being nosy over the garden fence. Safe zone is the middle 66dp circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Rays -->
+    <path
+        android:strokeColor="#FFC93C"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M54,28.5v-4.5 M43.2,31.3l-2.3,-3.9 M64.8,31.3l2.3,-3.9 M35.3,39.2l-3.9,-2.3 M72.7,39.2l3.9,-2.3 M32.5,50h-4.5 M75.5,50h4.5" />
+    <!-- Sun -->
+    <path
+        android:fillColor="#FFC93C"
+        android:pathData="M54,33.5a17,17 0 1,0 0.01,0z" />
+    <!-- Eyes, looking sideways at next door's washing -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47.5,41.5a4.7,5.7 0 1,0 0.01,0z M61,41.5a4.7,5.7 0 1,0 0.01,0z" />
+    <path
+        android:fillColor="#33240A"
+        android:pathData="M49.7,44.4a2.4,2.9 0 1,0 0.01,0z M63.2,44.4a2.4,2.9 0 1,0 0.01,0z" />
+    <!-- One raised eyebrow -->
+    <path
+        android:strokeColor="#33240A"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M58,38.6q3.4,-2.6 6.8,-0.6" />
+    <!-- Rail -->
+    <path
+        android:fillColor="#E7D3AE"
+        android:pathData="M0,66h108v7h-108z" />
+    <!-- Pickets -->
+    <path
+        android:fillColor="#FFF4DC"
+        android:pathData="M1.5,62l6,-6l6,6v46h-12z M17,62l6,-6l6,6v46h-12z M32.5,62l6,-6l6,6v46h-12z M48,62l6,-6l6,6v46h-12z M63.5,62l6,-6l6,6v46h-12z M79,62l6,-6l6,6v46h-12z M94.5,62l6,-6l6,6v46h-12z" />
+</vector>

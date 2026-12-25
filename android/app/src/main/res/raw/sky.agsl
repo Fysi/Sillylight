@@ -1,0 +1,129 @@
+// The Sillylight sky. Runs as AGSL on Android 13+ and unchanged as SkSL in CanvasKit.
+// Colours come from SkyPalette.kt and everything else from SkyGeometry, so this file only paints.
+
+uniform float2 resolution;
+uniform float time;       // seconds, wrapped by the caller
+uniform float horizonY;   // fraction of the height; may be below the screen
+uniform float2 sun;       // fraction of width and height; may be off screen
+uniform float sunlight;   // 0 below the horizon, 1 in full daylight
+uniform float cloud;      // 0 to 1
+uniform float rain;       // 0 to 1
+uniform float snow;       // 0 to 1
+uniform float night;      // 0 to 1
+uniform float drift;      // cloud speed
+// Plain sRGB floats. "layout(color)" fails to compile in Robolectric's Android 13 and 14.
+uniform float3 zenith;
+uniform float3 horizon;
+uniform float3 glow;
+
+const float TEXT_BAND = 0.70;  // same as SkyState.kt: white text sits above this much of the way down
+
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash(i), hash(i + float2(1.0, 0.0)), u.x),
+        mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), u.x),
+        u.y);
+}
+
+float fbm(float2 p) {
+    float sum = 0.0;
+    float size = 0.5;
+    for (int i = 0; i < 4; i++) {
+        sum += size * noise(p);
+        p = float2(1.6 * p.x + 1.2 * p.y, -1.2 * p.x + 1.6 * p.y) + 7.3;
+        size *= 0.5;
+    }
+    return sum;
+}
+
+// Two hashes per cell place one star. Most cells are empty.
+float stars(float2 p) {
+    float2 cell = floor(p);
+    float seed = hash(cell);
+    if (seed < 0.86) { return 0.0; }
+    float2 at = 0.25 + 0.5 * float2(hash(cell + 17.0), hash(cell + 41.0));
+    float size = 0.035 + 0.05 * hash(cell + 5.0);
+    float twinkle = 0.75 + 0.25 * sin(time * (0.8 + 2.0 * seed) + 40.0 * seed);
+    return smoothstep(size, 0.0, distance(fract(p), at)) * twinkle;
+}
+
+float streaks(float2 p, float speed, float density) {
+    p.x += p.y * 0.12;
+    float column = floor(p.x);
+    float y = p.y * 0.16 - time * speed + hash(float2(column, 3.0)) * 50.0;
+    float on = step(1.0 - density, hash(float2(column, floor(y))));
+    float along = fract(y);
+    float across = abs(fract(p.x) - 0.5);
+    return on * smoothstep(0.16, 0.02, across) * smoothstep(0.0, 0.5, along) * smoothstep(1.0, 0.9, along);
+}
+
+float flakes(float2 p, float speed) {
+    p.y -= time * speed;
+    p.x += 0.4 * sin(time * 0.5 + p.y * 0.7);
+    float2 cell = floor(p);
+    float seed = hash(cell);
+    float2 at = 0.25 + 0.5 * float2(hash(cell + 9.0), hash(cell + 23.0));
+    return step(0.55, seed) * smoothstep(0.17, 0.05, distance(fract(p), at));
+}
+
+half4 main(float2 position) {
+    float2 uv = position / resolution;
+    float aspect = resolution.x / resolution.y;
+    float2 p = float2(uv.x * aspect, uv.y);
+    float3 low = horizon;
+    float3 light = glow;
+
+    float down = clamp(uv.y / horizonY, 0.0, 1.0);
+    float3 colour = mix(zenith, low, pow(down, 9.0) * (10.0 - 9.0 * down));
+    float belowText = smoothstep(TEXT_BAND - 0.04, TEXT_BAND + 0.16, uv.y / horizonY);
+
+    float2 star = p * 22.0;
+    float clearNight = night * (1.0 - smoothstep(0.1, 0.8, cloud)) * smoothstep(1.1, 0.4, uv.y / horizonY);
+    colour += clearNight * (stars(star) + 0.6 * stars(star * 1.9 + 11.0)) * float3(0.85, 0.9, 1.0);
+
+    // Sun: a wide warm wash, a tight halo and a disc that is always the brightest thing up there.
+    float reach = distance(p, float2(sun.x * aspect, sun.y));
+    float veil = 1.0 - 0.9 * smoothstep(0.35, 0.95, cloud);
+    colour += light * (0.30 * exp(-reach * 11.0) + 0.14 * exp(-reach * 3.0)) * sunlight * veil * mix(0.45, 1.0, belowText);
+    float up = smoothstep(horizonY + 0.04, horizonY - 0.01, sun.y);
+    float disc = smoothstep(0.036, 0.033, reach) * up * sunlight * (1.0 - smoothstep(0.35, 0.8, cloud));
+    colour = mix(colour, float3(1.0, 0.985, 0.94), disc);
+
+    // Clouds. Squashed sideways, and warped by a second noise so they do not look like fog.
+    float2 q = float2(p.x * 3.4, p.y * 7.5) + float2(time * 0.018 * drift + 4.0, 1.7);
+    float warp = fbm(q * 0.6 + 3.1);
+    float body = fbm(q + 1.5 * warp);
+    float cover = mix(0.74, 0.12, cloud);
+    float density = smoothstep(cover, cover + mix(0.16, 0.30, cloud), body) * smoothstep(0.0, 0.15, cloud);
+    // Eases to nothing at the sun itself. A plain normalize flips direction there and cuts the disc like a pie.
+    float2 toSun = (float2(sun.x * aspect, sun.y) - p) / (reach + 0.12);
+    float lit = clamp((body - fbm(q + 1.5 * warp + toSun * 0.28)) * 3.2 + 0.5, 0.0, 1.0);
+    float grey = max(smoothstep(0.5, 1.0, cloud), rain);
+    float3 shade = mix(zenith, low, 0.45) * mix(1.0, 0.72, grey);
+    float3 bright = mix(low, float3(1.0), mix(0.6, 0.12, grey) * sunlight) + mix(0.25, 0.05, grey) * light * sunlight;
+    float3 cloudColour = mix(shade, bright, mix(0.25 + 0.75 * lit, 0.55 * lit, grey));
+    // Behind the text a cloud may only be a little lighter than the sky, or the text is lost.
+    float3 calm = colour + 0.05 * (lit - 0.4) * mix(0.3, 1.0, sunlight);
+    colour = mix(colour, mix(calm, cloudColour, belowText), density * 0.92);
+
+    float2 wet = float2(uv.x * aspect * 60.0, uv.y * 60.0);
+    float falling = 0.6 * streaks(wet, 1.7, 0.10 + 0.35 * rain) + 0.4 * streaks(wet * 1.8 + 13.0, 2.3, 0.10 + 0.35 * rain);
+    colour += falling * 0.22 * smoothstep(0.0, 0.15, rain) * mix(0.5, 1.0, sunlight);
+
+    float2 cold = float2(uv.x * aspect * 16.0, uv.y * 16.0);
+    float settling = max(flakes(cold, 0.9), max(0.8 * flakes(cold * 1.7 + 5.0, 1.2), 0.6 * flakes(cold * 2.6 + 9.0, 1.5)));
+    colour = mix(colour, float3(0.95, 0.97, 1.0), settling * snow * mix(0.35, 0.85, belowText));
+
+    // One part in 255 of noise hides banding in the smooth areas.
+    colour += (hash(position) - 0.5) / 255.0;
+    return half4(half3(clamp(colour, 0.0, 1.0)), 1.0);
+}

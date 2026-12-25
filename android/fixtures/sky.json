@@ -1,0 +1,17 @@
+{
+ "time_zone": "Europe/London",
+ "mood": "witty",
+ "sun": {"altitude_deg": 6.56, "bearing_deg": 141.81, "rises": "2026-12-25T08:05:00Z", "sets": "2026-12-25T15:56:00Z"},
+ "live": {"cloud_pct": 40.0, "rain_mm_h": 0.0, "snow_pct": 0, "wind_ms": 3.0, "wind_from_deg": 180.0, "visibility_m": 14000.0},
+ "moments": [
+  {"kind": "sunset", "label": "just_for_fun", "line": {"text": "Sunset is at 4pm, behind a cloud. It did its best.", "plain": "The sunset will probably be hidden by cloud."}, "window": {"from": "2026-12-25T15:36:00Z", "to": "2026-12-25T16:16:00Z"}}
+ ],
+ "radar_at": "2026-12-25T09:05:00Z",
+ "oldest_at": "2026-12-25T06:00:00Z",
+ "calibrated": true,
+ "missing": [],
+ "sources": [
+  {"id": "example-forecast", "name": "Example forecast", "url": "https://example.com/example-forecast", "class": "open", "licence": "None. This is invented.", "licence_url": "https://example.com/licence", "credit": "Example forecast: made up for testing. Not real weather.", "modified": true},
+  {"id": "example-radar", "name": "Example radar", "url": "https://example.com/example-radar", "class": "open", "licence": "None. This is invented.", "licence_url": "https://example.com/licence", "credit": "Example radar: made up for testing. Not real weather.", "modified": true}
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "time_zone": "Europe/London",
+ "mood": "witty",
+ "oldest_at": "2026-12-25T06:00:00Z",
+ "calibrated": true,
+ "answers": [
+  {"kind": "washing", "label": "rule_of_thumb", "line": {"text": "Out by 10, in by 3. It will be less wet, which is not the same as dry.", "plain": "Best between 10am and 3pm. It will not dry fully."}, "window": {"from": "2026-12-25T10:00:00Z", "to": "2026-12-25T15:00:00Z"}, "used_patch": false, "missing": []},
+  {"kind": "windscreen", "label": "good_estimate", "line": {"text": "Tonight is milder than last night. The scraper gets Boxing Day off.", "plain": "Frost on the windscreen is less likely than last night."}, "window": {"from": "2026-12-25T22:00:00Z", "to": "2026-12-26T08:00:00Z"}, "used_patch": false, "missing": []},
+  {"kind": "driest_hour", "label": "good_estimate", "line": {"text": "Walk it off at 1pm. After that you are walking it off in the rain.", "plain": "The driest hour to go out is from 1pm."}, "window": {"from": "2026-12-25T13:00:00Z", "to": "2026-12-25T14:00:00Z"}, "used_patch": false, "missing": []}
+ ],
+ "sources": [
+  {"id": "example-forecast", "name": "Example forecast", "url": "https://example.com/example-forecast", "class": "open", "licence": "None. This is invented.", "licence_url": "https://example.com/licence", "credit": "Example forecast: made up for testing. Not real weather.", "modified": true}
+ ]
+}

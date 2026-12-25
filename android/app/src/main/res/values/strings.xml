@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sillylight</string>
+
+    <string name="updated_now">Updated just now</string>
+    <plurals name="updated_minutes">
+        <item quantity="one">Updated %d minute ago</item>
+        <item quantity="other">Updated %d minutes ago</item>
+    </plurals>
+    <plurals name="updated_hours">
+        <item quantity="one">Updated %d hour ago</item>
+        <item quantity="other">Updated %d hours ago</item>
+    </plurals>
+    <string name="feels_like">Feels like %1$s</string>
+    <string name="percent">%1$d%%</string>
+
+    <string name="pick_now">Now</string>
+    <string name="pick_afternoon">3pm</string>
+    <string name="pick_tonight">9pm</string>
+    <string name="pick_morning">8am</string>
+    <string name="scrub_time">Time of day</string>
+
+    <string name="rain_title">Chance of rain</string>
+    <string name="firm_dry">Dry. We would bet on it.</string>
+    <string name="firm_wet">Wet. We would bet on it.</string>
+    <string name="leaning_dry">Leaning dry, not certain.</string>
+    <string name="leaning_wet">Leaning wet, not certain.</string>
+    <string name="toss_up">Still a coin toss.</string>
+    <string name="unsure">Not sure how firm this is.</string>
+    <string name="rain_amount">%1$.1f mm an hour if it does</string>
+
+    <string name="basis_measured">Measured</string>
+    <string name="basis_good_estimate">Good estimate</string>
+    <string name="basis_rule_of_thumb">Rule of thumb</string>
+    <string name="basis_experimental">Experimental</string>
+    <string name="basis_just_for_fun">Just for fun</string>
+
+    <string name="condition_clear">Clear</string>
+    <string name="condition_partly_cloudy">Some cloud</string>
+    <string name="condition_cloudy">Cloudy</string>
+    <string name="condition_fog">Fog</string>
+    <string name="condition_light_rain">Light rain</string>
+    <string name="condition_heavy_rain">Heavy rain</string>
+    <string name="condition_snow">Snow</string>
+    <string name="condition_unknown">Unknown</string>
+
+    <string name="loading">Loading the forecast</string>
+    <string name="failed_title">No forecast yet</string>
+    <string name="failed_body">Something went wrong and there is nothing saved to show instead.</string>
+    <string name="try_again">Try again</string>
+
+    <string name="refresh">Refresh</string>
+    <string name="use_wallpaper_colours">Use wallpaper colours</string>
+    <string name="sources">Sources</string>
+    <string name="back">Back</string>
+    <string name="sources_intro">Where the numbers on the last screen came from.</string>
+
+    <string name="widget_name">Forecast</string>
+    <string name="widget_description">Temperature and chance of rain</string>
+    <string name="widget_empty">Open Sillylight to load a forecast</string>
+    <string name="widget_rain">Rain %1$d%%</string>
+</resources>

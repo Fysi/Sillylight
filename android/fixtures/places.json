@@ -1,0 +1,10 @@
+{
+ "places": [
+  {"name": "Royal Observatory, Greenwich", "kind": "landmark", "cell": {"lat": 51.48, "lon": 0.0}, "centre": null},
+  {"name": "Greenwich, London", "kind": "settlement", "cell": {"lat": 51.48, "lon": 0.0}, "centre": null},
+  {"name": "SE10 8XJ", "kind": "postcode", "cell": {"lat": 51.48, "lon": 0.0}, "centre": {"lat": 51.4779, "lon": -0.0015}}
+ ],
+ "sources": [
+  {"id": "example-names", "name": "Example place names", "url": "https://example.com/example-names", "class": "open", "licence": "None. This is invented.", "licence_url": "https://example.com/licence", "credit": "Example place names: made up for testing. Not real weather.", "modified": true}
+ ]
+}

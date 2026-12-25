@@ -1,0 +1,45 @@
+package app.sillylight.core.load
+
+import app.sillylight.core.api.ApiError
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+/** Everything a screen can be in the middle of. */
+sealed interface Screen<out T> {
+    /** Nothing to show yet, and an answer on its way. */
+    data object Loading : Screen<Nothing>
+
+    /** Nothing to show, and the server or the connection let us down. */
+    data class Failed(val error: ApiError) : Screen<Nothing>
+
+    /** Something to show. */
+    sealed interface Shown<out T> : Screen<T> {
+        val value: T
+
+        /** When the phone got it. */
+        val at: Instant
+
+        /** Moves on every minute while the screen is open, so nothing on it goes quietly out of date. */
+        val now: Instant
+
+        val age: Duration get() = (now - at).coerceAtLeast(Duration.ZERO)
+    }
+
+    data class Fresh<out T>(override val value: T, override val at: Instant, override val now: Instant) : Shown<T>
+
+    /** A copy from earlier. [error] says why there is nothing newer, and is null while we are still asking. */
+    data class Stale<out T>(
+        override val value: T,
+        override val at: Instant,
+        override val now: Instant,
+        val error: ApiError?,
+    ) : Shown<T>
+}
+
+/** The same state about part of the value, or about something worked out from it. */
+fun <T, R> Screen<T>.map(change: (T) -> R): Screen<R> = when (this) {
+    is Screen.Loading -> this
+    is Screen.Failed -> this
+    is Screen.Fresh -> Screen.Fresh(change(value), at, now)
+    is Screen.Stale -> Screen.Stale(change(value), at, now, error)
+}

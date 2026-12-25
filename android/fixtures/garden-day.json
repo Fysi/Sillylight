@@ -1,0 +1,49 @@
+{
+ "time_zone": "Europe/London",
+ "mood": "witty",
+ "from": "2026-12-25T00:00:00Z",
+ "step_min": 5,
+ "lit_pct": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 40, 60, 80, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 96, 92, 88, 80, 80, 80, 80, 80, 80, 60, 60, 60, 48, 40, 40, 36, 28, 20, 16, 12, 8, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+ "windows": [
+  {"from": "2026-12-25T09:20:00Z", "to": "2026-12-25T12:20:00Z"}
+ ],
+ "hours": [
+  {"at": "2026-12-25T00:00:00Z", "lit_min": 0, "clear_pct": 65},
+  {"at": "2026-12-25T01:00:00Z", "lit_min": 0, "clear_pct": 66},
+  {"at": "2026-12-25T02:00:00Z", "lit_min": 0, "clear_pct": 67},
+  {"at": "2026-12-25T03:00:00Z", "lit_min": 0, "clear_pct": 68},
+  {"at": "2026-12-25T04:00:00Z", "lit_min": 0, "clear_pct": 68},
+  {"at": "2026-12-25T05:00:00Z", "lit_min": 0, "clear_pct": 69},
+  {"at": "2026-12-25T06:00:00Z", "lit_min": 0, "clear_pct": 70},
+  {"at": "2026-12-25T07:00:00Z", "lit_min": 0, "clear_pct": 67},
+  {"at": "2026-12-25T08:00:00Z", "lit_min": 0, "clear_pct": 63},
+  {"at": "2026-12-25T09:00:00Z", "lit_min": 40, "clear_pct": 60},
+  {"at": "2026-12-25T10:00:00Z", "lit_min": 60, "clear_pct": 52},
+  {"at": "2026-12-25T11:00:00Z", "lit_min": 60, "clear_pct": 43},
+  {"at": "2026-12-25T12:00:00Z", "lit_min": 20, "clear_pct": 35},
+  {"at": "2026-12-25T13:00:00Z", "lit_min": 0, "clear_pct": 27},
+  {"at": "2026-12-25T14:00:00Z", "lit_min": 0, "clear_pct": 18},
+  {"at": "2026-12-25T15:00:00Z", "lit_min": 0, "clear_pct": 10},
+  {"at": "2026-12-25T16:00:00Z", "lit_min": 0, "clear_pct": 7},
+  {"at": "2026-12-25T17:00:00Z", "lit_min": 0, "clear_pct": 3},
+  {"at": "2026-12-25T18:00:00Z", "lit_min": 0, "clear_pct": 0},
+  {"at": "2026-12-25T19:00:00Z", "lit_min": 0, "clear_pct": 1},
+  {"at": "2026-12-25T20:00:00Z", "lit_min": 0, "clear_pct": 1},
+  {"at": "2026-12-25T21:00:00Z", "lit_min": 0, "clear_pct": 2},
+  {"at": "2026-12-25T22:00:00Z", "lit_min": 0, "clear_pct": 2},
+  {"at": "2026-12-25T23:00:00Z", "lit_min": 0, "clear_pct": 3}
+ ],
+ "best_seat": {"east_m": 2.0, "north_m": -2.0, "lit_min": 220, "window": {"from": "2026-12-25T09:30:00Z", "to": "2026-12-25T13:10:00Z"}},
+ "season": {"kind": "all_year"},
+ "lines": [
+  {"text": "Three hours of sun, and lunch is at one. Eat early.", "plain": "The patch is in sun from 9:20am to 12:20pm if the sky is clear."},
+  {"text": "Move the chair to the fence for another 50 minutes.", "plain": "The south-east corner keeps the sun until 1:10pm."}
+ ],
+ "oldest_at": "2026-12-25T06:00:00Z",
+ "calibrated": true,
+ "missing": [],
+ "sources": [
+  {"id": "example-scan", "name": "Example garden scan", "url": "https://example.com/example-scan", "class": "open", "licence": "None. This is invented.", "licence_url": "https://example.com/licence", "credit": "Example garden scan: made up for testing. Not real weather.", "modified": true},
+  {"id": "example-forecast", "name": "Example forecast", "url": "https://example.com/example-forecast", "class": "open", "licence": "None. This is invented.", "licence_url": "https://example.com/licence", "credit": "Example forecast: made up for testing. Not real weather.", "modified": true}
+ ]
+}
