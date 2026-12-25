@@ -111,7 +111,7 @@
     <string name="delete_question">Delete everything?</string>
     <string name="delete_confirm">Delete</string>
     <string name="delete_running">Deleting</string>
-    <string name="delete_done">Everything is deleted. Our backups forget it within 30 days.</string>
+    <string name="delete_done">Everything that is tied to this phone is deleted. Our backups forget it within 30 days.</string>
     <string name="delete_server_failed">Everything on this phone is deleted. We could not delete what is on our server, so please try again later.</string>
 
     <string name="sources">Sources and licences</string>
@@ -124,8 +124,11 @@
     <string name="privacy_place">There are no accounts. For a forecast, our server gets your place rounded to about a kilometre.</string>
     <string name="privacy_pin">To work out the sun in your patch, the exact spot goes to our server, which uses it and does not keep it. The finished patch and the picture around it live on this phone. The patch goes back to the server whenever you ask about it, and is not kept there either.</string>
     <string name="privacy_postcode">If you search for a postcode, our server asks postcodes.io where it is, and does not keep it.</string>
+    <!-- The sizes are those of `Product::place` and `lidar/site.rs`, and the minutes are the window of the limits in `wrangler.api.jsonc`. -->
+    <string name="privacy_squares">For the weather, our server asks other services about squares roughly 10 to 25 km wide. For your patch, it asks for laser scans of squares of 5 km in England and 500 m in Scotland. It never tells them who is asking.</string>
+    <string name="privacy_address">Your network address is used for a few minutes, to limit how many requests come from one place. We do not keep it.</string>
     <string name="privacy_moments">When you save a moment or send a report, the server makes a random code for this phone. With it, it keeps the rounded place and the time. What you call a moment stays on this phone. Moments are deleted a week after they pass and reports after 180 days.</string>
-    <string name="privacy_delete">Delete my data, in the settings, removes all of it. Our backups keep it for up to 30 more days.</string>
+    <string name="privacy_delete">Delete my data, in the settings, removes everything that is tied to this phone. Our backups keep it for up to 30 more days. Weather that we fetched for a moment can name its rounded place for about a week, but not who asked.</string>
     <string name="privacy_backup">Your place, your patch and that code are left out of phone backups and do not move to a new phone. Only these settings do.</string>
     <string name="privacy_tracking">There are no adverts and no tracking.</string>
 

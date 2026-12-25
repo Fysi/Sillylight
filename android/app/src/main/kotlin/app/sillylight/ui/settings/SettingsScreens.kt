@@ -236,8 +236,8 @@ private val SOFTWARE = listOf(
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) = Page(stringResource(R.string.privacy), onBack = onBack) {
     for (paragraph in listOf(
-        R.string.privacy_place, R.string.privacy_pin, R.string.privacy_postcode, R.string.privacy_moments,
-        R.string.privacy_delete, R.string.privacy_backup, R.string.privacy_tracking,
+        R.string.privacy_place, R.string.privacy_pin, R.string.privacy_postcode, R.string.privacy_squares, R.string.privacy_address,
+        R.string.privacy_moments, R.string.privacy_delete, R.string.privacy_backup, R.string.privacy_tracking,
     )) item { Text(stringResource(paragraph)) }
 }
 
