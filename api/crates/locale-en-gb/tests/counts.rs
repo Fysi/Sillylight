@@ -231,7 +231,7 @@ fn a_chance_goes_with_its_own_words() {
     assert_eq!(say(Say::Fog { window, chance }), "There is a 20% chance of fog between 2 and 5pm today.");
     assert_eq!(
         say(Say::Ice { night: utc("2026-11-10T23:00:00Z"), chance: pct(85) }),
-        "There is an 85% chance of ice tonight, including on roads and pavements."
+        "There is an 85% chance that the ground freezes tonight, which turns wet roads and pavements icy."
     );
 }
 
