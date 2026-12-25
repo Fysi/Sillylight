@@ -28,6 +28,8 @@ EARTH_KM = 6371.0
 SEA_KM = 25
 # A cell reaches 0.7 km from its middle, so some British homes are in cells whose middle is in Ireland.
 BORDER_KM = 1
+# Closer than this, two places have much the same weather.
+SAME_WEATHER_KM = 20
 
 
 def unit_vectors(lat, lon):
@@ -93,25 +95,40 @@ def gazetteer(cities, covered):
             places.append((row["population"], row["geonameid"], name, nation, lat, lon, other_names(row, nation)))
     places.sort(key=lambda p: (-p[0], p[1]))
 
-    same = defaultdict(list)
+    # By name, and by the words that a longer name starts with.
+    called = defaultdict(list)
     for place in places:
-        same[spoken(place[2])].append(place)
+        words = spoken(place[2]).split()
+        for n in range(1, len(words) + 1):
+            called[" ".join(words[:n])].append(place)
     for place in places:
         _, _, name, nation, lat, lon, others = place
-        yield "\t".join([name, label(place, same[spoken(name)], places), nation, str(lat), str(lon), *others])
+        rivals = [p for p in called[spoken(name)] if p is place or could_be_meant(p, place)]
+        yield "\t".join([name, label(place, rivals, places), nation, str(lat), str(lon), *others])
 
 
-def label(place, namesakes, places):
-    """Nothing, or a longer name where there are several of the same."""
-    _, _, name, nation, lat, lon, _ = place
-    if len(namesakes) == 1:
+def apart_km(a, b):
+    east = (a[5] - b[5]) * math.cos(math.radians(b[4] / 100))
+    return math.hypot(a[4] - b[4], east) * 1.112
+
+
+def could_be_meant(other, place):
+    """Whether somebody who says the name of `place` may mean `other`: it has the same name, or it is bigger, far away
+    and called that for short, as Newcastle upon Tyne is. `other` starts with the name of `place`."""
+    bigger = (-other[0], other[1]) < (-place[0], place[1])
+    return spoken(other[2]) == spoken(place[2]) or bigger and apart_km(other, place) > SAME_WEATHER_KM
+
+
+def label(place, rivals, places):
+    """Nothing, or a longer name where it could be taken for another place."""
+    _, _, name, nation, *_ = place
+    if len(rivals) == 1:
         return ""
-    if place is next(p for p in namesakes if p[3] == nation):
+    if place is next(p for p in rivals if p[3] == nation):
         return f"{name}, {nation}"
     for reach_km in (20, 40, 80):
         for bigger in places:  # biggest first
-            east = (bigger[5] - lon) * math.cos(math.radians(lat / 100))
-            if spoken(bigger[2]) != spoken(name) and math.hypot(bigger[4] - lat, east) * 1.112 <= reach_km:
+            if spoken(bigger[2]) != spoken(name) and apart_km(bigger, place) <= reach_km:
                 return f"{name} near {bigger[2]}, {nation}"
     raise ValueError(name)
 

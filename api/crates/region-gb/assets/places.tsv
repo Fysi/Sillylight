@@ -623,7 +623,7 @@ Harwich		England	5194	128
 Pimlico		England	5149	-14
 Chesham		England	5170	-60
 Gerrards Cross		England	5159	-56
-Stamford		England	5265	-48
+Stamford	Stamford near Peterborough, England	England	5265	-48
 Stourport-on-Severn		England	5234	-228
 Gorseinon		Wales	5167	-404	Gorsejnon
 Ely		England	5240	26
@@ -887,7 +887,7 @@ Bromborough		England	5335	-298
 Bo'ness		Scotland	5602	-362	Bo'ness	Borrowstounness
 Garforth		England	5379	-138
 Portswood		England	5093	-139
-Hadley		England	5270	-248
+Hadley	Hadley near Telford, England	England	5270	-248
 Ilkley		England	5392	-182
 Armagh		Northern Ireland	5435	-667	Ard Maghey	Ard Mhacha	Arma
 Clitheroe		England	5387	-240
@@ -1046,7 +1046,7 @@ Batchworth		England	5163	-46
 Fraserburgh		Scotland	5769	-202	A Bhruaich	A' Bhruaich	Faithlie	Frazerburgh	Freizerburgas	Frejzerburg	The Broch
 Sidmouth		England	5069	-324
 Mablethorpe		England	5334	26
-Burnham		England	5154	-67
+Burnham	Burnham near Slough, England	England	5154	-67
 Rainham	Rainham, England	England	5152	19
 Hartshill		England	5255	-152
 Brixton Hill		England	5145	-12
@@ -1122,7 +1122,7 @@ Whitburn	Whitburn, Scotland	Scotland	5587	-368
 Great Harwood		England	5379	-241
 Kew		England	5148	-29
 Holyhead		Wales	5331	-463	Caergybi	Goliged	Holihedas	Kholikhed	Khoulikhed
-Cheadle		England	5298	-198
+Cheadle	Cheadle near Stoke-on-Trent, England	England	5298	-198
 Hexham		England	5497	-210
 Harrow Road		England	5153	-20
 Great Bookham		England	5128	-37
@@ -1256,7 +1256,7 @@ Mottingham		England	5145	4
 Shildon		England	5463	-164
 Thirsk		England	5423	-134
 Sowerby Bridge		England	5371	-191
-Mossley		England	5351	-203
+Mossley	Mossley near Manchester, England	England	5351	-203
 Watton	Watton, England	England	5257	83
 Lutterworth		England	5246	-120
 Forres		Scotland	5761	-362	Farrais
@@ -1519,7 +1519,7 @@ Iver		England	5150	-50
 Stonehouse	Stonehouse, England	England	5175	-228
 Strathaven		Scotland	5568	-407	Srath Abhainn	Strath Aibhne
 Norton Canes		England	5267	-196
-Newcastle		Northern Ireland	5422	-589	An Caislean Nua	An Caisleán Nua	N'jukasl	Njukasul
+Newcastle	Newcastle, Northern Ireland	Northern Ireland	5422	-589	An Caislean Nua	An Caisleán Nua	N'jukasl	Njukasul
 Banchory		Scotland	5705	-249	Banchry	Beannchar
 Glusburn		England	5390	-200
 North Ferriby		England	5372	-51
@@ -1556,7 +1556,7 @@ Wick	Wick, Scotland	Scotland	5844	-309	Inbhir Uige	Inbhir Ùige	Inbhir Úige	Uik
 Stewarton		Scotland	5568	-451	Baile nan Stiubhartach	Baile nan Stiùbhartach	Baile nan Stiúbhartach
 Faringdon		England	5166	-159
 Tenterden		England	5107	69
-Seaton	Seaton, England	England	5070	-307
+Seaton	Seaton near Sidmouth, England	England	5070	-307
 Hainault		England	5161	11
 Thrapston		England	5240	-54
 High Barnet		England	5166	-21
@@ -1571,7 +1571,7 @@ Bollington		England	5329	-211
 Sacriston		England	5482	-162
 Bude		England	5082	-454
 Eston		England	5456	-114
-Norton	Norton, England	England	5413	-79
+Norton	Norton near Pickering, England	England	5413	-79
 Langley Green		England	5113	-20
 Larkfield		England	5130	45
 Carpenders Park		England	5163	-38
@@ -1630,7 +1630,7 @@ Harefield		England	5160	-49
 Southam		England	5225	-139
 Greenhithe		England	5145	29
 Downside		England	5131	-41
-Waltham		England	5352	-10
+Waltham	Waltham near Grimsby, England	England	5352	-10
 Chapelhall		Scotland	5584	-395
 Whetstone		England	5257	-118
 Cove	Cove, England	England	5130	-79
@@ -1688,7 +1688,7 @@ Shifnal		England	5267	-237
 Tunstall		England	5306	-221
 Higham Ferrers		England	5231	-59
 Egremont		England	5448	-353
-Milford		England	5117	-65
+Milford	Milford, England	England	5117	-65
 Bowdon		England	5338	-237
 Haworth		England	5383	-195
 Studley		England	5227	-189
@@ -1719,7 +1719,7 @@ Lambeth		England	5150	-11
 Gossops Green		England	5111	-22
 Bennetts End		England	5174	-45
 Burley in Wharfedale		England	5391	-176
-St Leonards		England	5083	-184
+St Leonards	St Leonards near Bournemouth, England	England	5083	-184
 Abercynon		Wales	5165	-333	Aberkunon	Aberoynon
 Millom		England	5421	-327
 Ventnor		England	5059	-121
@@ -1739,7 +1739,7 @@ Flackwell Heath		England	5160	-71
 Billinge		England	5350	-271
 Purfleet-on-Thames		England	5148	24
 Gorleston-on-Sea		England	5257	173
-Upton	Upton, England	England	5361	-129
+Upton	Upton near Doncaster, England	England	5361	-129
 Wem		England	5286	-272
 Dodworth		England	5354	-153
 East Horsley		England	5127	-43
@@ -1814,7 +1814,7 @@ Blackburn	Blackburn, Scotland	Scotland	5587	-363
 Chinnor		England	5170	-91
 Tetbury		England	5164	-216
 East Tilbury		England	5148	42
-Thorpe		England	5141	-54
+Thorpe	Thorpe near Slough, England	England	5141	-54
 Ruthin		Wales	5311	-332	Ratin	Rhuthun	Ridin	Ridinas	Ritin
 Shenfield		England	5163	33
 Yapton		England	5082	-61
@@ -1861,7 +1861,7 @@ Bonnybridge		Scotland	5600	-389
 Radstock		England	5129	-244
 Appley Bridge		England	5358	-272
 Manston		England	5095	-227
-Crofton		England	5366	-143
+Crofton	Crofton near Leeds, England	England	5366	-143
 Long Ashton		England	5143	-266
 Sawtry		England	5244	-28
 Brixworth		England	5233	-90
@@ -1977,7 +1977,7 @@ Galston		Scotland	5560	-438	Baile nan Gall	Golston
 Melbourn		England	5208	2
 Duffield		England	5299	-149
 Kintore		Scotland	5724	-235	Ceann-an-Tor
-Broughton	Broughton, England	England	5357	-55
+Broughton	Broughton near Scunthorpe, England	England	5357	-55
 Shrivenham		England	5160	-165
 Caergwrle		Wales	5311	-304
 Grimethorpe		England	5358	-138
@@ -2000,7 +2000,7 @@ Little Clacton		England	5183	114
 Toddington		England	5195	-53
 Taibach		Wales	5158	-377	Tai-bach	Taj Bakas	Tajbek
 Peterculter		Scotland	5710	-227	Cultair	Culter
-Clapham		England	5216	-50
+Clapham	Clapham near Bedford, England	England	5216	-50
 Huntly		Scotland	5745	-279	Hunndaidh	Khuntli	Srath Bhalgaidh
 Netherlee		Scotland	5580	-427
 Skelmanthorpe		England	5359	-165
@@ -2097,14 +2097,14 @@ Daresbury		England	5334	-263
 Bromyard		England	5219	-251
 Bawtry		England	5343	-102
 Bramley	Bramley near Woking, England	England	5119	-56
-Burton	Burton, England	England	5327	-57
+Burton	Burton near Lincoln, England	England	5327	-57
 Wooburn		England	5158	-69
 Moira	Moira, Northern Ireland	Northern Ireland	5448	-623	Maigh Rath	Mojra
 Maghera		Northern Ireland	5484	-667	Machaire Ratha	Machaire Rátha	Makhura
 West Bay		England	5071	-276
 Waddington	Waddington, England	England	5317	-53
 Goring		England	5152	-113
-Church		England	5375	-239
+Church	Church near Burnley, England	England	5375	-239
 Pwllheli		Wales	5289	-441	Pujhelo	Pulkheli	Pwllbeli
 Saltford		England	5140	-246
 Castle Douglas		Scotland	5494	-393	Caisteal Dhughlais	Caisteal Dhùghlais	Caisteal Dhúghlais
@@ -2223,7 +2223,7 @@ Pirbright		England	5129	-65
 Holton le Clay		England	5351	-6
 Tain		Scotland	5781	-406	Baile Dhubhthaich
 Bembridge		England	5069	-108
-Ellesmere		England	5291	-290
+Ellesmere	Ellesmere near Wrexham, England	England	5291	-290
 Southwold		England	5233	168
 Saint Columb Major		England	5043	-494
 Marks Tey		England	5188	76
@@ -2316,7 +2316,7 @@ Willand		England	5088	-337
 Skellingthorpe		England	5324	-62
 Saint Asaph		Wales	5326	-345	Llanelwy	St Asaph
 Kirkcudbright		Scotland	5484	-405	Cille Chuithbeirt	Kerkubri	Kircudbright
-Marston	Marston, England	England	5178	-124
+Marston	Marston near Oxford, England	England	5178	-124
 Bottesford	Bottesford, England	England	5294	-80
 Dungiven		Northern Ireland	5493	-692	Dun Geimhin	Dungivun	Dún Geimhin
 Ashburton		England	5052	-376
@@ -2381,7 +2381,7 @@ Pevensey		England	5082	34
 Eaglesham		Scotland	5574	-427	Baile na h-Eaglais
 Aviemore		Scotland	5720	-383	An Aghaidh Mhor	An Aghaidh Mhòr	An Aghaidh Mhór
 North Petherton		England	5109	-302
-Sherburn		England	5478	-150
+Sherburn	Sherburn near Sunderland, England	England	5478	-150
 Chipstead		England	5132	-17
 Boxgrove		England	5086	-71
 Highley		England	5245	-238
@@ -2518,7 +2518,7 @@ Willaston	Willaston, England	England	5330	-300
 Llandybie		Wales	5182	-401	Llandebie
 Ormesby St Margaret		England	5268	169
 Kincardine		Scotland	5607	-372
-Donington		England	5290	-21
+Donington	Donington near Boston, England	England	5290	-21
 Over	Over near Crewe, England	England	5318	-255
 Milborne Port		England	5097	-246
 Northchurch		England	5177	-59
@@ -2531,7 +2531,7 @@ Glenboig		Scotland	5589	-405
 Woodcote		England	5273	-233
 Carnmoney		Northern Ireland	5468	-595	Carmoney	Carn Monaidh
 Danderhall		Scotland	5591	-311
-Ash	Ash, England	England	5128	128
+Ash	Ash near Saint Peters, England	England	5128	128
 Mundesley		England	5288	143
 Kirkbymoorside		England	5427	-93
 Bagillt		Wales	5327	-317	Bagilt
@@ -2657,7 +2657,7 @@ Cornforth		England	5470	-152
 Minchinhampton		England	5171	-219
 Melrose		Scotland	5560	-273	Maol Ros	Meall-Ros	Melrose i Skottland	Melrouz	Melroz
 Barnwood		England	5186	-220
-Walton	Walton, England	England	5322	-146
+Walton	Walton near Sheffield, England	England	5322	-146
 Winchburgh		Scotland	5596	-346
 Castlewellan		Northern Ireland	5426	-594	Caislean Uidhilin	Caisleán Uidhilín
 Oakley	Oakley, England	England	5217	-53
@@ -2694,7 +2694,7 @@ Sapcote		England	5254	-128
 Grantown on Spey		Scotland	5733	-361	Grantown
 Caldercruix		Scotland	5589	-389
 Ogmore Vale		Wales	5160	-354
-Whitley		England	5140	-216
+Whitley	Whitley near Bath, England	England	5140	-216
 Winwick		England	5343	-260
 Nafferton		England	5402	-39
 Leven	Leven, England	England	5389	-32
@@ -2917,7 +2917,7 @@ Rathfriland		Northern Ireland	5425	-617	Rath Fraoileann	Rathfryland	Ráth Fraoil
 Hightown		England	5352	-306
 Crickhowell		Wales	5186	-314	Crucywel	Crughywel	Krikgavel	Krikkhauehll	Krikkhauul
 Chilcompton		England	5126	-251
-Wickham	Wickham, England	England	5090	-119
+Wickham	Wickham near Southampton, England	England	5090	-119
 Newburgh	Newburgh, Scotland	Scotland	5635	-324
 Little Eaton		England	5297	-146
 Axbridge		England	5128	-282
@@ -3227,7 +3227,7 @@ Findern		England	5287	-154
 Crossgar		Northern Ireland	5440	-576
 Whaplode		England	5280	-4
 Stainburn		England	5393	-162
-St Mary's		England	4992	-630
+St Mary's	St Mary's near Isles of Scilly, England	England	4992	-630
 Pensilva		England	5050	-441
 High Halstow		England	5145	56
 Ambrosden		England	5187	-112
@@ -3314,7 +3314,7 @@ Stock		England	5166	44
 Middle Winterslow		England	5109	-165
 Alveley		England	5246	-235
 Rowledge		England	5118	-82
-Bridge		England	5125	113
+Bridge	Bridge, England	England	5125	113
 Ramsbury		England	5144	-160
 Bow Street		Wales	5244	-403
 Ballywalter		Northern Ireland	5454	-548
@@ -3406,7 +3406,7 @@ Marnhull		England	5097	-231
 Dinnington	Dinnington near Newcastle upon Tyne, England	England	5505	-168
 Whittington	Whittington near Rhosllannerchrugog, England	England	5287	-300
 Pencaitland		Scotland	5591	-289
-Bourton		England	5107	-233
+Bourton	Bourton near Frome, England	England	5107	-233
 Manby		England	5336	10
 Castlerock		Northern Ireland	5515	-678
 Ditchling		England	5092	-12
@@ -3422,7 +3422,7 @@ Pilning		England	5156	-264
 Newtownstewart		Northern Ireland	5472	-738
 Sibsey		England	5304	2
 Stithians		England	5019	-518
-Woodford	Woodford, England	England	5238	-58
+Woodford	Woodford near Corby, England	England	5238	-58
 Ringstead		England	5237	-55
 Ashgill		Scotland	5573	-393
 Ryhall		England	5269	-47
@@ -3496,7 +3496,7 @@ Chicksands		England	5205	-36
 Thorpe le Soken		England	5186	117
 Castor		England	5257	-35
 Cherry Burton		England	5387	-50
-Houghton		England	5233	-12
+Houghton	Houghton near Saint Neots, England	England	5233	-12
 Evanton		Scotland	5766	-434	Baile Eoghainn	Baile Eòghainn	Baile Eóghainn	Ehvanton
 Dalmellington		Scotland	5532	-440	Dail M'Fhaolain	Dawmellinton
 Muirhead	Muirhead near Glasgow, Scotland	Scotland	5590	-411
@@ -3506,7 +3506,7 @@ Stoke Ferry		England	5257	51
 Honeybourne		England	5210	-183
 Capel le Ferne		England	5110	121
 Staveley	Staveley near Kendal, England	England	5438	-282
-Burley	Burley, England	England	5083	-170
+Burley	Burley near Bournemouth, England	England	5083	-170
 Sundridge		England	5128	12
 Longhoughton		England	5543	-162
 Heighington	Heighington near Darlington, England	England	5460	-162
@@ -3553,7 +3553,7 @@ Sproatley		England	5379	-19
 Macmerry		Scotland	5594	-291
 Bellsbank		Scotland	5531	-440
 North Cave		England	5378	-65
-Stockton	Stockton, England	England	5227	-136
+Stockton	Stockton near Coventry, England	England	5227	-136
 Warkworth		England	5535	-162
 Heath and Reach		England	5195	-66
 Harpole		England	5224	-99
@@ -3661,7 +3661,7 @@ Horton Kirby		England	5139	24
 Freuchie		Scotland	5625	-316
 East Whitburn		Scotland	5587	-366
 Crondall		England	5123	-86
-Capel		England	5115	-32
+Capel	Capel near Crawley, England	England	5115	-32
 East Hanney		England	5163	-140
 Kislingbury		England	5223	-98
 Kircubbin		Northern Ireland	5449	-553
@@ -3932,8 +3932,8 @@ Ettington		England	5214	-161
 Llangynidr		Wales	5187	-323
 Orwell		England	5214	-1
 Finchampstead		England	5136	-86
-Moulton		England	5225	48
-Horton	Horton, England	England	5147	-54
+Moulton	Moulton near Bury St Edmunds, England	England	5225	48
+Horton	Horton near Brent, England	England	5147	-54
 Betley		England	5303	-237
 Bulphan		England	5155	36
 Avening		England	5168	-217
@@ -3951,7 +3951,7 @@ Lower Brailes		England	5205	-154
 Husbands Bosworth		England	5245	-106
 Handcross		England	5105	-20
 Charlton Marshall		England	5084	-214
-Rode		England	5128	-228
+Rode	Rode near Bath, England	England	5128	-228
 Foulsham		England	5278	101
 South Chailey		England	5094	-2
 Halkirk		Scotland	5851	-349	Hacraig
@@ -4013,7 +4013,7 @@ Hopwood		England	5237	-196
 Kirkhamgate		England	5370	-155
 Croughton		England	5200	-120
 Dorchester on Thames		England	5165	-117
-Thornton	Thornton, England	England	5267	-131
+Thornton	Thornton near Leicester, England	England	5267	-131
 Hawkesbury Upton		England	5158	-232
 Kellington		England	5372	-117
 Flamstead		England	5182	-44
@@ -4094,7 +4094,7 @@ Elie		Scotland	5619	-282
 Steeple Aston		England	5193	-131
 Holcombe		England	5125	-247
 Blunham		England	5215	-32
-Milton	Milton, Scotland	Scotland	5734	-450	Millton
+Milton	Milton near Beauly, Scotland	Scotland	5734	-450	Millton
 Leafield		England	5184	-154
 Beoley		England	5232	-190
 Mareham le Fen		England	5313	-9
@@ -4141,12 +4141,12 @@ Easington	Easington near Redcar, England	England	5455	-85
 Great Chishill		England	5203	7
 Moreton on Lugg		England	5211	-272
 Heather		England	5269	-142
-Haughton		England	5278	-220
+Haughton	Haughton near Cannock, England	England	5278	-220
 Potterton		Scotland	5723	-209
 Southfleet		England	5142	32
 Stoke Holy Cross		England	5257	129
 Hatfield Broad Oak		England	5183	25
-Appleton	Appleton, England	England	5171	-136
+Appleton	Appleton near Oxford, England	England	5171	-136
 Methwold		England	5252	55
 Quainton		England	5187	-92
 Yarmouth		England	5071	-150
@@ -4299,7 +4299,7 @@ Stanion		England	5247	-66
 Penally		Wales	5166	-472
 Claverdon		England	5228	-171
 Castle Acre		England	5270	69
-Weston		England	5307	-240
+Weston	Weston near Stoke-on-Trent, England	England	5307	-240
 Great Waltham		England	5179	46
 Farmborough		England	5134	-249
 Thursby		England	5484	-305
@@ -4396,7 +4396,7 @@ Chedworth		England	5180	-192
 Berrynarbor		England	5120	-406
 Westbury-sub-Mendip		England	5124	-272
 Crantock		England	5040	-511
-Shoreham		England	5133	18
+Shoreham	Shoreham near Bexley, England	England	5133	18
 Kirk Merrington		England	5468	-160
 Nawton		England	5426	-99
 Symbister		Scotland	6034	-102
@@ -4545,7 +4545,7 @@ Long Preston		England	5402	-226
 Marsworth		England	5182	-67
 Mark		England	5123	-289
 Borden		England	5133	70
-Stow		Scotland	5569	-286
+Stow	Stow, Scotland	Scotland	5569	-286
 Merton		England	5088	-410
 Cromarty		Scotland	5768	-403	Cromba
 Bridgend	Bridgend near Keith, Scotland	Scotland	5740	-282
@@ -4818,7 +4818,7 @@ Cragg vale		England	5371	-200
 Westhumble		England	5125	-34
 Thorndon		England	5228	113
 Hales		England	5252	151
-Eaton	Eaton, England	England	5285	-82
+Eaton	Eaton near Grantham, England	England	5285	-82
 Welbourn		England	5308	-56
 Rusper		England	5112	-28
 Ropsley		England	5290	-53
@@ -4920,7 +4920,7 @@ Stanton Harcourt		England	5175	-140
 Lympsham		England	5128	-295
 Hinderwell		England	5454	-77
 Great Milton		England	5172	-109
-Chipping		England	5388	-258
+Chipping	Chipping near Preston, England	England	5388	-258
 Stourpaine		England	5088	-220
 Bletchingdon		England	5185	-127
 Claybrooke Magna		England	5249	-128
@@ -5013,7 +5013,7 @@ Whittlebury		England	5209	-99
 Llanfechell		Wales	5339	-446
 Abergwili		Wales	5187	-427
 Colkirk		England	5280	85
-Buckland		England	5168	-151
+Buckland	Buckland near Oxford, England	England	5168	-151
 Rickling Green		England	5195	19
 Swinford		England	5241	-117
 Great Sampford		England	5199	39
@@ -5055,7 +5055,7 @@ Albury		England	5122	-50
 Chilthorne Domer		England	5097	-268
 Lower Vagg		England	5097	-267
 Orleton		England	5230	-275
-Henley		England	5212	115
+Henley	Henley near Ipswich, England	England	5212	115
 Goodworth Clatford		England	5118	-148
 East Stour		England	5101	-229
 Brassington		England	5309	-166
@@ -5150,7 +5150,7 @@ Halstock		England	5087	-266
 Burghclere		England	5135	-132
 Stow cum Quy		England	5222	23
 Stedham		England	5099	-77
-Grendon		England	5223	-71
+Grendon	Grendon near Northampton, England	England	5223	-71
 Ellesborough		England	5175	-79
 Acton Burnell		England	5261	-269
 Weybourne		England	5294	114
@@ -5240,7 +5240,7 @@ Raskelf		England	5413	-125
 Occold		England	5229	116
 Mellis		England	5233	108
 Kirk Ireton		England	5305	-160
-Dalton		England	5418	-135
+Dalton	Dalton near Northallerton, England	England	5418	-135
 Peasenhall		England	5227	145
 Newbold on Stour		England	5211	-164
 Chippenham	Chippenham near Bury St Edmunds, England	England	5230	44
@@ -5349,7 +5349,7 @@ Horton	Horton near Kingswood, England	England	5156	-235
 Wentworth	Wentworth, England	England	5348	-141
 White Waltham		England	5149	-77
 Roxton		England	5218	-32
-Chorlton		England	5305	-241
+Chorlton	Chorlton near Stoke-on-Trent, England	England	5305	-241
 Hollym		England	5370	4
 Wold Newton	Wold Newton, England	England	5414	-40
 West Ilsley		England	5154	-132
@@ -5361,7 +5361,7 @@ Lacock		England	5142	-212
 Emberton		England	5214	-71
 Lund		England	5392	-52
 Ellerker		England	5375	-60
-Appleby		England	5362	-57
+Appleby	Appleby near Scunthorpe, England	England	5362	-57
 Upton Scudamore		England	5123	-219
 Woodborough		England	5134	-184
 Cardington	Cardington, England	England	5212	-41
@@ -5466,7 +5466,7 @@ Stretton		England	5333	-257
 Stony Stratford		England	5206	-85
 Stondon		England	5200	-32
 Stoke upon Tern		England	5285	-253
-Stoke		England	5325	-287
+Stoke	Stoke near Liverpool, England	England	5325	-287
 Upper Stoke		England	5145	62
 Steppingley		England	5201	-53
 Startforth		England	5454	-193
@@ -5540,10 +5540,10 @@ North Bradley		England	5130	-220
 Normanton		England	5370	-142
 Norbury	Norbury near Welshpool, England	England	5253	-295
 Newborough		England	5264	-22
-Newbiggin		England	5464	-214
+Newbiggin	Newbiggin near Barnard Castle, England	England	5464	-214
 Nevern		Wales	5202	-480
 Nettleton	Nettleton near Bath, England	England	5150	-226
-Nash		Wales	5155	-295
+Nash	Nash, Wales	Wales	5155	-295
 Muggleswick		England	5483	-193
 Much Birch		England	5197	-272
 Moulsoe		England	5207	-67
@@ -5598,7 +5598,7 @@ Llangan		Wales	5149	-350
 Llangain		Wales	5182	-435
 Llanfynydd		Wales	5193	-410	Llanfyndd
 Llanfechain		Wales	5277	-320	Llanfechan
-Llanfair		Wales	5284	-412
+Llanfair	Llanfair near Porthmadog, Wales	Wales	5284	-412
 Llanfaethlu		Wales	5335	-453	Llanfaethly
 Llanfachraeth		Wales	5331	-453	Llanfachreth
 Llandrillo		Wales	5292	-344
@@ -5643,7 +5643,7 @@ Kenley	Kenley near Telford, England	England	5260	-263
 Jeffreyston		Wales	5173	-477	Jefferston	Jeffreston
 Jacobstow		England	5073	-455
 Ivychurch		England	5101	89
-Ince		England	5328	-283
+Ince	Ince near Liverpool, England	England	5328	-283
 Hutton Magna		England	5451	-181
 Hutton	Hutton near Weston-super-Mare, England	England	5132	-293
 Hurworth		England	5449	-153
@@ -5660,9 +5660,9 @@ Holwick		England	5464	-214
 Holt	Holt, Wales	Wales	5307	-288
 Holmpton		England	5369	7
 Hinton Charterhouse		England	5132	-233
-Hill		England	5165	-252
+Hill	Hill, England	England	5165	-252
 High Coniscliffe		England	5453	-165
-Hetton		England	5403	-206
+Hetton	Hetton near Ilkley, England	England	5403	-206
 Hessle		England	5372	-44
 Heslington		England	5395	-105
 Herbrandston		Wales	5173	-509
@@ -5711,7 +5711,7 @@ Felbridge		England	5114	-4
 Farndon	Farndon near Chester, England	England	5308	-287
 Falfield		England	5164	-246
 Eyton upon the Weald Moors		England	5273	-252
-Eyton		England	5225	-275
+Eyton	Eyton near Leominster, England	England	5225	-275
 Evesbatch		England	5213	-245
 Erlestoke		England	5128	-205
 Elton	Elton near Middlesbrough, England	England	5455	-137
@@ -5740,7 +5740,7 @@ Denton	Denton near Darlington, England	England	5457	-167
 Deighton		England	5390	-105
 Dale		Wales	5171	-517
 Cwm	Cwm near Flint, Wales	Wales	5328	-340
-Croxton		England	5360	-35
+Croxton	Croxton near Kingston upon Hull, England	England	5360	-35
 Crosskeys		Wales	5162	-312
 Crigglestone		England	5364	-153
 Cresswell		England	5522	-155
@@ -5757,9 +5757,9 @@ Cold Ashton		England	5145	-236
 Codford		England	5115	-205
 Coddington		England	5308	-282
 Clipsham		England	5274	-57
-Clifton		England	5204	-30
+Clifton	Clifton near Luton, England	England	5204	-30
 Clifford	Clifford, England	England	5210	-310
-Clayton		England	5377	-182
+Clayton	Clayton near Leeds, England	England	5377	-182
 Chicklade		England	5111	-213
 Chicheley		England	5210	-69
 Chetwynd		England	5278	-240
@@ -5774,7 +5774,7 @@ Cantley	Cantley near Doncaster, England	England	5350	-105
 Camrose		Wales	5184	-501
 Camerton		England	5132	-246
 Calverton	Calverton near Milton Keynes, England	England	5204	-85
-Callow		England	5202	-273
+Callow	Callow near Hereford, England	England	5202	-273
 Byfleet		England	5134	-47
 Butcombe		England	5135	-270
 Burythorpe		England	5407	-79
@@ -5835,7 +5835,7 @@ Bainton		England	5395	-53
 Bacton	Bacton near Hereford, England	England	5198	-292
 Avebury		England	5142	-187
 Atwick		England	5394	-19
-Astwood		England	5210	-60
+Astwood	Astwood near Milton Keynes, England	England	5210	-60
 Astwick		England	5203	-23
 Astley		England	5277	-270
 Aspley Guise		England	5201	-63
@@ -5908,10 +5908,10 @@ Greenham		England	5139	-131
 Rockland Saint Mary		England	5259	141
 Hellington		England	5258	141
 Uckington		England	5192	-213
-Shipton		England	5187	-194
+Shipton	Shipton near Cheltenham, England	England	5187	-194
 Lindford		England	5112	-85
 Bridge Sollers		England	5208	-286
-Barton		England	5218	6
+Barton	Barton near Cambridge, England	England	5218	6
 Angram Grange		England	5419	-121
 Wimpole		England	5213	-3
 Thorpe Bassett		England	5415	-69

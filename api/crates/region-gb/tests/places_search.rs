@@ -107,6 +107,25 @@ async fn everything_that_is_found_has_a_forecast() {
     }
 }
 
+/// People say Newcastle, Shoreham or Weston for the big one, and got a village at the other end of the country with
+/// nothing to show it.
+#[tokio::test]
+async fn a_small_place_does_not_pass_for_a_bigger_one_with_a_longer_name() {
+    for (typed, small, big) in [
+        ("newcastle", "Newcastle, Northern Ireland", "Newcastle upon Tyne"),
+        ("shoreham", "Shoreham near ", "Shoreham-by-Sea"),
+        ("weston", "Weston near ", "Weston-super-Mare"),
+        ("stoke", "Stoke near ", "Stoke-on-Trent"),
+        ("clapham", "Clapham near Bedford, England", "Clapham Junction"),
+    ] {
+        let found = names(typed).await;
+        assert!(found[0].starts_with(small) && found.iter().any(|n| n == big), "{found:?}");
+    }
+    // Pembroke Dock is next to it.
+    assert_eq!(first("pembroke").await, "Pembroke");
+    assert_eq!(first("stratford").await, "Stratford");
+}
+
 const GREENWICH: &str = r#"{"status":200,"result":[{"query":"SE10 8XJ","result":{"postcode":"SE10 8XJ",
     "longitude":-0.001467,"latitude":51.477811,"country":"England","outcode":"SE10","incode":"8XJ"}}]}"#;
 
