@@ -180,7 +180,8 @@ impl Upstream<'_> {
         Ok(meta)
     }
 
-    /// Books the price, asks, and stores the answer.
+    /// Books the price, asks, and stores the answer, except for WeatherNext 3. Its row also holds what it is blended
+    /// with, so whoever has settled that stores it.
     pub async fn fetch(&self, dataset: Dataset, place: Cell, runs: &[(Model, UnixTime)]) -> Result<Table> {
         self.spend(UNITS, dataset.units(), CAPS, "Open-Meteo").await?;
         let mut url = self.endpoint.url(&dataset.query(place));
@@ -193,15 +194,24 @@ impl Upstream<'_> {
             Ok(table) => table,
             Err(fault) => return Err(self.rest_after(dataset.name(), fault).await),
         };
-        match store::write(self.ports, dataset, place, &table).await {
-            Ok(()) => self.forget_strikes(dataset.name()).await,
-            // This caller has the table. The next would pay for it again.
-            failed => {
-                self.note(failed);
-                self.note(self.rest(dataset.name(), BROKEN).await);
-            }
+        if dataset != Dataset::WeatherNext {
+            self.keep(dataset, place, &table).await;
         }
         Ok(table)
+    }
+
+    /// Stores an answer. False when that failed.
+    pub async fn keep(&self, dataset: Dataset, place: Cell, table: &Table) -> bool {
+        let stored = store::write(self.ports, dataset, place, table).await;
+        let is_kept = stored.is_ok();
+        if is_kept {
+            self.forget_strikes(dataset.name()).await;
+        } else {
+            // This caller has the table. The next would pay for it again.
+            self.note(stored);
+            self.note(self.rest(dataset.name(), BROKEN).await);
+        }
+        is_kept
     }
 
     /// Reports a failure that the caller need not hear about.

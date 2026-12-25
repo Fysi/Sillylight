@@ -146,21 +146,28 @@ impl OpenMeteo {
             }
         }
 
-        let mut bought = false;
+        let mut bought = Vec::new();
         let answers = join_all(worth.iter().map(|(d, runs)| upstream.fetch(*d, place, runs))).await;
         for ((dataset, _), answer) in worth.iter().zip(answers) {
             match answer {
                 Ok(table) => {
                     held.insert(*dataset, table);
-                    bought = true;
+                    bought.push(*dataset);
                 }
                 Err(failure) => failures.push(failure),
             }
         }
+        if (outlook::pair(&mut held) || bought.contains(&Dataset::WeatherNext))
+            && let Some(weathernext) = held.get(&Dataset::WeatherNext)
+            && !upstream.keep(Dataset::WeatherNext, place, weathernext).await
+        {
+            // The next answer would blend this run of it with other tables.
+            held.remove(&Dataset::WeatherNext);
+        }
         for failure in &failures {
             ports.telemetry.fault("outlook.fetch", failure);
         }
-        Ok(Update { held, failure: failures.into_iter().next(), bought })
+        Ok(Update { held, failure: failures.into_iter().next(), bought: !bought.is_empty() })
     }
 }
 

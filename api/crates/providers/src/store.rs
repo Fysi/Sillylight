@@ -11,7 +11,8 @@ use std::collections::BTreeMap;
 /// What we have for one place.
 pub(crate) type Held = BTreeMap<Dataset, Table>;
 
-/// Raw WeatherNext 3 values live under this and nowhere else. Its own prefix is what makes them easy to delete.
+/// Raw WeatherNext 3 values live under this and nowhere else. Its own prefix is what makes them easy to delete. A row
+/// also has copies of the open tables that its run is blended with.
 const PRIVATE: &str = "weathernext/";
 
 /// The most keys that one listing returns.

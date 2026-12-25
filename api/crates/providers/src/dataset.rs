@@ -14,6 +14,7 @@ use crate::{
     model::{Column, Model, Shape},
     table::Table,
 };
+use serde::{Deserialize, Serialize};
 use sl_core::{
     Cell, LatLon, UnixTime,
     time::{DAY, HOUR, MINUTE},
@@ -80,7 +81,7 @@ impl Product {
 }
 
 /// One request to Open-Meteo, stored as one row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub(crate) enum Dataset {
     /// Temperature, wind, cloud and sunshine from three open systems.
     Means,
