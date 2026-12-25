@@ -1,6 +1,6 @@
 //! Where Google's terms let us show WeatherNext 3.
 
-/// Section 2 of the terms, read on 25 December 2026, leaves out Japan, South Korea, Indonesia, Cuba, Iran, North
+/// Section 1(c) of the terms, read on 25 December 2026, leaves out Japan, South Korea, Indonesia, Cuba, Iran, North
 /// Korea, and the Crimea, Donetsk and Luhansk regions. A country code cannot tell those regions apart, so Ukraine
 /// and Russia are left out whole.
 const LEFT_OUT: [&str; 8] = ["JP", "KR", "ID", "CU", "IR", "KP", "UA", "RU"];
