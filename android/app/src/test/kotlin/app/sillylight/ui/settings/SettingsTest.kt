@@ -96,10 +96,12 @@ class SettingsTest {
 
     @Test fun `a switch changes only its own setting`() {
         val changes = mutableListOf<Settings>()
-        compose.setContent { Page(Settings(wallpaperColours = true), onChange = { changes += it }) }
+        compose.setContent { Page(onChange = { changes += it }) }
         compose.onNodeWithText("Colours from your wallpaper").assertIsOn()
         compose.onNodeWithText("Plain wording").performClick()
-        assertEquals(listOf(Settings(plainWords = true, wallpaperColours = true)), changes)
+        assertEquals(listOf(Settings(plainWords = true)), changes)
+        compose.onNodeWithText("Colours from your wallpaper").performClick()
+        assertEquals(Settings(wallpaperColours = false), changes.last())
     }
 
     @Test fun `deleting asks first`() {

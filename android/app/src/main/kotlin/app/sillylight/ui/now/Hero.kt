@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -73,6 +74,7 @@ import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.day
 import app.sillylight.ui.common.words
 import app.sillylight.ui.place.rememberMyLocation
+import app.sillylight.ui.theme.primaryAt
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -329,9 +331,10 @@ private fun Fitted(text: String, modifier: Modifier = Modifier, small: Boolean =
 
 /** The same pale colours in light and dark, since the sky is the same too. */
 @Composable
-internal fun onSkyColours(scheme: ColorScheme = MaterialTheme.colorScheme) = scheme.run {
+internal fun onSkyColours(scheme: ColorScheme = MaterialTheme.colorScheme): ButtonColors {
+    val (pale, deep) = scheme.primaryAt(90.0) to scheme.primaryAt(10.0)
     // Disabled ones are on their way out, and a change of colour would only be a flash.
-    ButtonDefaults.buttonColors(primaryFixed, onPrimaryFixed, disabledContainerColor = primaryFixed, disabledContentColor = onPrimaryFixed)
+    return ButtonDefaults.buttonColors(pale, deep, disabledContainerColor = pale, disabledContentColor = deep)
 }
 
 /** Behind white words it can only make them easier to read. */

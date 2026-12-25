@@ -104,7 +104,7 @@
     <string name="plain_words">Plain wording</string>
     <string name="plain_words_about">The same facts without the jokes.</string>
     <string name="wallpaper">Colours from your wallpaper</string>
-    <string name="wallpaper_about">Otherwise the app takes its colours from the sky.</string>
+    <string name="wallpaper_about">When this is off, the app takes its colours from the sky.</string>
 
     <string name="delete_my_data">Delete my data</string>
     <string name="delete_about">Your place, your patch, your moments and your reports, on this phone and on our server.</string>

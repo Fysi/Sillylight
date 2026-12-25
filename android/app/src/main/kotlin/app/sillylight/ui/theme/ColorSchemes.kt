@@ -27,6 +27,12 @@ fun severeColorScheme(dark: Boolean, contrast: Double): ColorScheme =
 /** Dark enough for white words in both themes. */
 val SLATE = Color(0xFF28353E)
 
+/**
+ * The hue of the scheme at a lightness that stays the same. For what lies on a picture with colours of its own. The
+ * roles that are named "fixed" will not do, because for somebody who asked their phone for greys they are dark.
+ */
+fun ColorScheme.primaryAt(tone: Double): Color = Hct.fromInt(primary.toArgb()).let { Color(Hct.from(it.hue, it.chroma, tone).toInt()) }
+
 internal fun DynamicScheme.toColorScheme(): ColorScheme = ColorScheme(
     primary = Color(primary),
     onPrimary = Color(onPrimary),

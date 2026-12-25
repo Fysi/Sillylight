@@ -35,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -107,10 +108,12 @@ class WidgetWorkTest {
 
     @Test fun `it follows the settings`() {
         copyFrom(1.minutes)
-        runBlocking { app.container.settings.update { it.copy(plainWords = true, wallpaperColours = true) } }
+        runBlocking { app.container.settings.update { it.copy(plainWords = true) } }
         val content = shown() as OnWidget.Forecast
         assertEquals(forecast.headline.plain, content.says.sentence)
-        assertEquals(null, content.seed)
+        assertEquals("in the wallpaper's colours", null, content.seed)
+        runBlocking { app.container.settings.update { it.copy(wallpaperColours = false) } }
+        assertNotNull((shown() as OnWidget.Forecast).seed)
     }
 
     /** What Android tells the widget, the way it does. Called directly, Glance fails in the background and takes a later test with it. */
