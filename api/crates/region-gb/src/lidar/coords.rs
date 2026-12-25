@@ -6,8 +6,7 @@
 //! OSTN15 is (c) Ordnance Survey and the Ministry of Defence 2016, BSD-style licence:
 //! see `assets/OSTN15_LICENSE.txt`.
 
-use sl_core::LatLon;
-use sl_patch::PatchError;
+use sl_core::{Error, LatLon, Result};
 use std::sync::OnceLock;
 
 const COLUMNS: usize = 141;
@@ -33,9 +32,9 @@ pub struct GridPoint {
     pub n: f64,
 }
 
-fn shifts() -> Result<&'static [(i16, i16)], PatchError> {
+fn shifts() -> Result<&'static [(i16, i16)]> {
     static GRID: OnceLock<Option<Vec<(i16, i16)>>> = OnceLock::new();
-    GRID.get_or_init(unpack).as_deref().ok_or(PatchError::BadAsset("ostn15"))
+    GRID.get_or_init(unpack).as_deref().ok_or(Error::Internal("ostn15"))
 }
 
 /// The asset is zlib over two planes (east, north) of row-wise differences, each split
@@ -66,17 +65,17 @@ fn unpack() -> Option<Vec<(i16, i16)>> {
 }
 
 /// OSTN15 shift in metres at an ETRS89 grid position.
-fn shift_at(e: f64, n: f64) -> Result<(f64, f64), PatchError> {
+fn shift_at(e: f64, n: f64) -> Result<(f64, f64)> {
     let (x, y) = (e / SPACING, n / SPACING);
     if !(x >= 0.0 && y >= 0.0 && x <= (COLUMNS - 1) as f64 && y <= (ROWS - 1) as f64) {
-        return Err(PatchError::OutsideGreatBritain);
+        return Err(Error::NotCovered);
     }
     let ix = (x as usize).min(COLUMNS - 2);
     let iy = (y as usize).min(ROWS - 2);
     let (tx, ty) = (x - ix as f64, y - iy as f64);
     let grid = shifts()?;
-    let node = |dx: usize, dy: usize| -> Result<(f64, f64), PatchError> {
-        let (de, dn) = grid.get((iy + dy) * COLUMNS + ix + dx).ok_or(PatchError::BadAsset("ostn15"))?;
+    let node = |dx: usize, dy: usize| -> Result<(f64, f64)> {
+        let (de, dn) = grid.get((iy + dy) * COLUMNS + ix + dx).ok_or(Error::Internal("ostn15"))?;
         Ok((f64::from(*de) / 100.0, f64::from(*dn) / 100.0))
     };
     let (sw, se, nw, ne) = (node(0, 0)?, node(1, 0)?, node(0, 1)?, node(1, 1)?);
@@ -148,9 +147,9 @@ fn unproject(east: f64, north: f64) -> LatLon {
 }
 
 /// Position on the National Grid.
-pub fn to_grid(p: LatLon) -> Result<GridPoint, PatchError> {
+pub fn to_grid(p: LatLon) -> Result<GridPoint> {
     if !(p.lat > 49.0 && p.lat < 62.0 && p.lon > -9.5 && p.lon < 3.0) {
-        return Err(PatchError::OutsideGreatBritain);
+        return Err(Error::NotCovered);
     }
     let (e, n) = project(p);
     let (de, dn) = shift_at(e, n)?;
@@ -158,7 +157,7 @@ pub fn to_grid(p: LatLon) -> Result<GridPoint, PatchError> {
 }
 
 /// Latitude and longitude of a National Grid position.
-pub fn to_latlon(p: GridPoint) -> Result<LatLon, PatchError> {
+pub fn to_latlon(p: GridPoint) -> Result<LatLon> {
     let (mut e, mut n) = (p.e, p.n);
     // The shift changes by centimetres per kilometre, so this settles in two or three rounds.
     for _ in 0..4 {
@@ -169,7 +168,7 @@ pub fn to_latlon(p: GridPoint) -> Result<LatLon, PatchError> {
 }
 
 /// Grid bearing of true north, in degrees. `grid azimuth = true azimuth + this`.
-pub fn grid_convergence(p: LatLon) -> Result<f64, PatchError> {
+pub fn grid_convergence(p: LatLon) -> Result<f64> {
     let here = to_grid(p)?;
     let north = to_grid(LatLon { lat: p.lat + 0.001, lon: p.lon })?;
     Ok((north.e - here.e).atan2(north.n - here.n).to_degrees())
@@ -238,7 +237,7 @@ mod tests {
     #[test]
     fn places_outside_britain_are_refused() {
         for (lat, lon) in [(48.85, 2.35), (0.0, 0.0), (f64::NAN, 0.0), (55.0, 12.0)] {
-            assert_eq!(to_grid(LatLon { lat, lon }).err(), Some(PatchError::OutsideGreatBritain));
+            assert_eq!(to_grid(LatLon { lat, lon }).err(), Some(Error::NotCovered));
         }
         assert!(to_latlon(GridPoint { e: -5.0, n: 1e9 }).is_err());
     }
