@@ -18,6 +18,8 @@ import app.sillylight.core.api.httpClient
 import app.sillylight.core.fixture
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -30,6 +32,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -187,6 +190,29 @@ class InstallTest {
         assertTrue(install.forget() is Reply.Ok)
         assertFalse(file.exists())
         assertEquals(emptyList<String>(), alive)
+    }
+
+    @Test fun `a save that is under way while everything is deleted leaves nothing behind`() = runBlocking<Unit> {
+        val install = install()
+        install.watch(moment)
+        // The server gets to the save only after the deletion, unless that is not coming.
+        val (saving, deleted) = CountDownLatch(1) to CountDownLatch(1)
+        val usual = server.dispatcher
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.method == "POST" && saving.count > 0) {
+                    saving.countDown()
+                    deleted.await(500, TimeUnit.MILLISECONDS)
+                }
+                return usual.dispatch(request).also { if (request.method == "DELETE") deleted.countDown() }
+            }
+        }
+        val save = async(Dispatchers.IO) { install.watch(moment) }
+        withContext(Dispatchers.IO) { saving.await() }
+        assertTrue(install.forget() is Reply.Ok)
+        save.await()
+        assertEquals("$sent", emptyList<String>(), alive)
+        assertFalse(file.exists())
     }
 
     @Test fun `when no install can be made the reason comes back`() = runBlocking<Unit> {

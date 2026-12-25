@@ -147,7 +147,11 @@ class SettingsTest {
         val backend = app.fixtures.backend()
         val http = backend.http.newBuilder()
         http.interceptors().add(0) { chain ->
-            if (chain.request().method == "DELETE") assertTrue(slow.replies.save("late", "{}", Fixtures.NOW))
+            if (chain.request().method == "DELETE") runBlocking {
+                assertTrue(slow.replies.save("late", "{}", Fixtures.NOW))
+                assertTrue(slow.labels.name(moment, MomentLabel("Barbecue", place = null)))
+                assertTrue(slow.answered.update { Answered(mapOf(HomeQuestion.Frost to Fixtures.NOW)) })
+            }
             chain.proceed(chain.request())
         }
         slow = AppContainer(app, Backend(backend.url, http.build(), backend.clock))

@@ -84,6 +84,8 @@ class AppContainer(private val context: Context, backend: Backend) {
             context.redrawWidgets()
             val reply = install.forget()
             // Again, for open screens and for answers that were on their way when we began.
+            labels.forget()
+            answered.forget()
             watch.forget()
             loader.forgetAll()
             deletion.value = when (reply) {
