@@ -412,6 +412,8 @@ enum ProbeJob {
     Panic(String),
     Storage,
     Limited(u32),
+    /// Somebody else is at it the first time.
+    Busy(String),
     Hopeless,
 }
 
@@ -450,6 +452,12 @@ impl Region for Probe {
             ProbeJob::Panic(message) => panic!("{message}"),
             ProbeJob::Storage => Err(Error::Storage("probe")),
             ProbeJob::Limited(secs) => Err(upstream(Fault::Limited { retry_after_secs: Some(secs) })),
+            ProbeJob::Busy(name) => {
+                let key = format!("probe.{name}");
+                let again = ports.db.state(&key).await?.is_some();
+                ports.db.set_state(&key, "ran", now).await?;
+                if again { Ok(()) } else { Err(Error::Busy { retry_after_secs: 30 }) }
+            }
             ProbeJob::Hopeless => Err(Error::NotFound),
         }
     }

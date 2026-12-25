@@ -1,6 +1,9 @@
 //! What the jobs Worker does with a queue message.
 
-use crate::{parts, platform::Logs};
+use crate::{
+    parts,
+    platform::{Jobs, Logs},
+};
 use sl_api::App;
 use sl_core::{
     Error, Job, Result,
@@ -33,10 +36,27 @@ pub async fn consume(batch: &MessageBatch<()>, env: &Env) {
         Logs::new(env).job(name, &label, message.attempts(), took_ms, &outcome);
         match disposition(&outcome, message.attempts()) {
             Disposition::Ack => message.ack(),
+            Disposition::Retry { delay_secs }
+                if !dead && waits(&outcome, message.attempts()) && again(env, &message, delay_secs).await =>
+            {
+                message.ack();
+            }
             Disposition::Retry { delay_secs } => message
                 .retry_with_options(&QueueRetryOptionsBuilder::new().with_delay_seconds(delay_secs).build()),
         }
     }
+}
+
+/// Whether somebody else is at this job, which is no failed try. Twelve files of the laser scan wait for each other
+/// longer than five retries last. A message that failed before still counts its tries: after a crash it waits for
+/// its own lease, and would otherwise crash for ever.
+fn waits(outcome: &Result<()>, attempts: u32) -> bool {
+    attempts == 1 && matches!(outcome, Err(Error::Busy { .. }))
+}
+
+/// Sends a new message with the same job, which has all its tries left.
+async fn again(env: &Env, message: &RawMessage, delay_secs: u32) -> bool {
+    Jobs(env.clone()).send_later(message.body(), delay_secs).await.is_ok()
 }
 
 /// The parser's own error is dropped, because it quotes the message.
