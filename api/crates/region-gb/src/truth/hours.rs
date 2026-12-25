@@ -160,7 +160,8 @@ async fn merged(ports: &Ports, files: &[Object]) -> Result<Option<StationFile>, 
     let mut station: Option<StationFile> = None;
     for file in files {
         let Some(bytes) = bucket::get(&*ports.http, BUCKET, &file.key, MAX_BYTES).await? else { continue };
-        let text = std::str::from_utf8(&bytes).map_err(|_| ReadError::Corrupt { what: "observation file" })?;
+        let text =
+            std::str::from_utf8(&bytes).map_err(|_| ReadError::Corrupt { what: "observation file" })?;
         let part = StationFile::parse(text)?;
         match &mut station {
             Some(station) => station.merge(part)?,

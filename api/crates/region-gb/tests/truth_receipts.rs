@@ -9,7 +9,10 @@
 mod spot_bucket;
 mod truth_bucket;
 
-use sl_core::{Bucket, Check, RainEvent, Receipts, Region, Truth, UnixTime, time::DAY};
+use sl_core::{
+    Bucket, Check, LatLon, RainEvent, Receipts, Region, Truth, UnixTime,
+    time::{DAY, HOUR, MINUTE},
+};
 use sl_region_gb::Gb;
 use truth_bucket::{DAY_ZERO, EVENING_BEFORE, Uk, cell, t};
 
@@ -41,10 +44,17 @@ fn gauge(check: &Check) -> (&str, f32) {
     }
 }
 
-/// The forecast archived in time, and the recorded stations a day later.
-async fn uk() -> Uk {
+/// The forecast archived in time, the recorded stations a day later, and radar.
+async fn uk_with_radar() -> Uk {
     let uk = Uk::with_forecast(EVENING_BEFORE).await;
     uk.record(1);
+    uk
+}
+
+/// Only the first radar frame of the window exists. Unpacking all 48 takes seconds in a debug build.
+async fn uk() -> Uk {
+    let uk = uk_with_radar().await;
+    uk.no_radar.lock().unwrap().extend((1..48).map(|n| t("20261225T0800Z").plus(n * 15 * MINUTE)));
     uk
 }
 
@@ -87,7 +97,7 @@ async fn a_day_is_scored_at_real_places() {
 
 #[tokio::test]
 async fn radar_can_say_that_it_rained_and_never_that_it_did_not() {
-    let uk = uk().await;
+    let uk = uk_with_radar().await;
     uk.catch_up(t(FIRST)).await;
     // 0.048 mm/h all day at Manchester's site is 0.58 mm. There is no gauge within 5 km.
     let manchester = check(&uk, MANCHESTER).await;
@@ -124,6 +134,17 @@ async fn the_region_is_scored_on_gauges_alone() {
     assert_eq!(gauges(&uk), (4, 0));
 }
 
+#[tokio::test]
+async fn stations_abroad_are_not_part_of_the_region() {
+    let uk = uk().await;
+    // Beside the forecast site in the Netherlands, where it stays dry.
+    for h in 0..12 {
+        uk.add_hour("abroad", LatLon { lat: 51.58, lon: 5.06 }, t("20261225T0800Z").plus(h * HOUR), 8.0);
+    }
+    uk.catch_up(t(FIRST)).await;
+    assert_eq!(gauges(&uk), (4, 0));
+}
+
 /// Edinburgh was wet that day. An hour with too few minutes leaves the day undecided all the same.
 #[tokio::test]
 async fn a_gauge_that_missed_minutes_decides_nothing() {
@@ -146,7 +167,8 @@ async fn late_minutes_settle_a_day() {
     assert!(check(&uk, EDINBURGH).await.pending);
 
     // They come out at 23:30, inside the folder that was there all along.
-    let mut file = uk.files.lock().unwrap().iter().find(|file| file.key.contains(EDINBURGH_GAUGE)).unwrap().clone();
+    let mut file =
+        uk.files.lock().unwrap().iter().find(|file| file.key.contains(EDINBURGH_GAUGE)).unwrap().clone();
     let folder = "202612251859_202612251700_202612251759";
     file.key = format!("{folder}/{EDINBURGH_GAUGE}_automatic_weather_station_late.csv");
     file.published = t("20261225T2330Z");
@@ -164,6 +186,21 @@ async fn late_minutes_settle_a_day() {
     let again = |hour: &str| read.iter().filter(|url| url.ends_with(".csv") && url.contains(hour)).count();
     assert_eq!((again("_202612251700_"), again("_202612251600_")), (2, 0));
     assert!(!read.iter().any(|url| url.contains("radar/2026/12/25/202612251200")), "radar is added up once");
+}
+
+#[tokio::test]
+async fn a_day_waits_for_an_hour_that_is_not_out_yet() {
+    let uk = uk().await;
+    // The hour from 19:00 comes out at 22:30 instead of 21:00.
+    let mut files = uk.files.lock().unwrap();
+    for file in files.iter_mut().filter(|file| file.key.contains("_202612251900_")) {
+        file.published = t("20261225T2230Z");
+    }
+    drop(files);
+    uk.catch_up(t(FIRST)).await;
+    assert_eq!(receipts(&uk, EDINBURGH).await, None);
+    uk.catch_up(t("20261225T2300Z")).await;
+    assert_eq!(check(&uk, EDINBURGH).await.happened, Some(true));
 }
 
 #[tokio::test]
@@ -189,8 +226,11 @@ async fn waiting_ends_after_a_day() {
 #[tokio::test]
 async fn a_forecast_put_together_afterwards_is_a_replay() {
     for (archived_at, replayed) in [("20261225T0800Z", false), ("20261225T0801Z", true)] {
-        let uk = Uk::with_forecast(archived_at).await;
-        uk.record(1);
+        let uk = uk().await;
+        uk.world.state().blobs.retain(|key, _| !key.starts_with("gb/spot-archive/"));
+        uk.world.state().db.states.remove("gb.spot.done.archive");
+        uk.set_clock(t(archived_at));
+        uk.run(serde_json::json!({ "spot": "archive" })).await.unwrap();
         uk.catch_up(t(FIRST)).await;
         let receipts = receipts(&uk, EDINBURGH).await.unwrap();
         assert_eq!((receipts.here[0].replayed, receipts.region[0].replayed), (replayed, replayed));
@@ -256,11 +296,33 @@ async fn receipts_show_two_weeks_here_and_ninety_days_of_the_region() {
     }
 }
 
+#[tokio::test]
+async fn a_new_score_replaces_the_old_one_and_drops_days_past_their_date() {
+    let uk = uk().await;
+    uk.catch_up(t(FIRST)).await;
+    // Edinburgh's site is 00351351.
+    let key = "gb/truth/receipts/51";
+    let read = || -> serde_json::Map<String, serde_json::Value> {
+        serde_json::from_slice(&uk.world.state().blobs[key]).unwrap()
+    };
+    let mut days = read();
+    let day = days[DAY_ZERO].clone();
+    // On 26 December two weeks go back to the 12th.
+    days.extend(["2026-12-11", "2026-12-12"].map(|date| (date.to_owned(), day.clone())));
+    uk.world.state().blobs.insert(key.to_owned(), serde_json::to_vec(&days).unwrap().into());
+    uk.catch_up(t("20261226T0500Z")).await;
+    assert_eq!(read().keys().collect::<Vec<_>>(), ["2026-12-12", DAY_ZERO]);
+}
+
 /// Everything this part writes, apart from what it notes about its own last run.
 fn kept(uk: &Uk) -> Vec<String> {
     let state = uk.world.state();
     let blobs = state.blobs.keys().filter(|key| key.starts_with("gb/truth/"));
-    let rows = state.db.states.keys().filter(|key| key.starts_with("gb.truth.day") || key.starts_with("gb.truth.hour"));
+    let rows = state
+        .db
+        .states
+        .keys()
+        .filter(|key| key.starts_with("gb.truth.day") || key.starts_with("gb.truth.hour"));
     blobs.chain(rows).cloned().collect()
 }
 
@@ -281,7 +343,10 @@ async fn everything_stored_is_deleted_in_the_end() {
     uk.set_clock(t(CLOSED).plus(17 * DAY));
     tidy(&uk).await;
     let left = kept(&uk);
-    assert!(left.iter().all(|key| key.starts_with("gb.truth.day.") || key.starts_with("gb/truth/frost/")), "{left:?}");
+    assert!(
+        left.iter().all(|key| key.starts_with("gb.truth.day.") || key.starts_with("gb/truth/frost/")),
+        "{left:?}"
+    );
     uk.set_clock(t(CLOSED).plus(400 * DAY));
     tidy(&uk).await;
     assert_eq!(kept(&uk), Vec::<String>::new());

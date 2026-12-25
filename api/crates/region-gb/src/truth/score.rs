@@ -161,7 +161,8 @@ impl Forecast {
         let mut buckets = [Bucket::default(); 10];
         let mut squared_error = 0.0;
         for gauge in gauges {
-            let by_distance = |(site, said): &(Site, Probability)| (distance_km(site.place, gauge.place), *said);
+            let by_distance =
+                |(site, said): &(Site, Probability)| (distance_km(site.place, gauge.place), *said);
             let nearest = self.said.iter().map(by_distance).min_by(|a, b| a.0.total_cmp(&b.0));
             let Some((_, said)) = nearest.filter(|(km, _)| *km <= NEAR_KM) else { continue };
             if !gauge.worked() {

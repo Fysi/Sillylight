@@ -217,8 +217,7 @@ impl Uk {
             format!("{time}|{station}|{lat}|{lon}|0.0|{good}|{celsius}|{good}{}", "||".repeat(5))
         };
         let last = start.plus(59 * MINUTE);
-        let folder =
-            format!("{}_{}_{}", last.plus(HOUR).compact(), start.compact(), last.compact());
+        let folder = format!("{}_{}_{}", last.plus(HOUR).compact(), start.compact(), last.compact());
         self.files.lock().unwrap().push(File {
             key: format!("{folder}/{station}_automatic_weather_station_x.csv"),
             published: start.plus(2 * HOUR),
@@ -268,7 +267,8 @@ fn frame_at(recorded: &[u8], time: UnixTime) -> Vec<u8> {
     let (date, clock) = (time.date().replace('-', ""), format!("{}00", &time.compact()[8..]));
     let changes = BTreeMap::from([("20261225", date), ("094500", clock)]);
     for (old, new) in changes {
-        let places: Vec<_> = recorded.windows(old.len()).enumerate().filter(|(_, w)| *w == old.as_bytes()).collect();
+        let places: Vec<_> =
+            recorded.windows(old.len()).enumerate().filter(|(_, w)| *w == old.as_bytes()).collect();
         assert!(!places.is_empty());
         for (at, _) in places {
             out[at..at + new.len()].copy_from_slice(new.as_bytes());
