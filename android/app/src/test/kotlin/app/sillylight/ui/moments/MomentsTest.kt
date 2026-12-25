@@ -1,11 +1,15 @@
 package app.sillylight.ui.moments
 
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import app.sillylight.AppContainer
+import app.sillylight.Backend
 import app.sillylight.Deletion
+import app.sillylight.Fixtures
 import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.core.api.ApiError
@@ -28,7 +32,12 @@ import app.sillylight.ui.photograph
 import app.sillylight.ui.settings.SettingsViewModel
 import app.sillylight.ui.stale
 import app.sillylight.ui.texts
+import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -128,6 +138,52 @@ class MomentsTest {
         settings.deletion.await("the end of it") { it == Deletion.Done }
         val state = model.state.await("nothing") { (it.moments as? Screen.Fresh)?.value?.moments?.isEmpty() == true }
         assertTrue(state.labels.isEmpty())
+    }
+
+    // These two have a clock that they put forward, because how old the copy is matters, and a signal that only the list lacks.
+
+    private var ahead = Duration.ZERO
+    private var listIsLost = false
+    private var askedForTheList = 0
+
+    private fun containerInATunnel(): AppContainer {
+        val backend = app.fixtures.backend()
+        val http = backend.http.newBuilder().apply {
+            interceptors().add(0) { chain ->
+                val isList = chain.request().method == "GET" && chain.request().url.encodedPath == "/v1/moments"
+                if (isList) askedForTheList++
+                if (isList && listIsLost) throw IOException("a tunnel")
+                chain.proceed(chain.request())
+            }
+        }.build()
+        return AppContainer(app, Backend(backend.url, http, object : Clock { override fun now() = backend.clock.now() + ahead }))
+    }
+
+    private fun MomentsState.saysThatItIsOld() = (moments as? Screen.Stale)?.error == ApiError.Offline
+
+    @Test fun `when the new list does not come the old one is not called up to date`() {
+        val model = MomentsViewModel(containerInATunnel())
+        model.state.await("nothing yet") { it.moments is Screen.Fresh }
+        ahead = 1.minutes
+        listIsLost = true
+        model.watch(suggestions.suggestions[0])
+        model.state.await("the end of it") { it.saving == Saving.No && it.saysThatItIsOld() }
+    }
+
+    @Test fun `a list that does not come when the server has looked again is not asked for without end`() {
+        val container = containerInATunnel()
+        runBlocking { container.watch.start(moments.moments[0].asked, MomentLabel("Barbecue", "Royal Observatory, Greenwich")) }
+        ahead = moments.moments.minOf { it.nextLookAt } - Fixtures.NOW + 1.minutes
+        runBlocking { container.watch.look() }
+        ahead += 3.minutes // Fresh, but the server may have more by now.
+        listIsLost = true
+        askedForTheList = 0
+        MomentsViewModel(container).state.await("the problem") { it.saysThatItIsOld() }
+        repeat(50) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue("$askedForTheList times", askedForTheList in 1..2)
     }
 
     @Test fun `a tap that does not work says why`() {

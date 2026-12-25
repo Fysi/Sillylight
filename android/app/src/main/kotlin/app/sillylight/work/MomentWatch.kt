@@ -65,6 +65,9 @@ class MomentWatch(
     /** Goes up when a list that is on its way has become useless: something was added, removed or deleted here. */
     private var changes = 0
 
+    /** A copy from before this is wrong. It is still there when the list could not be asked for again. */
+    @Volatile private var wrongBefore = Instant.DISTANT_PAST
+
     /** Makes open screens read the copy on the phone again. */
     private val reread = MutableStateFlow(0)
 
@@ -77,13 +80,19 @@ class MomentWatch(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun list(refresh: Channel<Unit>, open: String? = null): Flow<Screen<Moments>> {
         var last: Instant? = null
+        var askedBecauseOf: Instant? = null
         return reread.flatMapLatest { loader.watch(question, refresh) }.onEach { screen ->
             if (screen is Screen.Shown && screen.at != last) {
                 last = screen.at
                 screen.value.moments.find { it.id == open }?.let { seen(it) }
                 if (screen is Screen.Fresh) oneAtATime.withLock { follow(screen.value.moments) }
             }
-            if (screen is Screen.Fresh && shouldAskAgain(screen.value.moments, screen.at, screen.now)) refresh.trySend(Unit)
+            // Once for each copy. If no new one comes, the loader knows when to try again.
+            val old = screen is Screen.Fresh && (screen.at < wrongBefore || shouldAskAgain(screen.value.moments, screen.at, screen.now))
+            if (old && screen.at != askedBecauseOf) {
+                askedBecauseOf = screen.at
+                refresh.trySend(Unit)
+            }
         }
     }
 
@@ -98,7 +107,10 @@ class MomentWatch(
     suspend fun stop(id: String): Reply<Unit> = install.stopWatching(id).also { if (it is Reply.Ok) theListChanged() }
 
     private suspend fun theListChanged() {
-        oneAtATime.withLock { changes++ }
+        oneAtATime.withLock {
+            changes++
+            wrongBefore = clock.now()
+        }
         look()
         reread.update { it + 1 }
     }
@@ -112,7 +124,8 @@ class MomentWatch(
             if (changes != before) return
             when (reply) {
                 is Reply.Ok -> {
-                    withContext(Dispatchers.IO) { replies.save(question.key, reply.text, clock.now()) }
+                    val saved = withContext(Dispatchers.IO) { replies.save(question.key, reply.text, clock.now()) }
+                    if (saved) wrongBefore = Instant.DISTANT_PAST
                     follow(reply.value.moments)
                 }
                 is Reply.Failed -> {
