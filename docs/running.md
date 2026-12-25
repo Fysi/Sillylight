@@ -132,6 +132,20 @@ npx wrangler d1 execute DB --remote --env staging --config wrangler.jobs.jsonc \
 
 It does **not** watch the other parameters, the laser scan or a job that is given up now and then. Look at the query above and at the `fault` lines once a week.
 
+## Is it getting slower?
+
+`npm test` answers for what a change does. It fails when a request makes more calls to storage than the table in `tests/cost.test.ts` allows, when our own part of a forecast takes about four times the processor time, when the wasm grows past 6 MB, or when it takes long to start. Processor time is compared with what the same storage calls take, because milliseconds depend on the machine. That test only runs on Linux.
+
+For the Workers that are running:
+
+- **CPU time.** In the dashboard: Workers & Pages, the Worker, Metrics, CPU time. It shows P50 and P99 of all routes together. `workersInvocationsAdaptive` in the GraphQL API has the same as `quantiles { cpuTimeP50 cpuTimeP99 }`. In local tests on 25 December 2026 a forecast took about 30 ms, but more than half of that went into playing R2 and D1. Expect less.
+- **Which code it is.** Workers & Pages, the Worker, Observability, then Flamegraph in the menu of views. Choose CPU and capture a profile. It only sees requests that arrive in those seconds, so ask for the forecast at a landmark meanwhile. Our functions have their Rust names.
+- **Start-up time.** `npm run deploy` prints it. Cloudflare refuses a Worker that needs more than a second.
+
+Do not go by `duration_ms` in our logs. Workers stop the clock while code runs, so it only grows when a request waits for storage or another service.
+
+Leave traces off, and their OpenTelemetry export too. Spans hold outbound addresses and storage keys, which name places. To see what a request waits for, run `npm run dev` and open `/cdn-cgi/local/explorer` at the address that it prints. Those traces stay on your computer. Ask only for landmarks, because the calls to other services are real.
+
 ## What it costs
 
 With nobody using it: inside the $5. It uses about a quarter of the included CPU time, and a few percent of everything else.
