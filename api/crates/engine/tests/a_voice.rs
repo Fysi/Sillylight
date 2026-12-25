@@ -87,6 +87,16 @@ fn a_wet_day_counts_even_when_no_hour_does() {
     assert_eq!(mood_of(&with_day(29.9), &clear), Mood::Witty);
     assert_eq!(mood_of(&with_day(29.9), &nobody_checks), Mood::Plain);
     assert_eq!(mood_of(&with_day(14.9), &nobody_checks), Mood::Witty);
+    // Half of the next 24 hours is enough for a day to count, and less is not.
+    let and_a_soaking_from = |hours: i64| {
+        let mut near = with_day(1.0);
+        let from = at(NOON).plus(hours * sl_core::time::HOUR);
+        near.windows
+            .push(sl_core::WindowOdds { odds: one_in_ten(24, 31.0).unwrap(), ..window(from, 24, 0.0) });
+        near
+    };
+    assert_eq!(mood_of(&and_a_soaking_from(12), &clear), Mood::Hazard);
+    assert_eq!(mood_of(&and_a_soaking_from(13), &clear), Mood::Witty);
 
     // Without a published day, 24 hours that could each bring a little are added up.
     let with_hours = |mm| {
@@ -111,6 +121,20 @@ fn rain_amounts_that_stop_short_rule_nothing_out() {
     let up_to = |mm, p| with_hour(move |h| h.rain = RainOdds::new(1, vec![(0.1, 0.9), (mm, p)]));
     assert_eq!(mood_of(&up_to(8.0, 0.11), &clear), Mood::Hazard, "it could be 8 mm or 80");
     assert_eq!(mood_of(&up_to(8.0, 0.09), &clear), Mood::Witty);
+}
+
+#[test]
+fn the_amount_is_read_between_the_published_ones() {
+    // The Met Office publishes 8 and 12 mm. By hand: 8 + 4 × (16 - 10) / (16 - 5) = 10.2 mm has a 1 in 10 chance, and
+    // with 14% for 8 mm it is 9.8 mm.
+    let mood = |p| {
+        mood_of(
+            &with_hour(move |h| h.rain = RainOdds::new(1, vec![(0.1, 0.9), (8.0, p), (12.0, 0.05)])),
+            &no_warnings(at(NOON)),
+        )
+    };
+    assert_eq!(mood(0.16), Mood::Hazard);
+    assert_eq!(mood(0.14), Mood::Witty);
 }
 
 #[test]

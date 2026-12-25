@@ -119,9 +119,11 @@ fn washing_waits_for_the_rain_to_pass() {
     near.windows.push(window(at(MORNING).hour_floor().plus(4 * HOUR), 2, 0.4));
     assert_eq!(dries_in(&washing(MORNING, &near, Some(&sun))).0, hours(MORNING, 5, 7));
 
-    // 15% in each of two hours could be 30% over both.
+    // 11% in each of two hours could be 22% over both, which reads as 20%. 12% could be 24%, which reads as 25%.
     near.windows.clear();
-    change(&mut near, 0..72, |h| h.rain = hourly(0.15));
+    change(&mut near, 0..72, |h| h.rain = hourly(0.11));
+    assert_eq!(dries_in(&washing(MORNING, &near, Some(&sun))).0, hours(MORNING, 1, 3));
+    change(&mut near, 0..72, |h| h.rain = hourly(0.12));
     assert_eq!(washing(MORNING, &near, Some(&sun)).say, Some(Say::WashingIndoors));
 }
 
@@ -255,11 +257,9 @@ fn dry_air_leaves_no_frost_unless_rain_wet_the_glass() {
     change(&mut near, 3..24, |h| (h.temp_c, h.humidity) = (exactly(3.0), exactly(0.5)));
     assert_eq!(windscreen(&near, None).say, Some(Say::WindscreenMaybe { chance: pct(5) }));
     change(&mut near, 7..8, |h| h.rain = hourly(0.6));
-    assert_eq!(
-        windscreen(&near, None).say,
-        Some(Say::WindscreenIcy { chance: pct(60) }),
-        "it freezes if it rained"
-    );
+    let wet = windscreen(&near, None);
+    assert_eq!(wet.say, Some(Say::WindscreenIcy { chance: pct(60) }), "it freezes if it rained");
+    assert_eq!(wet.missing, []);
     change(&mut near, 7..8, |h| h.rain = hourly(0.0));
     change(&mut near, 4..5, |h| h.rain = hourly(0.6));
     let dried = windscreen(&near, None);

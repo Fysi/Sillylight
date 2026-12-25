@@ -222,6 +222,10 @@ fn rain_in_every_waking_hour_is_a_wet_day() {
         change(near, 9..10, |h| h.rain = hourly(0.4));
     });
     assert_eq!(one_dry_hour.headline, Say::RainLikely { starts: hours(morning, 0, 2), chance: pct(70) });
+    // Five waking hours are left at 6pm.
+    let evening = "2026-10-10T17:00:00Z";
+    let rest = brief_with(evening, |near| odds(near, &[0.7, 0.7, 0.7, 0.7, 0.7, 0.4, 0.4, 0.4]));
+    assert_eq!(rest.headline, Say::RainLikely { starts: hours(evening, 0, 2), chance: pct(70) });
 }
 
 #[test]
@@ -316,6 +320,13 @@ fn a_small_danger_soon_does_not_hide_a_big_one_later() {
     });
     let gusts = |gust_ms, hour| Say::StrongWind { gust_ms, peak: at(NOON).plus(hour * HOUR) };
     assert_eq!((wind.headline, &wind.beside[0]), (gusts(30.0, 20), &gusts(21.0, 2)));
+
+    let same_day = brief_with(NOON, |near| {
+        change(near, 2..3, |h| h.gust_ms = exactly(21.0));
+        change(near, 9..10, |h| h.gust_ms = exactly(30.0));
+    });
+    assert_eq!(same_day.headline, gusts(30.0, 9));
+    assert!(!same_day.beside.contains(&gusts(21.0, 2)), "a day has one strongest gust");
 }
 
 #[test]

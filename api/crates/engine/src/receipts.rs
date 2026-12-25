@@ -39,7 +39,7 @@ pub struct Bin {
 
 const FORTNIGHT_DAYS: i64 = 14;
 /// With fewer days than this a good score is luck. Our judgement: in our own backtest, 6% of stations looked worse
-/// than guessing after a day of spaced hours, by luck alone.
+/// than guessing after 24 hours spread over 9 days, by luck alone.
 const TOO_EARLY_DAYS: usize = 10;
 /// Days before a rate means anything. Stations share their weather, so a day counts once however many there are.
 /// Our judgement, from about 40 independent samples a day over the whole UK.
