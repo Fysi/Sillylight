@@ -29,6 +29,8 @@ const PUBLISHED_AFTER: i64 = 3 * HOUR;
 const KEEP_RUNS: i64 = 36 * HOUR;
 /// Longer than it takes: the first download that fails ends the job, and none takes more than 20 seconds.
 const LEASE_SECS: u32 = 5 * 60;
+/// An hour that was queued this long ago and has not begun is taken for lost. The newest run is another one by then.
+const QUEUED_SECS: u32 = 60 * 60;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -51,7 +53,8 @@ struct HourRain(BTreeMap<UnixTime, BTreeMap<Cell, Vec<Option<u16>>>>);
 
 const STEPS_PER_METRE: f32 = 131_072.0;
 
-/// Remembers who is waiting, and queues the hours for which a wanted run is not stored yet.
+/// Remembers who is waiting, and queues the hours for which a wanted run is not stored yet. Each hour is in the queue
+/// once: its job reads the list of places when it begins, and the forecast itself waits in the same queue.
 pub async fn gather(ports: &Ports, cell: Cell, window: Between, now: UnixTime) -> Result<()> {
     let Some(newest) = newest_run(window, now) else { return Ok(()) };
     let watch = serde_json::to_string(&Watch { cell, window }).map_err(|_| Error::Internal("watch"))?;
@@ -61,12 +64,31 @@ pub async fn gather(ports: &Ports, cell: Cell, window: Between, now: UnixTime) -
     let stored = try_join_all(ends(window).map(|valid| read(ports, valid))).await?;
     let lacks = |hour: &HourRain| runs(newest, RUNS).any(|run| hour.of(run, cell).is_none());
     let due = ends(window).zip(stored).filter(|(_, hour)| lacks(hour));
+    let claims = due.map(|(valid, _)| async move {
+        let claimed = ports.db.lease(&queued(valid, newest), QUEUED_SECS, now).await?;
+        Ok::<_, Error>(claimed.then_some(valid))
+    });
+    let due: Vec<_> = try_join_all(claims).await?.into_iter().flatten().collect();
+    if due.is_empty() {
+        return Ok(());
+    }
     let job = |valid| {
         let job = jobs::to_value(&jobs::Job::Versions(Job::Hour { valid, newest }))?;
         Ok(sl_core::Job::Region { region: "gb".to_owned(), job })
     };
-    let jobs = due.map(|(valid, _)| job(valid)).collect::<Result<Vec<_>>>()?;
-    if jobs.is_empty() { Ok(()) } else { ports.queue.send(&jobs).await }
+    let jobs = due.iter().map(|valid| job(*valid)).collect::<Result<Vec<_>>>()?;
+    let sent = ports.queue.send(&jobs).await;
+    if sent.is_err() {
+        // Or nobody could ask for them for an hour.
+        try_join_all(due.iter().map(|valid| async { ports.db.release(&queued(*valid, newest)).await }))
+            .await?;
+    }
+    sent
+}
+
+/// Held from when an hour is queued until its job begins.
+fn queued(valid: UnixTime, newest: UnixTime) -> String {
+    format!("gb.versions.queued.{}.{}", valid.stamp(), newest.stamp())
 }
 
 /// The newest six runs that are stored for the whole window and have different members.
@@ -107,6 +129,8 @@ pub async fn run(ports: &Ports, job: Job, now: UnixTime) -> Result<()> {
 
 /// Adds what is missing for one hour. Keeps what it got even if a file fails, and then fails so that it runs again.
 async fn fetch(ports: &Ports, valid: UnixTime, newest: UnixTime) -> Result<()> {
+    // Before the list is read, so that whoever is not on it can queue the hour again.
+    ports.db.release(&queued(valid, newest)).await?;
     let cells = watched(ports, valid).await?;
     if cells.is_empty() {
         return Ok(());

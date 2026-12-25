@@ -175,6 +175,30 @@ async fn everybody_who_waits_for_an_hour_gets_it_from_the_same_files() {
     assert_eq!(wet(versions(&world, OBSERVATORY, window).await.unwrap()), 1);
 }
 
+/// The forecast itself comes through the same queue. Somebody who asks for one new place after another would keep it
+/// waiting for hours: a job per hour and place, each of seconds.
+#[tokio::test]
+async fn an_hour_waits_in_the_queue_once_however_many_places_want_it() {
+    let (world, _) = open();
+    let window = hours("20261226T0000Z", 24);
+    let place = |n: i32| LatLon { lat: OBSERVATORY.lat + 0.01 * f64::from(n), lon: OBSERVATORY.lon };
+    for n in 0..20 {
+        assert_eq!(gather(&world, place(n), window).await, 24, "place {n}");
+    }
+    assert!(work(&world).await.iter().all(Result::is_ok));
+    for n in 0..20 {
+        assert!(versions(&world, place(n), window).await.is_some(), "place {n}");
+    }
+
+    // Whoever comes after that is not forgotten, and neither is somebody whose message never reached the queue.
+    world.state().queue_down = true;
+    let (gb, ports) = (Gb::default(), world.ports());
+    let lost = gb.gather_versions(&ports, Cell::containing(CASTLE), window, now(&world)).await;
+    assert_eq!(lost, Err(Error::Storage("queue")));
+    world.state().queue_down = false;
+    assert_eq!(gather(&world, CASTLE, window).await, 24);
+}
+
 #[tokio::test]
 async fn only_new_runs_are_fetched() {
     let (world, _) = open();
