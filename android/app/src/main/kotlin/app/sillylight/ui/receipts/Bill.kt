@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,7 +105,10 @@ private fun Head(place: String, checks: List<Check>) = Column(Modifier.fillMaxWi
     @Composable
     fun Centred(text: String, style: TextStyle, modifier: Modifier = Modifier) =
         Text(text, modifier.fillMaxWidth(), style = printed(style), textAlign = TextAlign.Center)
-    Centred(stringResource(R.string.app_name).uppercase(), MaterialTheme.typography.titleLargeEmphasized)
+    // What a shop has printed on its rolls beforehand, in its own colour. The rest is the record, and that is ink.
+    val house = MaterialTheme.colorScheme.primary
+    Centred(stringResource(R.string.app_name).uppercase(), MaterialTheme.typography.titleLargeEmphasized.copy(color = house))
+    Spacer(Modifier.padding(top = 2.dp, bottom = 8.dp).fillMaxWidth().height(4.dp).background(house))
     Centred(stringResource(R.string.receipts_here), MaterialTheme.typography.bodyMedium, Modifier.semantics { heading() })
     Centred(place, MaterialTheme.typography.bodyMedium)
     if (checks.isEmpty()) return@Column
