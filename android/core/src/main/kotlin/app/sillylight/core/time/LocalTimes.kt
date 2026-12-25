@@ -9,9 +9,12 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler.Companion.FIND_EARLIEST_VALID_TIME
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.atTime
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toJavaZoneId
 import kotlinx.datetime.toLocalDateTime
 
@@ -22,6 +25,13 @@ class LocalTimes(zoneName: String) {
     private val zone = known ?: TimeZone.UTC
 
     fun date(at: Instant): LocalDate = at.toLocalDateTime(zone).date
+
+    /** The hour on the clock, 0 to 23. */
+    fun hour(at: Instant): Int = at.toLocalDateTime(zone).hour
+
+    /** When the clock on [date] says [hour]. Hours past 24 are the morning after. */
+    fun at(date: LocalDate, hour: Int): Instant =
+        date.plus(hour / 24, DateTimeUnit.DAY).atTime(hour % 24, 0).toInstant(zone, FIND_EARLIEST_VALID_TIME)
 
     /** Like 3pm, 3:30pm or 15:30. */
     fun clock(at: Instant, hours24: Boolean): String {

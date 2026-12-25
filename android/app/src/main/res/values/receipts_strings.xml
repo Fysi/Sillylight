@@ -1,25 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The bill -->
     <string name="receipts_here">The last fortnight here</string>
-    <string name="receipts_region">Everywhere we forecast</string>
-    <string name="receipts_check">%1$s: we said %2$d%%. %3$s</string>
-    <string name="receipts_pending">Not measured yet.</string>
-    <string name="receipts_not_measured">The measurements were not good enough to tell.</string>
-    <string name="receipts_rained">It rained.</string>
-    <string name="receipts_stayed_dry">It stayed dry.</string>
+    <string name="receipts_dates">%1$s to %2$s</string>
+    <string name="receipts_day">Day</string>
+    <string name="receipts_said">Said</string>
+    <string name="receipts_happened">Happened</string>
+    <string name="receipts_pending">not measured yet</string>
+    <string name="receipts_cannot_tell">cannot tell</string>
+    <string name="receipts_rained">rained</string>
+    <string name="receipts_stayed_dry">stayed dry</string>
+    <!-- What TalkBack says for one line -->
+    <string name="receipts_line">%1$s: we said a %2$d%% chance of rain. Then: %3$s.</string>
+    <string name="receipts_line_missed">We got this one wrong.</string>
+    <!-- The worst miss on an old copy: "Sat 19 Dec: said 15%, rained." -->
+    <string name="receipts_worst">%1$s: said %2$d%%, %3$s.</string>
+    <string name="receipts_worst_replayed">%1$s, replayed: said %2$d%%, %3$s.</string>
+    <string name="receipts_live">Live</string>
+    <string name="receipts_replayed">Replayed</string>
+    <string name="receipts_replayed_about">Worked out afterwards from archived forecasts.</string>
+    <string name="receipts_total">Total</string>
+    <string name="receipts_none">Nothing to show yet.</string>
+    <string name="receipts_none_about">Every evening we write down the chance of rain here for the next day. When that day is over we measure what fell, and both go on this bill. Bad guesses go at the top.</string>
+    <string name="receipts_none_when">The first line comes after the first evening. It takes a day longer to fill in the other half.</string>
+
+    <!-- The small print, said once -->
+    <string name="receipts_rain">“Said” is the chance of %1$s mm of rain or more, as we gave it the evening before.</string>
+    <string name="receipts_all_day">Each line is a whole day.</string>
+    <string name="receipts_hours">Each line is %1$s to %2$s.</string>
+    <string name="receipts_reversed">We got the reversed lines wrong.</string>
+    <string name="receipts_cannot_tell_about">“Cannot tell” is a day that nothing measured well enough.</string>
     <string name="receipts_gauge">Measured by %1$s, %2$.1f km away.</string>
-    <string name="receipts_radar">Measured by radar.</string>
-    <string name="receipts_replayed">Worked out afterwards from archived forecasts.</string>
-    <plurals name="receipts_region_live">
-        <item quantity="one">Live, over %1$d day</item>
-        <item quantity="other">Live, over %1$d days</item>
-    </plurals>
-    <plurals name="receipts_region_replayed">
-        <item quantity="one">Worked out afterwards, over %1$d day</item>
-        <item quantity="other">Worked out afterwards, over %1$d days</item>
-    </plurals>
+    <string name="receipts_radar">Measured by rain radar.</string>
+    <!-- On a line of its own, when a day was not like the others -->
+    <string name="receipts_odd_gauge">by %1$s, %2$.1f km away</string>
+    <string name="receipts_odd_radar">by rain radar</string>
+    <string name="receipts_odd_unknown">measured by something else</string>
+    <string name="receipts_odd_hours">%1$s to %2$s</string>
+    <string name="receipts_odd_rain">for %1$s mm or more</string>
+
+    <!-- Everywhere -->
+    <string name="receipts_region">Everywhere we forecast</string>
+    <string name="receipts_region_question" formatted="false">Does 70% mean 70%?</string>
     <plurals name="receipts_bin">
-        <item quantity="one">When we said about %1$.0f%%, it rained on %2$d out of %3$d day.</item>
-        <item quantity="other">When we said about %1$.0f%%, it rained on %2$d out of %3$d days.</item>
+        <item quantity="one">When we said about %1$d%%, it rained %2$d time out of %3$d.</item>
+        <item quantity="other">When we said about %1$d%%, it rained %2$d times out of %3$d.</item>
     </plurals>
+    <string name="receipts_bin_pct">That is %1$d%%.</string>
+    <!-- Drawn as the pale band, so only TalkBack says it -->
+    <string name="receipts_bin_range">The truth is probably between %1$d%% and %2$d%%.</string>
+    <string name="receipts_we_said">We said</string>
+    <string name="receipts_it_rained">It rained</string>
+    <string name="receipts_of">%1$d of %2$d</string>
+    <string name="receipts_key_said">What we said</string>
+    <string name="receipts_key_happened">How often it rained</string>
+    <string name="receipts_key_range">Where the truth probably lies. The fewer days, the wider.</string>
+    <plurals name="receipts_days">
+        <item quantity="one">Over %d day.</item>
+        <item quantity="other">Over %d days.</item>
+    </plurals>
+    <plurals name="receipts_too_few">
+        <item quantity="one">%1$d day so far. We wait for %2$d before we show percentages, because until then they are mostly luck.</item>
+        <item quantity="other">%1$d days so far. We wait for %2$d before we show percentages, because until then they are mostly luck.</item>
+    </plurals>
+    <plurals name="receipts_region_rain">
+        <item quantity="one">Here rain means %1$s mm or more in %2$d hour.</item>
+        <item quantity="other">Here rain means %1$s mm or more in %2$d hours.</item>
+    </plurals>
+    <string name="receipts_skill">Somebody who always gives the average chance would have been further out. We took away %1$d%% of their error.</string>
+    <string name="receipts_skill_none">Somebody who always gives the average chance would have done just as well as we did.</string>
+    <string name="receipts_skill_negative">Somebody who always gives the average chance would have done better than we did. Our error was %1$d%% larger than theirs.</string>
+    <string name="receipts_skill_unknown">We cannot compare ourselves with somebody who always gives the average chance.</string>
+
+    <!-- Questions -->
+    <string name="receipts_ask_frost">Was there frost on the car this morning?</string>
+    <string name="receipts_ask_washing">Did the washing dry today?</string>
+    <string name="receipts_yes">Yes</string>
+    <string name="receipts_no">No</string>
+    <string name="receipts_ask_about">We use your answer to tune our sums for %1$s, in private. It does not count towards any score here.</string>
+    <string name="receipts_answered">Noted. Thank you.</string>
 </resources>

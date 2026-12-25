@@ -122,12 +122,12 @@ class InstallTest {
         val labels = MomentLabels(File(folder.root, "labels.json"))
         val install = install()
         install.watch(moment)
-        labels.name(moment, "Barbecue")
+        labels.name(moment, MomentLabel("Barbecue", place = null))
         alive.clear()
         sent.clear()
         assertTrue(install.watch(moment) is Reply.Ok)
         assertEquals(listOf("POST moments as s1", "POST installs", "POST moments as s2"), sent)
-        assertEquals("Barbecue", MomentLabels(File(folder.root, "labels.json")).all.first()[moment])
+        assertEquals("Barbecue", MomentLabels(File(folder.root, "labels.json")).all.first()[moment]?.name)
         assertTrue(install().report(report) is Reply.Ok)
         assertEquals("POST reports as s2", sent.last())
     }
@@ -197,15 +197,15 @@ class InstallTest {
 
     @Test fun `names belong to a place and time, and old ones go`() = runBlocking<Unit> {
         val labels = MomentLabels(File(folder.root, "labels.json"))
-        labels.name(moment, "Barbecue")
-        labels.name(moment, "Indoor barbecue")
-        assertEquals(mapOf(moment to "Indoor barbecue"), labels.all.first())
+        labels.name(moment, MomentLabel("Barbecue", place = null))
+        labels.name(moment, MomentLabel("Indoor barbecue", place = null))
+        assertEquals(mapOf(moment to MomentLabel("Indoor barbecue", place = null)), labels.all.first())
         val fromServer = decodeOrNull(Moment.serializer(), fixture("moment"))!!
-        labels.name(fromServer.asked, "Hangover walk")
-        assertEquals("Hangover walk", labels.all.first()[fromServer.asked])
+        labels.name(fromServer.asked, MomentLabel("Hangover walk", place = null))
+        assertEquals("Hangover walk", labels.all.first()[fromServer.asked]?.name)
         labels.tidy(before = FIXTURE_NOW + 3.days)
         assertEquals(setOf(fromServer.asked), labels.all.first().keys)
         labels.forget()
-        assertEquals(emptyMap<NewMoment, String>(), labels.all.first())
+        assertEquals(emptyMap<NewMoment, MomentLabel>(), labels.all.first())
     }
 }

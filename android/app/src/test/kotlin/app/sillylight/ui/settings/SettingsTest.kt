@@ -26,6 +26,9 @@ import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Reply
 import app.sillylight.core.api.RequestNote
 import app.sillylight.core.api.Suggestions
+import app.sillylight.core.install.MomentLabel
+import app.sillylight.core.receipts.Answered
+import app.sillylight.core.receipts.HomeQuestion
 import app.sillylight.core.store.Garden
 import app.sillylight.core.store.Settings
 import app.sillylight.core.store.Whereabouts
@@ -118,8 +121,9 @@ class SettingsTest {
     private fun fillThePhone() = runBlocking {
         val patch = (fixture(PatchReply.serializer(), "patch") as PatchReply.Ready).patch
         assertTrue(container.whereabouts.update { it.copy(garden = Garden(Pin(51.4779, -0.0015), patch = patch)) })
-        assertTrue(container.labels.name(moment, "Barbecue"))
+        assertTrue(container.labels.name(moment, MomentLabel("Barbecue", place = null)))
         assertTrue(container.install.watch(moment) is Reply.Ok)
+        assertTrue(container.answered.update { Answered(mapOf(HomeQuestion.Frost to Fixtures.NOW)) })
         assertTrue(container.replies.save("forecast", app.fixtures.reply("forecast"), Fixtures.NOW))
     }
 
@@ -128,7 +132,7 @@ class SettingsTest {
     @Test fun `deleting my data leaves only the settings on the phone`() {
         runBlocking { container.settings.update { it.copy(plainWords = true) } }
         fillThePhone()
-        assertTrue("${filesOnThePhone()}", filesOnThePhone().size >= 5)
+        assertTrue("${filesOnThePhone()}", filesOnThePhone().size >= 6)
         val model = SettingsViewModel(container)
         model.deleteMyData()
         model.deletion.await("the end of it") { it == Deletion.Done }

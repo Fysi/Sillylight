@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notify_channel">Moments you are watching</string>
+    <string name="notify_channel_about">When the forecast settles, when it changes its mind, and our final answer. At most three for each moment.</string>
+    <!-- On a locked phone, in place of what they call it -->
+    <string name="notify_private_title">Something you are watching</string>
+</resources>

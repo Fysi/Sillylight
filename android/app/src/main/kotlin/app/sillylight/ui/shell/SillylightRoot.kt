@@ -23,6 +23,7 @@ import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import app.sillylight.AppContainer
 import app.sillylight.core.sky.skyPalette
 import app.sillylight.ui.common.LocalPlainWords
 import app.sillylight.ui.moments.momentsEntries
+import app.sillylight.ui.moments.openMoment
 import app.sillylight.ui.now.NowKey
 import app.sillylight.ui.now.nowEntries
 import app.sillylight.ui.patch.patchEntries
@@ -53,13 +55,15 @@ import app.sillylight.ui.place.placeEntries
 import app.sillylight.ui.receipts.receiptsEntries
 import app.sillylight.ui.settings.settingsEntries
 import app.sillylight.ui.theme.SillylightTheme
+import kotlinx.coroutines.channels.ReceiveChannel
 
 @Composable
-fun SillylightRoot(container: AppContainer) {
+fun SillylightRoot(container: AppContainer, tappedMoments: ReceiveChannel<String>) {
     val shell = viewModel { ShellViewModel(container) }
     val settings by shell.settings.collectAsStateWithLifecycle()
     val sky by shell.skyState.collectAsStateWithLifecycle()
     val navigator = rememberNavigator()
+    LaunchedEffect(navigator, tappedMoments) { for (id in tappedMoments) navigator.openMoment(id) }
 
     SillylightTheme(remember(sky) { skyPalette(sky).seed.toArgb() }, settings.wallpaperColours) {
         SystemBarIcons(white = isSystemInDarkTheme() || navigator.top == NowKey)
