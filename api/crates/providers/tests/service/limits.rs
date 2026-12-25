@@ -3,7 +3,7 @@ use futures_util::future::join_all;
 use sl_core::{
     Cell, Error, Fault, OutlookSource, Result,
     jobs::{Disposition, disposition},
-    ports::HttpReply,
+    ports::{Caps, HttpReply},
     time::{DAY, HOUR, MINUTE},
 };
 use sl_providers::{OpenMeteo, Settings};
@@ -60,6 +60,33 @@ async fn new_places_and_units_have_a_daily_limit_and_known_places_go_on() {
     ask(&fake, cells[0]).await.unwrap();
     fake.set_now(RECORDED.day_floor().plus(DAY));
     ask(&fake, cells[139]).await.unwrap();
+}
+
+/// Half of the free limits, which are 600 a minute, 5,000 an hour and 10,000 a day.
+#[tokio::test]
+async fn every_window_has_a_limit_of_its_own() {
+    let no_limit = Caps::daily(f64::INFINITY);
+    for (limit, window) in [(300.0, MINUTE), (2_500.0, HOUR), (5_000.0, DAY)] {
+        // From the start of a day, so that the three windows end one after the other.
+        let fake = Fake::at(RECORDED.day_floor());
+        let ports = fake.ports();
+        // A place costs 18.13. This leaves room for one and not for two.
+        ports.db.spend("open-meteo", limit - 30.0, no_limit, fake.now()).await.unwrap();
+        let [first, second] = [places(2)[0], places(2)[1]];
+        // The shorter windows are full too, unless they have passed.
+        let later = if window == MINUTE {
+            0
+        } else if window == HOUR {
+            MINUTE
+        } else {
+            HOUR
+        };
+        fake.advance(later);
+        ask(&fake, first).await.unwrap();
+        assert!(over_budget(&ask(&fake, second).await, "Open-Meteo"), "{limit}");
+        fake.set_now(RECORDED.day_floor().plus(window));
+        ask(&fake, second).await.unwrap();
+    }
 }
 
 /// Those who are turned away for this minute must not use up the day for everybody else.

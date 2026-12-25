@@ -48,6 +48,14 @@ async fn a_late_system_takes_its_members_with_it() {
     assert_eq!(versions(&fake, window(359, 361)).await.unwrap().members.len(), 31);
 }
 
+/// At 20:00 NOAA's run from noon is out and ECMWF's is not. The members are as old as the oldest of them.
+#[tokio::test]
+async fn members_of_mixed_age_are_as_old_as_the_oldest() {
+    let fake = stored(RECORDED.day_floor().plus(20 * HOUR)).await;
+    let found = versions(&fake, window(43, 49)).await.unwrap();
+    assert_eq!((found.members.len(), found.issued_at), (133, RECORDED.day_floor()));
+}
+
 #[tokio::test]
 async fn hours_already_over_may_be_missing_and_later_ones_may_not() {
     let fake = stored(RECORDED).await;

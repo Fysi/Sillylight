@@ -42,6 +42,7 @@ async fn the_recorded_day_gives_what_a_separate_calculation_gives() {
 
     // The API stamps the average of an hour with its end: 131.67 W/m² for the hour from 12, 113.67 for the next.
     let sunshine = &outlook.sunshine.hours;
+    assert_eq!(sunshine.len(), 14 * 24 - 12, "from noon today to the end of the last part");
     assert_eq!(sunshine[0].at, RECORDED.hour_floor());
     assert!((sunshine[0].shortwave_wm2 - 131.667).abs() < 0.01, "{:?}", sunshine[0]);
     assert!((sunshine[1].shortwave_wm2 - 113.667).abs() < 0.01, "{:?}", sunshine[1]);
