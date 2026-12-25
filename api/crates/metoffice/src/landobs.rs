@@ -7,11 +7,11 @@
 //! * A "good" quality flag appears on empty values. Only a value counts as a reading.
 //! * Overseas stations share the bucket.
 
+use crate::bucket::{self, Query};
 use crate::grid::LatLon;
-use crate::http::{Fetch, Origin};
-use crate::s3::{self, Query};
 use crate::time::{HOUR, UnixTime};
 use crate::{Error, Result};
+use sl_core::ports::HttpClient;
 use std::collections::BTreeMap;
 
 /// Bucket name.
@@ -35,11 +35,11 @@ pub struct Drop {
 impl Drop {
     /// Reads a folder name.
     pub fn parse(prefix: &str) -> Result<Self> {
-        let bad = || Error::parse("observation folder", prefix);
+        const BAD: Error = Error::Corrupt { what: "observation folder" };
         let mut parts = prefix.trim_end_matches('/').split('_');
-        let mut next = || -> Result<UnixTime> { Ok(UnixTime::parse(parts.next().ok_or_else(bad)?)?) };
+        let mut next = || -> Result<UnixTime> { Ok(UnixTime::parse(parts.next().ok_or(BAD)?)?) };
         let drop = Self { published: next()?, first: next()?, last: next()? };
-        if parts.next().is_some() { Err(bad()) } else { Ok(drop) }
+        if parts.next().is_some() { Err(BAD) } else { Ok(drop) }
     }
 
     /// The folder name, with its slash.
@@ -56,10 +56,10 @@ impl Drop {
 /// Lists the drops that hold minutes of a clock hour, oldest first. One request.
 ///
 /// An hour appears about 60 minutes after it ends. Late corrections follow for up to a day.
-pub async fn drops_for_hour<F: Fetch>(fetch: &F, origin: &Origin, hour: UnixTime) -> Result<Vec<Drop>> {
+pub async fn drops_for_hour(http: &dyn HttpClient, hour: UnixTime) -> Result<Vec<Drop>> {
     let after = hour.compact();
     let query = Query { folders: true, start_after: Some(&after), ..Query::default() };
-    let page = s3::list(fetch, origin, &query, 3).await?;
+    let page = bucket::list(http, BUCKET, &query, 3).await?;
     let mut drops: Vec<_> =
         page.prefixes.iter().filter_map(|p| Drop::parse(p).ok()).filter(|d| d.touches(hour)).collect();
     drops.sort_unstable();
@@ -72,18 +72,13 @@ pub fn station(key: &str) -> Option<&str> {
 }
 
 /// Lists a drop's files, for one station or for all. One request.
-pub async fn files<F: Fetch>(
-    fetch: &F,
-    origin: &Origin,
-    drop: &Drop,
-    only: Option<&str>,
-) -> Result<Vec<String>> {
+pub async fn files(http: &dyn HttpClient, drop: &Drop, only: Option<&str>) -> Result<Vec<String>> {
     let mut prefix = drop.prefix();
     if let Some(name) = only {
         prefix.push_str(name);
         prefix.push_str(INFIX);
     }
-    let page = s3::list(fetch, origin, &Query { prefix: &prefix, ..Query::default() }, 2).await?;
+    let page = bucket::list(http, BUCKET, &Query { prefix: &prefix, ..Query::default() }, 2).await?;
     Ok(page.objects.into_iter().map(|o| o.key).collect())
 }
 
@@ -138,8 +133,7 @@ impl StationFile {
         let mut lines = text.lines().filter(|l| !l.is_empty());
         let names: Vec<&str> =
             lines.next().ok_or(Error::Truncated { what: "observation file" })?.split('|').collect();
-        let column =
-            |name: &str| names.iter().position(|n| *n == name).ok_or_else(|| Error::Missing(name.to_owned()));
+        let column = |name: &'static str| names.iter().position(|n| *n == name).ok_or(Error::Missing(name));
         let (time, name, lat, lon) =
             (column("timestep")?, column("name")?, column("latitude")?, column("longitude")?);
         // Each value column is followed by its quality column.
@@ -158,7 +152,8 @@ impl StationFile {
                 return Err(Error::Corrupt { what: "observation row" });
             }
             let cell = |i: usize| cells.get(i).copied().unwrap_or_default();
-            let number = |i: usize| cell(i).parse::<f64>().map_err(|_| Error::parse("number", cell(i)));
+            let number =
+                |i: usize| cell(i).parse::<f64>().map_err(|_| Error::Corrupt { what: "observed number" });
             let reading = |i: usize| -> Result<Option<Reading>> {
                 if cell(i).is_empty() {
                     return Ok(None);

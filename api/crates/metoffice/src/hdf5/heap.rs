@@ -1,6 +1,6 @@
 //! Fractal heaps, where HDF5 keeps links and attributes once an object has more than eight.
 
-use super::bytes::{Cursor, ReadAt};
+use super::bytes::{Cursor, slice};
 use super::header::{Dense, UNDEFINED};
 use crate::{Error, Result};
 
@@ -14,8 +14,8 @@ struct Heap {
 }
 
 impl Heap {
-    fn open<R: ReadAt + ?Sized>(src: &R, address: u64) -> Result<Self> {
-        let mut c = Cursor::new(src.read_at(address, 142)?, "fractal heap");
+    fn open(src: &[u8], address: u64) -> Result<Self> {
+        let mut c = Cursor::new(slice(src, address, 142)?, "fractal heap");
         c.expect(b"FRHP\0")?;
         c.take(2)?; // heap ID length
         if c.u16()? != 0 {
@@ -60,7 +60,7 @@ impl Heap {
         let entries = rows.checked_mul(width).ok_or(CORRUPT)?;
         let head = 13 + offset_size;
         let len = usize::try_from(entries).ok().and_then(|n| n.checked_mul(8)).ok_or(CORRUPT)?;
-        let mut c = Cursor::new(src.read_at(root, head.saturating_add(len))?, "fractal heap");
+        let mut c = Cursor::new(slice(src, root, head.saturating_add(len))?, "fractal heap");
         c.expect(b"FHIB\0")?;
         c.take(8 + offset_size)?;
         let mut at = 0u64;
@@ -77,7 +77,7 @@ impl Heap {
         Ok(heap)
     }
 
-    fn object<'a, R: ReadAt + ?Sized>(&self, src: &'a R, id: &[u8]) -> Result<&'a [u8]> {
+    fn object<'a>(&self, src: &'a [u8], id: &[u8]) -> Result<&'a [u8]> {
         let mut c = Cursor::new(id, "heap ID");
         if c.u8()? & 0x30 != 0 {
             return Err(Error::Unsupported { what: "huge or tiny heap object" });
@@ -96,13 +96,13 @@ impl Heap {
             return Err(CORRUPT);
         }
         let len = usize::try_from(len).map_err(|_| CORRUPT)?;
-        src.read_at(address.checked_add(within).ok_or(CORRUPT)?, len)
+        slice(src, address.checked_add(within).ok_or(CORRUPT)?, len)
     }
 }
 
 /// Every object in a densely stored collection, in name-hash order.
-pub(super) fn dense_objects<R: ReadAt + ?Sized>(src: &R, dense: Dense) -> Result<Vec<&[u8]>> {
-    let mut c = Cursor::new(src.read_at(dense.index, 38)?, "B-tree index");
+pub(super) fn dense_objects(src: &[u8], dense: Dense) -> Result<Vec<&[u8]>> {
+    let mut c = Cursor::new(slice(src, dense.index, 38)?, "B-tree index");
     c.expect(b"BTHD\0")?;
     let kind = c.u8()?;
     c.take(4)?;
@@ -126,7 +126,7 @@ pub(super) fn dense_objects<R: ReadAt + ?Sized>(src: &R, dense: Dense) -> Result
         return Ok(Vec::new());
     }
     let heap = Heap::open(src, dense.heap)?;
-    let mut c = Cursor::new(src.read_at(root, 6 + record * count)?, "B-tree index");
+    let mut c = Cursor::new(slice(src, root, 6 + record * count)?, "B-tree index");
     c.expect(b"BTLF\0")?;
     c.take(1)?;
     (0..count)

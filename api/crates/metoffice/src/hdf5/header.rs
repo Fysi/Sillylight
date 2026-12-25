@@ -1,6 +1,6 @@
 //! Object headers (versions 1 and 2) and the messages inside them.
 
-use super::bytes::{Cursor, ReadAt};
+use super::bytes::{Cursor, slice};
 use crate::{Error, Result};
 
 /// Marks an address that was never allocated.
@@ -124,9 +124,9 @@ struct Block {
 }
 
 impl Header {
-    pub fn read<R: ReadAt + ?Sized>(src: &R, address: u64) -> Result<Self> {
+    pub fn read(src: &[u8], address: u64) -> Result<Self> {
         let mut out = Self::default();
-        if src.read_at(address, 4)? == b"OHDR" {
+        if slice(src, address, 4)? == b"OHDR" {
             out.read_v2(src, address)?
         } else {
             out.read_v1(src, address)?
@@ -134,8 +134,8 @@ impl Header {
         Ok(out)
     }
 
-    fn read_v1<R: ReadAt + ?Sized>(&mut self, src: &R, address: u64) -> Result<()> {
-        let mut c = Cursor::new(src.read_at(address, 16)?, "object header");
+    fn read_v1(&mut self, src: &[u8], address: u64) -> Result<()> {
+        let mut c = Cursor::new(slice(src, address, 16)?, "object header");
         c.expect(&[1, 0])?;
         let mut left = c.u16()?;
         c.take(4)?;
@@ -147,7 +147,7 @@ impl Header {
             if done > MAX_BLOCKS {
                 return Err(Error::Corrupt { what: "object header" });
             }
-            let mut c = Cursor::new(src.read_at(b.address, b.len)?, "object header");
+            let mut c = Cursor::new(slice(src, b.address, b.len)?, "object header");
             while left > 0 && c.left() >= 8 {
                 let kind = c.u16()?;
                 let size = c.u16()?;
@@ -165,15 +165,15 @@ impl Header {
         Ok(())
     }
 
-    fn read_v2<R: ReadAt + ?Sized>(&mut self, src: &R, address: u64) -> Result<()> {
-        let mut c = Cursor::new(src.read_at(address, 6)?, "object header");
+    fn read_v2(&mut self, src: &[u8], address: u64) -> Result<()> {
+        let mut c = Cursor::new(slice(src, address, 6)?, "object header");
         c.expect(b"OHDR\x02")?;
         let flags = c.u8()?;
         let mut skip = 6;
         skip += if flags & 0x20 != 0 { 16 } else { 0 };
         skip += if flags & 0x10 != 0 { 4 } else { 0 };
         let width = 1usize << (flags & 3);
-        let mut c = Cursor::new(src.read_at(address.saturating_add(skip), width)?, "object header");
+        let mut c = Cursor::new(slice(src, address.saturating_add(skip), width)?, "object header");
         let len = usize::try_from(c.uint(width)?).map_err(|_| Error::Corrupt { what: "object header" })?;
         let first = Block { address: address.saturating_add(skip).saturating_add(width as u64), len };
         let order = if flags & 4 != 0 { 2 } else { 0 };
@@ -184,7 +184,7 @@ impl Header {
             if done > MAX_BLOCKS {
                 return Err(Error::Corrupt { what: "object header" });
             }
-            let mut c = Cursor::new(src.read_at(b.address, b.len)?, "object header");
+            let mut c = Cursor::new(slice(src, b.address, b.len)?, "object header");
             if done > 1 {
                 c.expect(b"OCHK")?;
             }

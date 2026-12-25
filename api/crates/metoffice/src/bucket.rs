@@ -1,15 +1,27 @@
-//! Anonymous S3 `ListObjectsV2`: just enough of the XML to page through a prefix.
+//! The Met Office's public S3 buckets: downloads, and just enough of `ListObjectsV2` to page through a prefix.
 
-use crate::http::{Fetch, Origin};
+use crate::time::UnixTime;
 use crate::{Error, Result};
+use bytes::Bytes;
+use sl_core::{
+    Fault,
+    ports::{HttpClient, HttpRequest},
+};
+
+/// For one request, body included. The biggest file here is under 2 MB and normally takes well under a second. One
+/// download that hangs must not hold its job until the 15-minute limit of the queue.
+const TIMEOUT_MS: u32 = 20_000;
+/// A page of 1,000 keys is about 0.4 MB.
+const MAX_PAGE: usize = 2 << 20;
+const LISTING: Error = Error::Corrupt { what: "S3 listing" };
 
 /// One listed object.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Object {
     /// Full key.
     pub key: String,
-    /// Size in bytes.
-    pub size: u64,
+    /// When it could first be downloaded.
+    pub published: UnixTime,
 }
 
 /// One page of a listing.
@@ -44,17 +56,16 @@ impl Page {
     /// Parses a `ListBucketResult` document.
     pub fn parse(xml: &str) -> Result<Self> {
         if !xml.contains("<ListBucketResult") {
-            return Err(Error::Corrupt { what: "S3 listing" });
+            return Err(LISTING);
         }
         let mut page = Self::default();
         let mut rest = xml;
         while let Some((item, tail)) = between(rest, "<Contents>", "</Contents>") {
-            let (key, _) =
-                between(item, "<Key>", "</Key>").ok_or(Error::Corrupt { what: "S3 listing entry" })?;
-            let (size, _) =
-                between(item, "<Size>", "</Size>").ok_or(Error::Corrupt { what: "S3 listing entry" })?;
-            let size = size.parse().map_err(|_| Error::parse("object size", size))?;
-            page.objects.push(Object { key: unescape(key), size });
+            let (key, _) = between(item, "<Key>", "</Key>").ok_or(LISTING)?;
+            let (time, _) = between(item, "<LastModified>", "</LastModified>").ok_or(LISTING)?;
+            // `2026-12-25T08:59:17.000Z`
+            let (seconds, _) = time.split_once('.').ok_or(LISTING)?;
+            page.objects.push(Object { key: unescape(key), published: UnixTime::parse(seconds)? });
             rest = tail;
         }
         rest = xml;
@@ -93,10 +104,10 @@ pub struct Query<'a> {
 }
 
 /// Lists a prefix completely. Refuses to follow more than `max_pages` pages of 1,000.
-pub async fn list<F: Fetch>(fetch: &F, origin: &Origin, query: &Query<'_>, max_pages: usize) -> Result<Page> {
+pub async fn list(http: &dyn HttpClient, bucket: &str, query: &Query<'_>, max_pages: usize) -> Result<Page> {
     let mut all = Page::default();
     for _ in 0..max_pages {
-        let mut url = format!("?list-type=2&prefix={}", encode(query.prefix));
+        let mut url = address(bucket, "?list-type=2&prefix=") + &encode(query.prefix);
         if query.folders {
             url.push_str("&delimiter=%2F");
         }
@@ -106,10 +117,8 @@ pub async fn list<F: Fetch>(fetch: &F, origin: &Origin, query: &Query<'_>, max_p
         if let Some(token) = &all.next {
             url.push_str(&format!("&continuation-token={}", encode(token)));
         }
-        let body = fetch.get(&origin.url(&url), None).await?;
-        let page = Page::parse(
-            std::str::from_utf8(&body.bytes).map_err(|_| Error::Corrupt { what: "S3 listing" })?,
-        )?;
+        let body = http.send(HttpRequest::get(url).limits(TIMEOUT_MS, MAX_PAGE)).await?.ok()?;
+        let page = Page::parse(std::str::from_utf8(&body).map_err(|_| LISTING)?)?;
         all.objects.extend(page.objects);
         all.prefixes.extend(page.prefixes);
         all.next = page.next;
@@ -120,17 +129,40 @@ pub async fn list<F: Fetch>(fetch: &F, origin: &Origin, query: &Query<'_>, max_p
     Err(Error::Unsupported { what: "listing longer than the page limit" })
 }
 
+/// Downloads an object of at most `max_bytes`. `Ok(None)` means it does not exist (yet, or any more).
+pub async fn get(
+    http: &dyn HttpClient,
+    bucket: &str,
+    key: &str,
+    max_bytes: usize,
+) -> Result<Option<Bytes>, Fault> {
+    let request = HttpRequest::get(address(bucket, key)).limits(TIMEOUT_MS, max_bytes);
+    match http.send(request).await?.ok() {
+        Err(Fault::Status(404)) => Ok(None),
+        other => other.map(Some),
+    }
+}
+
+/// Met Office keys use only characters that need no escaping.
+fn address(bucket: &str, key: &str) -> String {
+    format!("https://{bucket}.s3.eu-west-2.amazonaws.com/{key}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn parses_a_page() {
-        let xml = r#"<?xml version="1.0"?><ListBucketResult xmlns="x"><Name>b</Name><Prefix></Prefix><NextContinuationToken>a+b/=</NextContinuationToken><Contents><Key>x/a&amp;b.nc</Key><LastModified>2026-12-25T08:59:17.000Z</LastModified><Size>19345</Size></Contents><Contents><Key>y</Key><Size>1</Size></Contents><CommonPrefixes><Prefix>p1/</Prefix></CommonPrefixes><CommonPrefixes><Prefix>p2/</Prefix></CommonPrefixes></ListBucketResult>"#;
+        let xml = r#"<?xml version="1.0"?><ListBucketResult xmlns="x"><Name>b</Name><Prefix></Prefix><NextContinuationToken>a+b/=</NextContinuationToken><Contents><Key>x/a&amp;b.nc</Key><LastModified>2026-12-25T08:59:17.000Z</LastModified><Size>19345</Size></Contents><Contents><Key>y</Key><LastModified>2026-12-25T09:00:00.000Z</LastModified><Size>1</Size></Contents><CommonPrefixes><Prefix>p1/</Prefix></CommonPrefixes><CommonPrefixes><Prefix>p2/</Prefix></CommonPrefixes></ListBucketResult>"#;
         let p = Page::parse(xml).unwrap();
+        let published = |text| UnixTime::parse(text).unwrap();
         assert_eq!(
             p.objects,
-            [Object { key: "x/a&b.nc".into(), size: 19345 }, Object { key: "y".into(), size: 1 }]
+            [
+                Object { key: "x/a&b.nc".into(), published: published("2026-12-25T08:59:17Z") },
+                Object { key: "y".into(), published: published("2026-12-25T09:00:00Z") }
+            ]
         );
         assert_eq!(p.prefixes, ["p1/", "p2/"]);
         assert_eq!(p.next.as_deref(), Some("a+b/="));

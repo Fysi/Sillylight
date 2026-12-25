@@ -1,24 +1,24 @@
 //! Readers for the Met Office open-data buckets on AWS.
 //!
 //! * [`spot`] blended percentile and probability files, one per parameter and valid time, all sites.
-//! * [`ensemble`] MOGREPS-UK member fields, read at one 2 km cell and its neighbourhood.
+//! * [`series`] the `[site][time][level]` object this project stores, and [`ingest`] that fills it.
+//! * [`ensemble`] hourly rain from the MOGREPS-UK members, at chosen 2 km cells.
 //! * [`landobs`] one-minute station readings, aggregated to clock hours.
 //! * [`radar`] the 1 km rain-rate composite, read at a point.
-//! * [`series`] the `[site][time][level]` object this project stores in R2.
 //!
-//! Nothing here reads a clock, opens a socket or uses `unsafe`. HTTP goes through [`http::Fetch`].
+//! Nothing here reads a clock or opens a socket: requests go through [`sl_core::ports::HttpClient`]. No error holds
+//! a key, an address or a value from a file.
 
+pub mod bucket;
 pub mod catalog;
 pub mod ensemble;
 mod error;
 pub mod grid;
 pub mod hdf5;
-pub mod http;
 pub mod ingest;
 pub mod landobs;
 pub mod param;
 pub mod radar;
-pub mod s3;
 pub mod series;
 pub mod site;
 pub mod spot;

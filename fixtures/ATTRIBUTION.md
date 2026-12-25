@@ -4,7 +4,7 @@ Every file here came from a public source and is republished under its licence. 
 
 | Files | Source | Licence and credit |
 |---|---|---|
-| `api/crates/metoffice/fixtures/` | Met Office open data on AWS: blended spot forecasts, MOGREPS-UK, land observations, radar composite | British Crown copyright, the Met Office, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Some files are cut to 28 sites |
+| `api/crates/metoffice/fixtures/` | Met Office open data on AWS: blended spot forecasts, MOGREPS-UK, land observations, radar composite | British Crown copyright, the Met Office, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Some files are cut to 28 sites or three landmarks |
 | `api/crates/providers/tests/fixtures/rec_*`, `aifs_wind.json`, `meta_*`, `err_*` | [Open-Meteo](https://open-meteo.com/) ensemble API | Weather data by Open-Meteo.com, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Models: Met Office (CC BY-SA 4.0), ECMWF (CC BY 4.0), NCEP, CMC |
 | `api/crates/patch/tests/fixtures/phase5_*` | Scottish Remote Sensing Portal, LiDAR phase 5 | Crown copyright Scottish Government, SEPA and Fugro, [OGL v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) |
 | `api/crates/patch/tests/fixtures/england_greenwich.bin` | Environment Agency LIDAR Composite 2022 | © Environment Agency copyright and/or database right 2022. All rights reserved. OGL v3 |

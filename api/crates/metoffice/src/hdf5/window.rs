@@ -1,6 +1,6 @@
 //! Reading a rectangle out of a chunked two-dimensional field.
 
-use super::{Chunk, Object, ReadAt};
+use super::{Chunk, Object};
 use crate::{Error, Result};
 use std::ops::Range;
 
@@ -28,18 +28,16 @@ impl Rect {
     }
 }
 
-/// A stored tile that overlaps the rectangle.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Tile {
+/// A stored tile that overlaps the rectangle. `chunk` is `None` if it was never written.
+struct Tile {
     row: usize,
     col: usize,
-    /// Where it is, or `None` if it was never written.
-    pub chunk: Option<Chunk>,
+    chunk: Option<Chunk>,
 }
 
 const SHAPE: Error = Error::Unsupported { what: "chunk shape" };
 
-impl<R: ReadAt + ?Sized> Object<'_, R> {
+impl Object<'_> {
     /// Tile height and width of the last two dimensions, after checking the leading ones are 1 deep.
     fn tile_shape(&self, lead: &[u64]) -> Result<(usize, usize)> {
         let chunk = self.chunk_dims().ok_or(SHAPE)?;
@@ -53,7 +51,7 @@ impl<R: ReadAt + ?Sized> Object<'_, R> {
     }
 
     /// Looks up the tiles under a rectangle without reading them. `lead` holds the leading indices.
-    pub fn tiles(&self, lead: &[u64], rect: &Rect) -> Result<Vec<Tile>> {
+    fn tiles(&self, lead: &[u64], rect: &Rect) -> Result<Vec<Tile>> {
         let (h, w) = self.tile_shape(lead)?;
         let mut out = Vec::new();
         if rect.area() == 0 {

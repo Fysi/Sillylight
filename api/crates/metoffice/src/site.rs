@@ -2,7 +2,6 @@
 
 use crate::grid::{LatLon, distance_km};
 use crate::{Error, Result};
-use std::collections::HashMap;
 use std::fmt;
 
 /// Eight-character `met_office_site_id`, for example `00352533`.
@@ -14,7 +13,7 @@ impl SiteId {
     pub fn parse(s: &str) -> Result<Self> {
         match s.as_bytes().try_into() {
             Ok(id) if s.bytes().all(|b| b.is_ascii_graphic()) => Ok(Self(id)),
-            _ => Err(Error::parse("site ID", s)),
+            _ => Err(Error::Corrupt { what: "site ID" }),
         }
     }
 }
@@ -67,9 +66,9 @@ impl SiteTable {
         &self.sites
     }
 
-    /// Row of each ID.
-    pub fn rows(&self) -> HashMap<SiteId, usize> {
-        self.sites.iter().enumerate().map(|(i, s)| (s.id, i)).collect()
+    /// Row that holds a site.
+    pub fn row(&self, id: SiteId) -> Option<usize> {
+        self.sites.iter().position(|s| s.id == id)
     }
 
     /// The `n` closest sites with their row and distance in kilometres, nearest first.
@@ -85,13 +84,12 @@ impl SiteTable {
         all
     }
 
-    /// Short fingerprint of the IDs and their order. A stored series names the table it was built with.
+    /// Short fingerprint of the whole table. A stored series names the table that gives its row order.
     pub fn fingerprint(&self) -> String {
         // FNV-1a: stable across builds, and a clash only has to be unlikely, not impossible.
         let h = self
-            .sites
-            .iter()
-            .flat_map(|s| s.id.0)
+            .to_bytes()
+            .into_iter()
             .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
         format!("{h:016x}")
     }

@@ -2,19 +2,17 @@
 //! 1 and 2, compact and dense links and attributes, contiguous data, and chunked data behind a
 //! version 1 B-tree with deflate and shuffle.
 //!
-//! The reader is synchronous and works on a [`ReadAt`]. Given a whole file it just reads. Given a
-//! [`Sparse`] file it fails with [`Error::NeedBytes`], the caller downloads that range and calls again.
+//! It works on whole files in memory. Every length and offset in a file is checked before it is used.
 
 mod bytes;
 mod header;
 mod heap;
 mod window;
 
-pub use bytes::{ReadAt, Sparse};
 pub use header::{Attribute, DType};
-pub use window::{Rect, Tile};
+pub use window::Rect;
 
-use bytes::Cursor;
+use bytes::{Cursor, slice};
 use header::{Filter, Header, Layout, UNDEFINED};
 
 use crate::{Error, Result};
@@ -26,14 +24,14 @@ const MAX_DEPTH: usize = 8;
 
 /// An open file.
 #[derive(Clone, Copy)]
-pub struct File<'a, R: ReadAt + ?Sized> {
-    src: &'a R,
+pub struct File<'a> {
+    src: &'a [u8],
     root: u64,
 }
 
 /// A group or dataset.
-pub struct Object<'a, R: ReadAt + ?Sized> {
-    src: &'a R,
+pub struct Object<'a> {
+    src: &'a [u8],
     header: Header,
 }
 
@@ -48,10 +46,10 @@ pub struct Chunk {
     pub skipped: u32,
 }
 
-impl<'a, R: ReadAt + ?Sized> File<'a, R> {
+impl<'a> File<'a> {
     /// Checks the superblock and finds the root group.
-    pub fn open(src: &'a R) -> Result<Self> {
-        let mut c = Cursor::new(src.read_at(0, 72)?, "superblock");
+    pub fn open(src: &'a [u8]) -> Result<Self> {
+        let mut c = Cursor::new(slice(src, 0, 72)?, "superblock");
         c.expect(b"\x89HDF\r\n\x1a\n")?;
         let version = c.u8()?;
         c.take(match version {
@@ -76,28 +74,28 @@ impl<'a, R: ReadAt + ?Sized> File<'a, R> {
     }
 
     /// The root group.
-    pub fn root(&self) -> Result<Object<'a, R>> {
+    pub fn root(&self) -> Result<Object<'a>> {
         Object::read(self.src, self.root)
     }
 
     /// Follows a `/`-separated path.
-    pub fn object(&self, path: &str) -> Result<Object<'a, R>> {
+    pub fn object(&self, path: &'static str) -> Result<Object<'a>> {
         let mut at = self.root()?;
         for part in path.split('/').filter(|p| !p.is_empty()) {
             let address = at.children()?.into_iter().find(|(name, _)| name == part).map(|(_, a)| a);
-            at = Object::read(self.src, address.ok_or_else(|| Error::Missing(path.to_owned()))?)?;
+            at = Object::read(self.src, address.ok_or(Error::Missing(path))?)?;
         }
         Ok(at)
     }
 
     /// Opens an object by the address from [`Object::children`].
-    pub fn at(&self, address: u64) -> Result<Object<'a, R>> {
+    pub fn at(&self, address: u64) -> Result<Object<'a>> {
         Object::read(self.src, address)
     }
 }
 
-impl<'a, R: ReadAt + ?Sized> Object<'a, R> {
-    fn read(src: &'a R, address: u64) -> Result<Self> {
+impl<'a> Object<'a> {
+    fn read(src: &'a [u8], address: u64) -> Result<Self> {
         Ok(Self { src, header: Header::read(src, address)? })
     }
 
@@ -127,20 +125,17 @@ impl<'a, R: ReadAt + ?Sized> Object<'a, R> {
     }
 
     /// A text attribute that must exist.
-    pub fn text(&self, name: &str) -> Result<String> {
+    pub fn text(&self, name: &'static str) -> Result<String> {
         self.attribute(name)?
             .as_ref()
             .and_then(Attribute::text)
             .map(str::to_owned)
-            .ok_or_else(|| Error::Missing(name.to_owned()))
+            .ok_or(Error::Missing(name))
     }
 
     /// A numeric attribute that must exist.
-    pub fn number(&self, name: &str) -> Result<f64> {
-        self.attribute(name)?
-            .as_ref()
-            .and_then(Attribute::number)
-            .ok_or_else(|| Error::Missing(name.to_owned()))
+    pub fn number(&self, name: &'static str) -> Result<f64> {
+        self.attribute(name)?.as_ref().and_then(Attribute::number).ok_or(Error::Missing(name))
     }
 
     /// Dataset shape. Empty for scalars and groups.
@@ -150,7 +145,7 @@ impl<'a, R: ReadAt + ?Sized> Object<'a, R> {
 
     /// Element type, or an error for groups.
     pub fn dtype(&self) -> Result<DType> {
-        self.header.dtype.ok_or_else(|| Error::Missing("datatype".to_owned()))
+        self.header.dtype.ok_or(Error::Missing("datatype"))
     }
 
     /// Chunk shape, when the dataset is chunked.
@@ -182,7 +177,8 @@ impl<'a, R: ReadAt + ?Sized> Object<'a, R> {
         match self.header.layout.as_ref() {
             Some(Layout::Compact(b)) if Some(b.len() as u64) == want => Ok(b),
             Some(Layout::Contiguous { address, size }) if *address != UNDEFINED && Some(*size) == want => {
-                self.src.read_at(
+                slice(
+                    self.src,
                     *address,
                     usize::try_from(*size).map_err(|_| Error::Corrupt { what: "data layout" })?,
                 )
@@ -211,8 +207,6 @@ impl<'a, R: ReadAt + ?Sized> Object<'a, R> {
     }
 
     /// Finds the chunk whose first element has these indices. `None` means it was never written.
-    ///
-    /// Reads only the B-tree nodes on the way down, so it is cheap on a [`Sparse`] file.
     pub fn chunk(&self, first: &[u64]) -> Result<Option<Chunk>> {
         const WHAT: &str = "chunk index";
         let Some(Layout::Chunked { btree, chunk }) = &self.header.layout else {
@@ -227,11 +221,11 @@ impl<'a, R: ReadAt + ?Sized> Object<'a, R> {
             if node == UNDEFINED {
                 return Ok(None);
             }
-            let mut c = Cursor::new(self.src.read_at(node, 24)?, WHAT);
+            let mut c = Cursor::new(slice(self.src, node, 24)?, WHAT);
             c.expect(b"TREE\x01")?;
             let level = c.u8()?;
             let count = c.u16()?;
-            let mut c = Cursor::new(self.src.read_at(node.saturating_add(24), count * (key_len + 8))?, WHAT);
+            let mut c = Cursor::new(slice(self.src, node.saturating_add(24), count * (key_len + 8))?, WHAT);
             let mut best: Option<(Vec<u64>, Chunk)> = None;
             for _ in 0..count {
                 let size = c.u32()?;
@@ -263,7 +257,7 @@ impl<'a, R: ReadAt + ?Sized> Object<'a, R> {
             .filter(|n| *n <= MAX_CHUNK)
             .and_then(|n| usize::try_from(n).ok())
             .ok_or(Error::Corrupt { what: WHAT })?;
-        let stored = self.src.read_at(chunk.address, chunk.size)?;
+        let stored = slice(self.src, chunk.address, chunk.size)?;
         let used = |i: usize| i >= 32 || chunk.skipped & (1 << i) == 0;
         let mut active = self.header.filters.iter().enumerate().filter(|(i, _)| used(*i)).map(|(_, f)| *f);
         // Written as shuffle then deflate, so undone the other way round. Shuffle stays in place: callers

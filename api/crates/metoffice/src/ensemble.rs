@@ -1,247 +1,102 @@
-//! MOGREPS-UK members at one 2 km cell and its neighbourhood.
+//! Hourly rain from the MOGREPS-UK members, at chosen cells of the 2 km grid.
 //!
-//! Each hourly run carries three members, and consecutive runs carry different ones, so six runs give 18.
-//! Whole files of hourly rain are about 1.6 MB and take one request. Ranged reads move a tenth of that but take
-//! about eight requests. [`Access`] picks; whole files are the better default in a Worker.
+//! Each hourly run carries three members, and consecutive runs carry different ones, so six runs give 18. A file is
+//! about 1.6 MB. Reading ranges of it moves a tenth of that but takes eight requests, so we take whole files.
 
 use crate::grid::{Cell, MODEL_COLS, MODEL_ROWS};
-use crate::hdf5::{Chunk, File, Object, ReadAt, Rect, Sparse};
-use crate::http::{Body, Fetch, Origin, Range, get_optional};
+use crate::hdf5::{File, Object, Rect};
 use crate::time::{HOUR, UnixTime};
-use crate::{Error, Result};
-use futures_util::future::{try_join, try_join_all};
+use crate::{Error, Result, bucket};
+use sl_core::ports::HttpClient;
 
-/// A field in the ensemble bucket.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Field {
-    /// Name in the key.
-    pub file: &'static str,
-    /// Name of the variable inside the file.
-    pub variable: &'static str,
-    /// Unit it must declare.
-    pub units: &'static str,
-}
-
-/// Rain and melted snow in the hour ending at the valid time, in metres of water. No file for lead 0.
-///
-/// Stored in steps of 2^-17 m: there is a value at 0.198 mm and one at 0.206 mm, none at exactly 0.2 mm.
-pub const PRECIPITATION_1H: Field = Field {
-    file: "precipitation_accumulation-PT01H",
-    variable: "lwe_thickness_of_precipitation_amount",
-    units: "m",
-};
-
-/// Bucket name.
 pub const BUCKET: &str = "met-office-uk-ensemble-model-data";
+/// The last hour that every run has a file for. There is none for hour 0.
+pub const LAST_LEAD_H: i64 = 126;
+const MAX_FILE: usize = 8 << 20;
 
-/// Key of one field at one valid time in one run.
-pub fn key(run: UnixTime, valid: UnixTime, field: &Field) -> Result<String> {
-    let lead = valid.0 - run.0;
-    if lead < 0 {
-        return Err(Error::Missing("forecast before the run started".to_owned()));
+/// Rain and melted snow in the hour ending at `valid`, from the run that started at `run`.
+pub fn key(run: UnixTime, valid: UnixTime) -> Result<String> {
+    let lead = valid.since(run);
+    if lead % HOUR != 0 || !(1..=LAST_LEAD_H).contains(&(lead / HOUR)) {
+        return Err(Error::Missing("ensemble file for that hour"));
     }
     let stamp = run.stamp();
     let time = stamp.split_once('T').map_or("", |(_, t)| t);
     Ok(format!(
-        "uk-ensemble/{}/T{time}/{}-PT{:04}H{:02}M-{}.nc",
+        "uk-ensemble/{}/T{time}/{}-PT{:04}H00M-precipitation_accumulation-PT01H.nc",
         run.day_path(),
         valid.stamp(),
         lead / HOUR,
-        lead % HOUR / 60,
-        field.file
     ))
 }
 
-/// Values around one cell for every member in a file.
+/// The rain in one file at some cells.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Window {
-    /// Run start.
+pub struct Rain {
     pub run: UnixTime,
-    /// Valid time.
+    /// End of the hour.
     pub valid: UnixTime,
-    /// Member numbers, distinct across consecutive runs.
-    pub realizations: Vec<i64>,
-    /// Cells covered, clipped at the edge of the model.
-    pub rect: Rect,
-    centre: usize,
-    members: Vec<Vec<Option<f32>>>,
+    /// `[cell][member]`, in metres of water, cells in the order asked for and members by rising number.
+    ///
+    /// The files store steps of 2^-17 m: there is a value at 0.198 mm and one at 0.206 mm, none at exactly 0.2 mm.
+    pub metres: Vec<Vec<Option<f32>>>,
 }
 
-impl Window {
-    /// Each member's value at the cell itself.
-    pub fn centre(&self) -> Vec<Option<f32>> {
-        self.members.iter().map(|m| m.get(self.centre).copied().flatten()).collect()
-    }
-
-    /// Each member's cells, row by row from the south-west.
-    pub fn members(&self) -> &[Vec<Option<f32>>] {
-        &self.members
-    }
-
-    /// Cells at or over a threshold and cells with data, across members and neighbourhood.
-    pub fn count_at_least(&self, threshold: f32) -> (usize, usize) {
-        let values = self.members.iter().flatten().flatten();
-        values.fold((0, 0), |(hit, n), v| (hit + usize::from(*v >= threshold), n + 1))
+/// Downloads one file and reads it at `cells`. `Ok(None)` means it does not exist (yet, or any more).
+pub async fn rain(
+    http: &dyn HttpClient,
+    run: UnixTime,
+    valid: UnixTime,
+    cells: &[Cell],
+) -> Result<Option<Rain>> {
+    let Some(bytes) = bucket::get(http, BUCKET, &key(run, valid)?, MAX_FILE).await? else { return Ok(None) };
+    let rain = read(&bytes, cells)?;
+    if (rain.run, rain.valid) == (run, valid) {
+        Ok(Some(rain))
+    } else {
+        Err(Error::Corrupt { what: "ensemble file times" })
     }
 }
 
-/// How to download.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Access {
-    /// One request for the whole file.
-    Whole,
-    /// Only the pieces needed.
-    Ranged,
-}
+/// More than this in an hour is damage, not weather. The UK record is 92 mm.
+const MAX_METRES: f32 = 0.3;
 
-/// Reads a window from a file already in memory.
-pub fn window<R: ReadAt + ?Sized>(src: &R, field: &Field, cell: Cell, radius: usize) -> Result<Window> {
-    let file = File::open(src)?;
-    let data = data(&file, field)?;
-    let rect = Rect::around(cell.row, cell.col, radius, (MODEL_ROWS, MODEL_COLS))?;
-    let one = |name: &str| {
-        file.object(name)?
-            .i64s()?
-            .first()
-            .copied()
-            .map(UnixTime)
-            .ok_or_else(|| Error::Missing(name.to_owned()))
+fn read(bytes: &[u8], cells: &[Cell]) -> Result<Rain> {
+    let file = File::open(bytes)?;
+    let data = file.object("lwe_thickness_of_precipitation_amount")?;
+    let count = match data.dims() {
+        [m @ 1..=64, rows, cols] if (*rows, *cols) == (MODEL_ROWS as u64, MODEL_COLS as u64) => *m,
+        _ => return Err(Error::Unsupported { what: "ensemble grid shape" }),
     };
-    let realizations = file.object("realization")?.i64s()?;
-    let mut scratch = Vec::new();
-    let members = (0..member_count(&data))
-        .map(|m| data.window(&[m], &rect, &mut scratch))
-        .collect::<Result<Vec<_>>>()?;
-    if members.len() != realizations.len() {
+    if data.text("units")? != "m" {
+        return Err(Error::Unsupported { what: "unit" });
+    }
+    let numbers = file.object("realization")?.i64s()?;
+    if numbers.len() as u64 != count {
         return Err(Error::Corrupt { what: "member list" });
     }
-    let centre = (cell.row - rect.rows.start) * rect.cols.len() + (cell.col - rect.cols.start);
-    Ok(Window {
-        run: one("forecast_reference_time")?,
-        valid: one("time")?,
-        realizations,
-        rect,
-        centre,
-        members,
-    })
-}
+    let mut order: Vec<(i64, u64)> = numbers.into_iter().zip(0..).collect();
+    order.sort_unstable();
 
-fn member_count<R: ReadAt + ?Sized>(data: &Object<'_, R>) -> u64 {
-    data.dims().first().copied().unwrap_or(0)
-}
-
-fn data<'a, R: ReadAt + ?Sized>(file: &File<'a, R>, field: &Field) -> Result<Object<'a, R>> {
-    let data = file.object(field.variable)?;
-    match data.dims() {
-        [m, rows, cols] if *m <= 64 && (*rows, *cols) == (MODEL_ROWS as u64, MODEL_COLS as u64) => {}
-        _ => return Err(Error::Unsupported { what: "ensemble grid shape" }),
-    }
-    let found = data.text("units")?;
-    if found != field.units {
-        return Err(Error::parse("expected unit", &found));
-    }
-    Ok(data)
-}
-
-/// Downloads and reads a window. `Ok(None)` means the file does not exist (yet, or any more).
-pub async fn fetch_window<F: Fetch>(
-    fetch: &F,
-    origin: &Origin,
-    key: &str,
-    field: &Field,
-    cell: Cell,
-    radius: usize,
-    access: Access,
-) -> Result<Option<Window>> {
-    let url = origin.url(key);
-    match access {
-        Access::Whole => {
-            let Some(body) = get_optional(fetch, &url, None).await? else { return Ok(None) };
-            window(body.bytes.as_slice(), field, cell, radius).map(Some)
-        }
-        Access::Ranged => {
-            let Some(file) = fetch_pieces(fetch, &url, field, cell, radius).await? else { return Ok(None) };
-            window(&file, field, cell, radius).map(Some)
-        }
-    }
-}
-
-/// Object headers and the root of the chunk index sit at the start, names and coordinates at the end.
-const HEAD: u64 = 12 << 10;
-const TAIL: u64 = 40 << 10;
-/// Smallest follow-up request: one node of the chunk index.
-const NODE: u64 = 4 << 10;
-/// Reading through a gap this small is cheaper than another request.
-const GAP: u64 = 32 << 10;
-/// Follow-up requests allowed while finding the chunks. Real files need about three.
-const MAX_ROUNDS: usize = 16;
-
-fn place(file: &mut Sparse, body: Body) {
-    let (offset, size) = body.placed.unwrap_or((0, body.bytes.len() as u64));
-    file.set_size(size);
-    file.insert(offset, body.bytes);
-}
-
-async fn fetch_pieces<F: Fetch>(
-    fetch: &F,
-    url: &str,
-    field: &Field,
-    cell: Cell,
-    radius: usize,
-) -> Result<Option<Sparse>> {
-    let head = get_optional(fetch, url, Some(Range::At { offset: 0, len: HEAD }));
-    let tail = get_optional(fetch, url, Some(Range::Last(TAIL)));
-    let (Some(head), Some(tail)) = try_join(head, tail).await? else { return Ok(None) };
-    let mut file = Sparse::default();
-    place(&mut file, head);
-    place(&mut file, tail);
-
-    let rect = Rect::around(cell.row, cell.col, radius, (MODEL_ROWS, MODEL_COLS))?;
-    let mut rounds = 0;
-    let chunks = loop {
-        match locate(&file, field, &rect) {
-            Err(Error::NeedBytes { offset, len }) if rounds < MAX_ROUNDS => {
-                rounds += 1;
-                let left = file.size().unwrap_or(u64::MAX).saturating_sub(offset);
-                let len = NODE.max(len as u64).min(left);
-                place(&mut file, fetch.get(url, Some(Range::At { offset, len })).await?);
-            }
-            other => break other?,
+    let mut scratch = Vec::new();
+    let mut at = |cell: &Cell, member: u64| -> Result<Option<f32>> {
+        let rect = Rect::around(cell.row, cell.col, 0, (MODEL_ROWS, MODEL_COLS))?;
+        let value = data.window(&[member], &rect, &mut scratch)?.into_iter().next().flatten();
+        match value {
+            Some(v) if !(0.0..=MAX_METRES).contains(&v) => Err(Error::Implausible("ensemble rain")),
+            _ => Ok(value),
         }
     };
-    let ranges = join_ranges(chunks.iter().map(|c| (c.address, c.size as u64)).collect(), GAP);
-    for body in
-        try_join_all(ranges.into_iter().map(|(offset, len)| fetch.get(url, Some(Range::At { offset, len }))))
-            .await?
-    {
-        place(&mut file, body);
-    }
-    Ok(Some(file))
+    let metres = cells
+        .iter()
+        .map(|cell| order.iter().map(|(_, member)| at(cell, *member)).collect())
+        .collect::<Result<_>>()?;
+    Ok(Rain { run: moment(&file, "forecast_reference_time")?, valid: moment(&file, "time")?, metres })
 }
 
-fn locate(src: &Sparse, field: &Field, rect: &Rect) -> Result<Vec<Chunk>> {
-    let data = data(&File::open(src)?, field)?;
-    let mut out = Vec::new();
-    for m in 0..member_count(&data) {
-        out.extend(data.tiles(&[m], rect)?.into_iter().filter_map(|t| t.chunk));
-    }
-    Ok(out)
-}
-
-/// Merges (offset, length) pairs separated by at most `gap` bytes.
-fn join_ranges(mut ranges: Vec<(u64, u64)>, gap: u64) -> Vec<(u64, u64)> {
-    ranges.sort_unstable();
-    let mut out: Vec<(u64, u64)> = Vec::new();
-    for (offset, len) in ranges {
-        let end = offset.saturating_add(len);
-        match out.last_mut() {
-            Some((start, n)) if offset <= start.saturating_add(*n).saturating_add(gap) => {
-                *n = end.saturating_sub(*start).max(*n)
-            }
-            _ => out.push((offset, len)),
-        }
-    }
-    out
+fn moment(file: &File<'_>, name: &'static str) -> Result<UnixTime> {
+    let object: Object<'_> = file.object(name)?;
+    object.i64s()?.first().copied().map(UnixTime).ok_or(Error::Missing(name))
 }
 
 #[cfg(test)]
@@ -251,18 +106,12 @@ mod tests {
     #[test]
     fn key_matches_the_bucket() {
         let run = UnixTime::parse("20261225T0600Z").unwrap();
-        let k = key(run, run.plus(6 * HOUR), &PRECIPITATION_1H).unwrap();
         assert_eq!(
-            k,
+            key(run, run.plus(6 * HOUR)).unwrap(),
             "uk-ensemble/2026/12/25/T0600Z/20261225T1200Z-PT0006H00M-precipitation_accumulation-PT01H.nc"
         );
-        assert!(key(run, run.plus(-1), &PRECIPITATION_1H).is_err());
-    }
-
-    #[test]
-    fn close_ranges_become_one_request() {
-        assert_eq!(join_ranges(vec![(100, 10), (0, 10), (15, 5), (12, 2)], 5), [(0, 20), (100, 10)]);
-        assert_eq!(join_ranges(vec![(0, 100), (10, 5)], 0), [(0, 100)]);
-        assert!(join_ranges(vec![], 5).is_empty());
+        for lead in [0, -1, 127] {
+            assert!(key(run, run.plus(lead * HOUR)).is_err(), "{lead}");
+        }
     }
 }

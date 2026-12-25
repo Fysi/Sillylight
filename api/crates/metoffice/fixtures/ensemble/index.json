@@ -1,0 +1,176 @@
+[
+ {
+  "file": "run_03.nc.z",
+  "source": "https://met-office-uk-ensemble-model-data.s3.eu-west-2.amazonaws.com/uk-ensemble/2026/12/25/T0300Z/20261225T1200Z-PT0009H00M-precipitation_accumulation-PT01H.nc",
+  "retrieved": "20261225T1006Z",
+  "run": 1798167600,
+  "valid": 1798200000,
+  "realizations": [
+   29,
+   30,
+   31
+  ],
+  "metres": {
+   "Royal Observatory Greenwich": [
+    0.0,
+    0.0,
+    1.52587890625e-05
+   ],
+   "Edinburgh Castle": [
+    0.0,
+    0.00020599365234375,
+    0.0
+   ],
+   "Manchester Central Library": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ {
+  "file": "run_04.nc.z",
+  "source": "https://met-office-uk-ensemble-model-data.s3.eu-west-2.amazonaws.com/uk-ensemble/2026/12/25/T0400Z/20261225T1200Z-PT0008H00M-precipitation_accumulation-PT01H.nc",
+  "retrieved": "20261225T1006Z",
+  "run": 1798171200,
+  "valid": 1798200000,
+  "realizations": [
+   32,
+   33,
+   34
+  ],
+  "metres": {
+   "Royal Observatory Greenwich": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "Edinburgh Castle": [
+    5.340576171875e-05,
+    0.0,
+    2.288818359375e-05
+   ],
+   "Manchester Central Library": [
+    0.0,
+    7.62939453125e-06,
+    0.0
+   ]
+  }
+ },
+ {
+  "file": "run_05.nc.z",
+  "source": "https://met-office-uk-ensemble-model-data.s3.eu-west-2.amazonaws.com/uk-ensemble/2026/12/25/T0500Z/20261225T1200Z-PT0007H00M-precipitation_accumulation-PT01H.nc",
+  "retrieved": "20261225T1006Z",
+  "run": 1798174800,
+  "valid": 1798200000,
+  "realizations": [
+   0,
+   1,
+   2
+  ],
+  "metres": {
+   "Royal Observatory Greenwich": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "Edinburgh Castle": [
+    0.0,
+    0.0,
+    4.57763671875e-05
+   ],
+   "Manchester Central Library": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ {
+  "file": "run_06.nc.z",
+  "source": "https://met-office-uk-ensemble-model-data.s3.eu-west-2.amazonaws.com/uk-ensemble/2026/12/25/T0600Z/20261225T1200Z-PT0006H00M-precipitation_accumulation-PT01H.nc",
+  "retrieved": "20261225T1006Z",
+  "run": 1798178400,
+  "valid": 1798200000,
+  "realizations": [
+   3,
+   4,
+   5
+  ],
+  "metres": {
+   "Royal Observatory Greenwich": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "Edinburgh Castle": [
+    0.00083160400390625,
+    0.000457763671875,
+    0.0
+   ],
+   "Manchester Central Library": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ {
+  "file": "run_07.nc.z",
+  "source": "https://met-office-uk-ensemble-model-data.s3.eu-west-2.amazonaws.com/uk-ensemble/2026/12/25/T0700Z/20261225T1200Z-PT0005H00M-precipitation_accumulation-PT01H.nc",
+  "retrieved": "20261225T1007Z",
+  "run": 1798182000,
+  "valid": 1798200000,
+  "realizations": [
+   6,
+   7,
+   8
+  ],
+  "metres": {
+   "Royal Observatory Greenwich": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "Edinburgh Castle": [
+    4.57763671875e-05,
+    0.0,
+    0.0
+   ],
+   "Manchester Central Library": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ {
+  "file": "run_08.nc.z",
+  "source": "https://met-office-uk-ensemble-model-data.s3.eu-west-2.amazonaws.com/uk-ensemble/2026/12/25/T0800Z/20261225T1200Z-PT0004H00M-precipitation_accumulation-PT01H.nc",
+  "retrieved": "20261225T1007Z",
+  "run": 1798185600,
+  "valid": 1798200000,
+  "realizations": [
+   9,
+   10,
+   11
+  ],
+  "metres": {
+   "Royal Observatory Greenwich": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "Edinburgh Castle": [
+    0.0,
+    3.0517578125e-05,
+    0.0
+   ],
+   "Manchester Central Library": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+]

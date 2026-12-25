@@ -713,6 +713,7 @@ dependencies = [
 name = "sl-metoffice"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "futures-util",
  "miniz_oxide 0.9.1",
  "pollster",
@@ -720,6 +721,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sl-core",
+ "sl-testkit",
  "thiserror",
 ]
 

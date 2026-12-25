@@ -1,82 +1,76 @@
-//! Turns the files of one parameter into one stored object.
+//! Downloads the files of one parameter into a [`Series`].
 
+use crate::bucket;
 use crate::catalog::SpotKey;
-use crate::http::{Fetch, Origin};
 use crate::param::Spec;
-use crate::series::Builder;
+use crate::series::Series;
 use crate::site::SiteTable;
-use crate::spot::{Axis, SpotFile};
+use crate::spot::SpotFile;
+use crate::time::UnixTime;
 use crate::{Error, Result};
+use bytes::Bytes;
 use futures_util::{StreamExt, stream};
+use sl_core::ports::HttpClient;
 
-/// Result of [`ingest`].
-pub struct Ingested {
-    /// The object to store.
-    pub object: Vec<u8>,
-    /// Sites in row order, to be stored under its fingerprint.
-    pub sites: SiteTable,
-    /// Files that could not be used, with the reason. Their hours are marked missing.
-    pub failed: Vec<(SpotKey, Error)>,
-    /// Values clamped while packing. Should be zero.
-    pub clamped: usize,
-    /// Rows skipped because the site is not in the table. Should be zero.
-    pub strangers: usize,
-    /// Bytes downloaded.
+/// Files on their way at the same time. The Workers platform allows six connections.
+const PARALLEL: usize = 6;
+/// Real files are 0.3 to 0.6 MB.
+const MAX_FILE: usize = 4 << 20;
+
+/// What became of the files.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Outcome {
+    /// Files now in the series.
+    pub added: usize,
+    pub failed: usize,
+    /// Why the first one failed.
+    pub first_error: Option<Error>,
     pub downloaded: usize,
 }
 
-/// Downloads `keys` (one parameter, ascending valid times) and builds the stored object.
-///
-/// Files are decoded as they arrive, so memory stays at the finished object plus `parallel` files.
-/// Fails only if no file at all could be used; otherwise look at [`Ingested::failed`].
-pub async fn ingest<F: Fetch>(
-    fetch: &F,
-    origin: &Origin,
-    spec: &Spec,
-    keys: &[SpotKey],
-    parallel: usize,
-) -> Result<Ingested> {
-    if let Some(k) = keys.iter().find(|k| k.param != spec.param || k.product != spec.product) {
-        return Err(Error::parse("matching parameter", &k.param));
-    }
-    let times: Vec<_> = keys.iter().map(|k| k.valid).collect();
-    let mut arriving = stream::iter(keys)
-        .map(|key| async move { (key, fetch.get(&origin.url(&key.path()), None).await) })
-        .buffer_unordered(parallel.max(1));
+async fn download(http: &dyn HttpClient, spec: &Spec, (valid, base): (UnixTime, UnixTime)) -> Result<Bytes> {
+    let path = SpotKey { product: spec.product, param: spec.param.to_owned(), valid, base }.path();
+    let file = bucket::get(http, spec.product.bucket(), &path, MAX_FILE).await?;
+    file.ok_or(Error::Missing("spot file"))
+}
 
-    let mut state: Option<(Builder, SiteTable)> = None;
+/// The sites that a file covers.
+pub async fn sites(http: &dyn HttpClient, spec: &Spec, file: (UnixTime, UnixTime)) -> Result<SiteTable> {
+    let bytes = download(http, spec, file).await?;
+    SpotFile::parse(&bytes, &mut Vec::new())?.sites()
+}
+
+/// Fills hours of `series` from files given as valid and base time. An hour whose file fails keeps what it had.
+///
+/// Files are decoded as they arrive, so memory stays at the series plus a few files.
+pub async fn fill(
+    http: &dyn HttpClient,
+    spec: &Spec,
+    series: &mut Series,
+    files: Vec<(UnixTime, UnixTime)>,
+) -> Outcome {
+    let mut arriving = stream::iter(files)
+        .map(|file| async move { (file.0, download(http, spec, file).await) })
+        .buffer_unordered(PARALLEL);
+    let mut outcome = Outcome::default();
     let mut scratch = Vec::new();
-    let mut failed = Vec::new();
-    let (mut strangers, mut downloaded) = (0, 0);
-    while let Some((key, body)) = arriving.next().await {
-        let add = || -> Result<usize> {
-            let bytes = body?.bytes;
-            downloaded += bytes.len();
+    while let Some((valid, bytes)) = arriving.next().await {
+        let add = || {
+            let bytes = bytes?;
+            outcome.downloaded += bytes.len();
             let file = SpotFile::parse(&bytes, &mut scratch)?;
-            if file.valid != key.valid {
+            if file.valid != valid {
                 return Err(Error::Corrupt { what: "valid time" });
             }
-            if state.is_none() {
-                let sites = file.sites()?;
-                let direction = match &file.axis {
-                    Axis::Thresholds { direction, .. } => Some(*direction),
-                    _ => None,
-                };
-                state = Some((Builder::new(spec.clone(), direction, &sites, times.clone())?, sites));
-            }
-            state.as_mut().map_or(Ok(0), |(builder, _)| builder.add(&file))
+            series.add(spec, &file)
         };
         match add() {
-            Ok(n) => strangers += n,
-            Err(e) => failed.push((key.clone(), e)),
+            Ok(()) => outcome.added += 1,
+            Err(error) => {
+                outcome.failed += 1;
+                outcome.first_error.get_or_insert(error);
+            }
         }
     }
-    drop(arriving);
-    match state {
-        Some((builder, sites)) if failed.len() < keys.len() => {
-            let clamped = builder.clamped();
-            Ok(Ingested { object: builder.finish()?, sites, failed, clamped, strangers, downloaded })
-        }
-        _ => Err(failed.into_iter().next().map_or(Error::Missing("files to ingest".to_owned()), |(_, e)| e)),
-    }
+    outcome
 }
