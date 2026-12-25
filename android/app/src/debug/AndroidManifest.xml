@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- From Android 17 a server on the same desk is out of reach without it. Nothing in the app asks:
+         adb shell pm grant app.sillylight.debug android.permission.ACCESS_LOCAL_NETWORK -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <application
         android:networkSecurityConfig="@xml/network_security_config"
         tools:targetApi="33" />

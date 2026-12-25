@@ -26,6 +26,7 @@ curl 'http://localhost:8787/v1/forecast?lat=51.48&lon=0.0'
 ```sh
 cd android
 ./gradlew installDebug -PsillylightApi=http://10.0.2.2:8787   # the app in an emulator, on that API
+adb shell pm grant app.sillylight.debug android.permission.ACCESS_LOCAL_NETWORK   # Android 17 needs it for that
 ./gradlew installDebug -PsillylightApi=fixtures               # the app without a server, on invented weather
 ```
 

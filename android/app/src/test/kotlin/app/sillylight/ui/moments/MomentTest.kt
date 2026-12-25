@@ -130,7 +130,7 @@ class MomentTest {
     private val told get() = watched.copy(notices = listOf(Notice(NoticeKind.Settled, Fixtures.NOW - 30.hours, line("The forecast has settled on dry: 13 of 18 versions agree."))))
 
     @Test fun collecting() = picture("moment-collecting", state(collecting))
-    @Test @Config(sdk = [36]) fun `the question about news`() {
+    @Test @Config(sdk = [37]) fun `the question about news`() {
         refused()
         picture("moment-news-question", state(told.copy(versions = null)).copy(answeredAboutNews = false))
     }
@@ -372,7 +372,7 @@ class MomentTest {
         texts.has("Notifications are off")
     }
 
-    @Test @Config(sdk = [36]) fun `the reason comes before Android's own question, and no is an answer`() {
+    @Test @Config(sdk = [37]) fun `the reason comes before Android's own question, and no is an answer`() {
         refused()
         var answered by mutableStateOf(false)
         compose.setContent { Screen(state(watched).copy(answeredAboutNews = answered), onAnsweredAboutNews = { answered = true }) }

@@ -47,7 +47,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Starts the real app with the real activity, and only the network invented. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [31, 36], qualifiers = PHONE)
+@Config(sdk = [31, 37], qualifiers = PHONE)
 class ShellTest {
     /** `FirstRunTest` is about somebody who has not. */
     @get:Rule(order = 0) val hasChosenAPlace = object : ExternalResource() {
@@ -87,7 +87,7 @@ class ShellTest {
         assertEquals("one question each", app.fixtures.asked.size, app.fixtures.asked.toSet().size)
     }
 
-    @Test @Config(sdk = [36]) fun `four tabs, each with its own screen`() {
+    @Test @Config(sdk = [37]) fun `four tabs, each with its own screen`() {
         sees(headline)
         compose.photograph("shell-phone")
         for ((name, text) in listOf("Patch" to "Find your garden", "Moments" to "Suggestions", "Receipts" to "The last fortnight here", "Now" to headline)) {
@@ -101,7 +101,7 @@ class ShellTest {
         }
     }
 
-    @Test @Config(sdk = [36], qualifiers = TABLET) fun `a wide screen has a rail`() {
+    @Test @Config(sdk = [37], qualifiers = TABLET) fun `a wide screen has a rail`() {
         sees(headline)
         compose.photograph("shell-wide")
         compose.assertUsable()
@@ -110,7 +110,7 @@ class ShellTest {
         compose.photograph("shell-wide-receipts")
     }
 
-    @Test @Config(sdk = [36], qualifiers = SMALL_PHONE, fontScale = 2f)
+    @Test @Config(sdk = [37], qualifiers = SMALL_PHONE, fontScale = 2f)
     fun `the names of the tabs stay whole at double text`() {
         sees(headline)
         compose.photograph("shell-small-text-2x")
@@ -121,7 +121,7 @@ class ShellTest {
         compose.assertUsable()
     }
 
-    @Test @Config(sdk = [36], qualifiers = SMALL_PHONE_ON_ITS_SIDE, fontScale = 2f)
+    @Test @Config(sdk = [37], qualifiers = SMALL_PHONE_ON_ITS_SIDE, fontScale = 2f)
     fun `every tab is in reach at double text on its side`() {
         sees(headline)
         compose.photograph("shell-side-text-2x")
