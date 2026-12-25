@@ -166,3 +166,19 @@ async fn the_planner_asks_until_the_work_is_done() {
     assert!(!plan(NOW).await.contains(&archive_job));
     assert!(plan("20261225T1100Z").await.contains(&archive_job), "for the evenings it could not keep");
 }
+
+/// The format has changed before. Whatever reads an evening next must not fail on it for two weeks.
+#[tokio::test]
+async fn an_evening_kept_by_another_version_is_kept_again() {
+    let (world, _bucket) = world_at(NOW);
+    archive(&world, "20261224T2000Z").await.unwrap();
+    let key = format!("{FOLDER}2026-12-25");
+    let mut old = world.state().blobs[&key].to_vec();
+    old[..4].copy_from_slice(b"SLS1");
+    world.state().blobs.insert(key, old.into());
+
+    assert!(archived(&world.ports(), "2026-12-25").await.unwrap().is_none());
+    archive(&world, "20261224T2100Z").await.unwrap();
+    let again = archived(&world.ports(), "2026-12-25").await.unwrap().unwrap();
+    assert_eq!(again.windows(SiteId::parse(GREENWICH_SITE).unwrap()).len(), 5);
+}
