@@ -111,15 +111,19 @@ fun DashedLine(double: Boolean = false) {
     }
 }
 
-/** Every bill has one. The bars are the chances on it, so no two fortnights look alike. It says nothing new. */
+/**
+ * Every bill has one. The bars are the chances on it, so no two fortnights look alike, and a short bill has them more
+ * than once. It says nothing new.
+ */
 @Composable
 fun BarCode(chances: List<Int>) {
     val ink = LocalPaper.current.ink.toColor()
     Canvas(Modifier.fillMaxWidth().height(44.dp)) {
         // A thin bar and a gap after each, as in the ones on food.
-        val unit = size.width / chances.sumOf { it / 20 + 4 }.coerceAtLeast(1)
+        val bars = List(maxOf(chances.size, 14)) { chances[it % chances.size] }
+        val unit = size.width / bars.sumOf { it / 20 + 4 }
         var x = 0f
-        for (chance in chances) {
+        for (chance in bars) {
             val wide = (chance / 20 + 1) * unit
             drawRect(ink, Offset(x, 0f), Size(wide, size.height))
             drawRect(ink, Offset(x + wide + unit, 0f), Size(unit * 0.6f, size.height))

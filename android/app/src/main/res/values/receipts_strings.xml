@@ -10,7 +10,6 @@
     <string name="receipts_cannot_tell">cannot tell</string>
     <string name="receipts_rained">rained</string>
     <string name="receipts_stayed_dry">stayed dry</string>
-    <string name="receipts_said_then">said %1$d%%, %2$s</string>
     <!-- What TalkBack says for one line -->
     <string name="receipts_line">%1$s: we said a %2$d%% chance of rain. Then: %3$s.</string>
     <string name="receipts_line_missed">We got this one wrong.</string>

@@ -57,20 +57,20 @@ fun Bill(shown: Screen.Shown<Receipts>, place: String, times: LocalTimes) {
     TillPaper(narrow = isNarrow()) {
         Head(place, checks)
         DashedLine()
-        when {
-            checks.isEmpty() -> {
-                Loud(stringResource(R.string.receipts_none))
-                Text(stringResource(R.string.receipts_none_about), style = printed(MaterialTheme.typography.bodyMedium))
-                Text(stringResource(R.string.receipts_none_when), style = printed(MaterialTheme.typography.bodyMedium))
-                return@TillPaper
-            }
-            times.stillToday(shown.at, shown.now) -> receipts.worstMiss?.let { Loud(it.words) }
-            // The server's sentence says "yesterday". A miss is never hidden, so it is said again with its date.
-            else -> checks.worst()?.let {
-                Loud(stringResource(if (it.replayed) R.string.receipts_worst_replayed else R.string.receipts_worst, dated(it), it.saidPct, outcome(it)))
-            }
+        if (checks.isEmpty()) {
+            Loud(stringResource(R.string.receipts_none))
+            Text(stringResource(R.string.receipts_none_about), style = printed(MaterialTheme.typography.bodyMedium))
+            Text(stringResource(R.string.receipts_none_when), style = printed(MaterialTheme.typography.bodyMedium))
+            return@TillPaper
         }
-        DashedLine()
+        // The server's sentence says "yesterday". A miss is never hidden, so in an old copy it is said again with its date.
+        val worst = if (times.stillToday(shown.at, shown.now)) receipts.worstMiss?.words else checks.worst()?.let {
+            stringResource(if (it.replayed) R.string.receipts_worst_replayed else R.string.receipts_worst, dated(it), it.saidPct, outcome(it))
+        }
+        worst?.let {
+            Loud(it)
+            DashedLine()
+        }
         val print = SmallPrint(checks, times)
         val (replayed, live) = checks.partition { it.replayed }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -105,9 +105,9 @@ private fun Head(place: String, checks: List<Check>) = Column(Modifier.fillMaxWi
     Centred(stringResource(R.string.app_name).uppercase(), MaterialTheme.typography.titleLargeEmphasized)
     Centred(stringResource(R.string.receipts_here), MaterialTheme.typography.bodyMedium, Modifier.semantics { heading() })
     Centred(place, MaterialTheme.typography.bodyMedium)
-    if (checks.isNotEmpty()) {
-        Centred(stringResource(R.string.receipts_dates, dated(checks.last()), dated(checks.first())), MaterialTheme.typography.bodyMedium)
-    }
+    if (checks.isEmpty()) return@Column
+    val (first, last) = dated(checks.last()) to dated(checks.first())
+    Centred(if (first == last) first else stringResource(R.string.receipts_dates, first, last), MaterialTheme.typography.bodyMedium)
 }
 
 /** The largest print whose longest word still fits on the paper. */
@@ -122,19 +122,28 @@ private fun Loud(words: String) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     Text(words, style = (fitting ?: styles.last()).copy(lineBreak = LineBreak.Heading))
 }
 
-/** With large letters or a narrow phone each day gets two lines, and the columns have no names. */
+/** With large letters what happened goes under what we said, still in its own column. */
 @Composable
 private fun isNarrow(): Boolean = LocalDensity.current.fontScale > 1.3f
 
 @Composable
-private fun Columns() {
-    if (isNarrow()) return
-    val style = printed(MaterialTheme.typography.labelLargeEmphasized)
-    Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.receipts_day).uppercase(), Modifier.weight(1f), style = style)
-        Text(stringResource(R.string.receipts_said).uppercase(), Modifier.width(SAID), style = style, textAlign = TextAlign.End)
-        Text(stringResource(R.string.receipts_happened).uppercase(), Modifier.weight(1.2f), style = style, textAlign = TextAlign.End)
+private fun Columns() = Columns(
+    stringResource(R.string.receipts_day).uppercase(),
+    stringResource(R.string.receipts_said).uppercase(),
+    stringResource(R.string.receipts_happened).uppercase(),
+    printed(MaterialTheme.typography.labelLargeEmphasized),
+)
+
+/** TalkBack hears a sentence instead. */
+@Composable
+private fun Columns(day: String, said: String, happened: String, style: TextStyle) = Column(Modifier.clearAndSetSemantics {}) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Text(day, Modifier.weight(1f), style = style)
+        if (isNarrow()) return@Row Text(said, style = style)
+        Text(said, Modifier.width(SAID), style = style, textAlign = TextAlign.End)
+        Text(happened, Modifier.weight(1.2f), style = style, textAlign = TextAlign.End)
     }
+    if (isNarrow()) Text(happened, Modifier.fillMaxWidth(), style = style, textAlign = TextAlign.End)
 }
 
 @Composable
@@ -175,16 +184,7 @@ private fun Line(check: Check, print: SmallPrint, times: LocalTimes) {
                 .then(if (check.missed) Modifier.background(paper.ink.toColor(), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 3.dp) else Modifier)
                 .semantics(mergeDescendants = true) { contentDescription = spoken },
         ) {
-            if (isNarrow()) {
-                Text(date, Modifier.clearAndSetSemantics {}, style = style)
-                Text(stringResource(R.string.receipts_said_then, check.saidPct, outcome), Modifier.clearAndSetSemantics {}, style = style)
-            } else {
-                Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(8.dp)) {
-                    Text(date, Modifier.weight(1f), style = style)
-                    Text(stringResource(R.string.percent, check.saidPct), Modifier.width(SAID), style = style, textAlign = TextAlign.End)
-                    Text(outcome, Modifier.weight(1.2f), style = style, textAlign = TextAlign.End)
-                }
-            }
+            Columns(date, stringResource(R.string.percent, check.saidPct), outcome, style)
             odd?.let { Text(it, Modifier.clearAndSetSemantics {}, style = printed(MaterialTheme.typography.bodySmall)) }
         }
     }

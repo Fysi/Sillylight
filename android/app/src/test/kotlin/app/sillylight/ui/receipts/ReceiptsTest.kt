@@ -1,12 +1,17 @@
 package app.sillylight.ui.receipts
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import app.sillylight.AppContainer
 import app.sillylight.Backend
 import app.sillylight.app
@@ -79,6 +84,10 @@ class ReceiptsTest {
 
     @Test fun `nothing yet`() = picture("receipts-none", fresh(receipts.copy(here = emptyList(), worstMiss = null, score = null, region = emptyList())))
 
+    private fun Receipts.onItsFirstDay() = copy(here = here.take(1), worstMiss = null, score = null, region = emptyList())
+
+    @Test fun `the first day`() = picture("receipts-first-day", fresh(receipts.onItsFirstDay()))
+
     @Test fun offline() = picture("receipts-offline", stale(receipts))
 
     @Test fun failed() = picture("receipts-failed", Screen.Failed(SERVER_ERROR))
@@ -105,6 +114,25 @@ class ReceiptsTest {
         assertTrue("$texts", texts.indexOf("TOTAL") > worst)
         val print = texts.single { "We got the reversed lines wrong." in it }
         assertTrue(print, "0.2 mm of rain or more" in print && "Example gauge, 3.2 km away" in print && "whole day" in print)
+    }
+
+    @Test fun `with no miss to tell there is no gap for one`() {
+        show { onItsFirstDay() }
+        val gap = compose.onNodeWithText("DAY", useUnmergedTree = true).getUnclippedBoundsInRoot().top -
+            compose.onNodeWithText("Thu 24 Dec").getUnclippedBoundsInRoot().bottom
+        assertTrue("$gap", gap < 30.dp)
+    }
+
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun `with double text a day has two lines, and they still stand in columns`() {
+        show()
+        for (words in listOf("Tue 22 Dec", "65%", "not measured yet", "Sat 19 Dec", "HAPPENED")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(words, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+            assertEquals(words, 1, layouts.single().lineCount)
+        }
+        fun right(words: String) = compose.onNodeWithText(words, useUnmergedTree = true).getUnclippedBoundsInRoot().right
+        assertEquals(right("65%"), right("not measured yet"))
     }
 
     @Test fun `every line says what we said, what happened and whether we were wrong`() {
