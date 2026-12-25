@@ -6,14 +6,13 @@ import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import app.sillylight.MainActivity
 import app.sillylight.app
@@ -95,12 +94,20 @@ class ShellTest {
 
     @Test fun `a tab keeps its place while you look at another`() {
         sees(headline)
-        compose.onNode(hasScrollAction()).performScrollToIndex(2)
         tab("Receipts").performClick()
-        sees("The last fortnight here")
+        val top = "The last fortnight here"
+        val low = "Everywhere we forecast"
+        sees(top)
+        compose.onNodeWithText(low).performScrollTo()
+        fun places() = listOf(top, low).map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot }
+        val before = places()
+        assertTrue("$before is not scrolled", before[0].y < 0)
         tab("Now").performClick()
-        compose.waitForIdle()
-        assertTrue("scrolled back up", runCatching { compose.onNodeWithText(headline).assertIsDisplayed() }.isFailure)
+        sees(headline)
+        compose.onNodeWithText(low).assertDoesNotExist()
+        tab("Receipts").performClick()
+        sees(low)
+        assertEquals(before, places())
     }
 
     @Test fun `back leads from a tab to Now, and from there out`() {

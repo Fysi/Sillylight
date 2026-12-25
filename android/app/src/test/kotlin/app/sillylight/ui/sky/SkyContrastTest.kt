@@ -58,16 +58,21 @@ class SkyContrastTest {
         }
     }
 
-    @Test fun `white text reads over the shader`() {
+    private fun assertReads(width: Int, height: Int, everyHours: Int, textBottoms: List<Double>) {
         val shader = checkNotNull(loadSkyShader(app))
-        val failures = skies(everyHours = 1, weathers).flatMap { (name, state) ->
-            listOf(0.33, 0.7).mapNotNull { textBottom ->
-                shader.setSky(skyPalette(state), skyGeometry(state, textBottom), WIDTH.toFloat(), HEIGHT.toFloat(), 12.5f)
-                fault("$name, text to $textBottom", ShaderTest.render(shader, WIDTH, HEIGHT), textBottom)
+        val failures = skies(everyHours, weathers).flatMap { (name, state) ->
+            textBottoms.mapNotNull { textBottom ->
+                shader.setSky(skyPalette(state), skyGeometry(state, textBottom), width.toFloat(), height.toFloat(), 12.5f)
+                fault("$name, text to $textBottom", ShaderTest.render(shader, width, height), textBottom)
             }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
+
+    @Test fun `white text reads over the shader`() = assertReads(WIDTH, HEIGHT, everyHours = 1, listOf(0.33, 0.7))
+
+    /** On its side a phone has room for less, so the text may fill the screen and go on below it. */
+    @Test fun `white text reads over the shader on a wide screen`() = assertReads(HEIGHT, WIDTH, everyHours = 2, listOf(0.33, 0.9, 1.5))
 
     @Test @Config(sdk = [31], qualifiers = "mdpi")
     fun `white text reads over the Android 12 gradient`() {
@@ -102,13 +107,14 @@ class SkyContrastTest {
      * brighter, but not more than one pixel in twenty.
      */
     private fun fault(name: String, image: Bitmap, textBottom: Double): String? {
-        val bottom = (HEIGHT * textBottom).toInt()
+        val width = image.width
+        val bottom = (image.height * textBottom.coerceAtMost(1.0)).toInt()
         val contrast = Array(bottom) { y ->
-            DoubleArray(WIDTH) { x -> Rgb.White.contrastWith(Rgb.srgb(image.getPixel(x, y) and 0xFFFFFF)) }
+            DoubleArray(width) { x -> Rgb.White.contrastWith(Rgb.srgb(image.getPixel(x, y) and 0xFFFFFF)) }
         }
         val overall = contrast.flatMap { it.asIterable() }.sorted().let { it[it.size / 20] }
         val (worst, where) = (0 until bottom - LETTER step 2).flatMap { top ->
-            (0 until WIDTH - LETTER step 2).map { left ->
+            (0 until width - LETTER step 2).map { left ->
                 val patch = (top until top + LETTER).flatMap { y -> (left until left + LETTER).map { x -> contrast[y][x] } }.sorted()
                 patch[patch.size / 2] to (left to top)
             }

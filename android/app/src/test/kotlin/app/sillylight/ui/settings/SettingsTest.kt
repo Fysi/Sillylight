@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.sillylight.AppContainer
+import app.sillylight.Backend
 import app.sillylight.Fixtures
 import app.sillylight.app
 import app.sillylight.container
@@ -104,10 +106,12 @@ class SettingsTest {
         assertEquals(1, deleted)
     }
 
+    private val moment
+        get() = NewMoment(CellPoint(51.48, 0.0), fixture(Suggestions.serializer(), "suggestions").suggestions[0].window, MomentKind.StaysDry)
+
     /** One of everything that can say something about a person. */
     private fun fillThePhone() = runBlocking {
         val patch = (fixture(PatchReply.serializer(), "patch") as PatchReply.Ready).patch
-        val moment = NewMoment(CellPoint(51.48, 0.0), fixture(Suggestions.serializer(), "suggestions").suggestions[0].window, MomentKind.StaysDry)
         assertTrue(container.whereabouts.update { it.copy(garden = Garden(Pin(51.4779, -0.0015), patch = patch)) })
         assertTrue(container.labels.name(moment, "Barbecue"))
         assertTrue(container.install.watch(moment) is Reply.Ok)
@@ -127,6 +131,20 @@ class SettingsTest {
         assertEquals(Whereabouts(), container.whereabouts.value.value)
         assertTrue(runBlocking { container.labels.all.first() }.isEmpty())
         assertTrue("DELETE /v1/installs/me" in app.fixtures.asked)
+    }
+
+    @Test fun `an answer that arrives during the deletion is deleted too`() = runBlocking {
+        lateinit var slow: AppContainer
+        val backend = app.fixtures.backend()
+        val http = backend.http.newBuilder()
+        http.interceptors().add(0) { chain ->
+            if (chain.request().method == "DELETE") assertTrue(slow.replies.save("late", "{}", Fixtures.NOW))
+            chain.proceed(chain.request())
+        }
+        slow = AppContainer(app, Backend(backend.url, http.build(), backend.clock))
+        assertTrue(slow.install.watch(moment) is Reply.Ok)
+        assertTrue(slow.deleteMyData() is Reply.Ok)
+        assertEquals(emptySet<String>(), filesOnThePhone())
     }
 
     @Test fun `without a connection the phone is wiped and the server can be tried again`() {
