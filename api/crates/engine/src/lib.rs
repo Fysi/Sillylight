@@ -9,7 +9,9 @@ mod answers_washing;
 mod answers_windscreen;
 pub mod forecast;
 pub mod garden;
+mod garden_light;
 pub mod moments;
+mod moments_count;
 mod near_dangers;
 mod near_days;
 mod near_frost;
@@ -19,6 +21,8 @@ mod near_rain;
 mod near_sun;
 pub mod receipts;
 pub mod sky;
+mod sky_odds;
+mod sky_sun;
 pub mod voice;
 
 use serde::{Deserialize, Serialize};
