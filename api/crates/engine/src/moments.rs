@@ -332,8 +332,10 @@ impl Progress {
                 self.settled_dry.map(|_| NoticeKind::Settled)
             }
         };
-        // A look without an answer can hardly say that the answer is settled.
-        if let Some(newest) = self.looks.last_mut().filter(|l| l.dry.is_some() && self.settled_dry.is_some())
+        // A look with no answer, or with the other one, can hardly say that the answer is settled.
+        let settled_dry = self.settled_dry;
+        if let Some(newest) =
+            self.looks.last_mut().filter(|l| settled_dry.is_some_and(|dry| l.is_on_side(dry)))
         {
             newest.state = MomentState::Settled;
         }

@@ -353,8 +353,10 @@ fn it_flips_on_the_third_run_in_a_row_on_the_other_side() {
     let mut watch = settled();
     assert_eq!(watch.see("2027-01-07T15:00:00Z", 6), []);
     assert_eq!(watch.see("2027-01-07T18:00:00Z", 0), []);
-    // Not a change of mind yet, but it does not repeat that it will be dry.
+    // Not a change of mind yet, but it does not repeat that it will be dry. "Settled" beside a 5% chance of staying dry
+    // would read as settled on rain.
     assert_eq!(watch.progress.settled_dry, Some(true));
+    assert_eq!(watch.progress.looks.last().unwrap().state, MomentState::Watching);
     assert_eq!(watch.says(), [Say::MomentCount { dry: 0, of: 18, covers: barbecue() }]);
     assert_eq!(watch.see("2027-01-07T21:00:00Z", 6), FLIPPED);
     assert_eq!(watch.says(), [Say::MomentFlipped { dry: false, dry_versions: 6, of: 18 }]);
@@ -447,6 +449,20 @@ fn the_last_word_waits_for_a_look_that_knows_something() {
     assert!(watch.progress.notices.is_empty());
     assert_eq!(watch.next, t("2027-01-09T09:00:00Z"));
     assert_eq!(watch.see("2027-01-09T09:00:00Z", 11), FINAL);
+}
+
+/// With nothing to count, the published chance is all there is to say.
+#[test]
+fn the_last_word_can_do_without_versions() {
+    let mut watch = Watch::new();
+    for now in ["2027-01-09T05:00:00Z", "2027-01-09T08:00:00Z"].map(t) {
+        let near = published(0.3, now);
+        watch.look(now, Evidence { near: Some(&near), ..Evidence::default() });
+    }
+    let notice = watch.progress.notices[0];
+    assert_eq!((notice.kind, notice.dry.percent(), notice.of), (NoticeKind::Final, 70, 0));
+    let last_word = Say::MomentFinal { dry: notice.dry };
+    assert_eq!(watch.says(), [last_word, Say::Missing { input: Input::Versions }]);
 }
 
 /// Whoever adds a moment is looking at the answer.
@@ -570,12 +586,13 @@ fn a_look_without_an_answer_keeps_what_was_settled_and_says_what_is_missing() {
     assert_eq!((found.state, found.dry), (MomentState::Watching, None));
     assert_eq!(watch.says(), [Say::Missing { input: Input::Versions }]);
     // The next look goes on from before.
-    assert_eq!(watch.see("2027-01-07T18:00:00Z", 6), []);
+    assert_eq!(watch.see("2027-01-07T18:00:00Z", 13), []);
     assert_eq!(watch.progress.looks.last().unwrap().state, MomentState::Settled);
     // And between three runs in a row, one without an answer is no interruption.
-    watch.look(t("2027-01-07T21:00:00Z"), Evidence::default());
-    assert_eq!(watch.see("2027-01-08T00:00:00Z", 6), []);
-    assert_eq!(watch.see("2027-01-08T03:00:00Z", 6), FLIPPED);
+    assert_eq!(watch.see("2027-01-07T21:00:00Z", 6), []);
+    watch.look(t("2027-01-08T00:00:00Z"), Evidence::default());
+    assert_eq!(watch.see("2027-01-08T03:00:00Z", 6), []);
+    assert_eq!(watch.see("2027-01-08T06:00:00Z", 6), FLIPPED);
 }
 
 #[test]
