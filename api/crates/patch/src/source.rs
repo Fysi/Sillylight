@@ -12,10 +12,9 @@ pub const COALESCE_MAX: u64 = 4 * 1024 * 1024;
 /// Rules for implementers:
 /// - return one buffer per range, in the same order;
 /// - a range that runs past the end of the file returns a short buffer, not an error;
-/// - a missing object is [`PatchError::NotFound`];
 /// - a server that ignores `Range` and sends the whole file must be treated as an error.
 pub trait RangeSource {
-    fn read(&self, ranges: Vec<Range<u64>>) -> impl Future<Output = Result<Vec<Vec<u8>>, PatchError>>;
+    fn read(&self, ranges: Vec<Range<u64>>) -> impl Future<Output = Result<Vec<Vec<u8>>, PatchError>> + Send;
 }
 
 /// Merges sorted or unsorted ranges into as few requests as the limits allow.

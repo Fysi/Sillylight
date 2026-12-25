@@ -20,8 +20,9 @@ const MAX_IFDS: usize = 12;
 const MAX_TAGS: u64 = 256;
 /// Bounds the open loop on hostile or broken files.
 const MAX_OPEN_READS: usize = 16;
-const MAX_CHUNK_SIDE: u32 = 4096;
-const MAX_CHUNK_BYTES: u64 = 32 * 1024 * 1024;
+/// Largest chunk unpacked: 4 MB, which is a tile of GLO-30. A 300-byte file can claim one of a gigabyte.
+const MAX_CHUNK_CELLS: u64 = 1024 * 1024;
+const MAX_CHUNK_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Offsets or byte counts, left in the file until a window needs them.
 #[derive(Clone, Debug)]
@@ -124,11 +125,11 @@ impl<S: RangeSource> Tiff<S> {
             .or(self.levels.first())
     }
 
-    /// Reads the part of `level` inside `area`. `None` when they do not touch.
-    pub async fn read(&self, level: &Level, area: Bbox) -> Result<Option<Raster>, PatchError> {
-        let Some(win) = level.window(area) else { return Ok(None) };
-        let mut out = win.raster(level)?;
-        let chunks = level.chunks(&win);
+    /// Fetches every chunk of `level` that touches `area`, and unpacks the part inside `keep`. The server sees
+    /// `area` only, so make it one that says nothing about a pin. `None` when nothing is left to unpack.
+    pub async fn read(&self, level: &Level, area: Bbox, keep: Bbox) -> Result<Option<Raster>, PatchError> {
+        let Some(asked) = level.window(area) else { return Ok(None) };
+        let chunks = level.chunks(&asked);
         let index = self.chunk_ranges(level, &chunks).await?;
         let wanted: Vec<Range<u64>> = index.iter().flatten().cloned().collect();
         let requests = coalesce(wanted, COALESCE_GAP, COALESCE_MAX);
@@ -137,9 +138,12 @@ impl<S: RangeSource> Tiff<S> {
         for (r, body) in requests.iter().zip(bodies) {
             data.add(r.start, body);
         }
+        let Some(win) = level.window(keep) else { return Ok(None) };
+        let mut out = win.raster(level)?;
+        let kept = level.chunks(&win);
         for ((cx, cy), range) in chunks.into_iter().zip(index) {
             // A zero-length chunk is a hole: leave it as no data.
-            let Some(range) = range else { continue };
+            let Some(range) = range.filter(|_| kept.contains(&(cx, cy))) else { continue };
             let raw = data.get(&range).ok_or(PatchError::Truncated)?;
             let rows = level.stored_rows(cy);
             let cells = decode_chunk(
@@ -478,11 +482,10 @@ fn read_level(ifd: &Ifd<'_>, base: Option<&Level>) -> Result<Option<Level>, Miss
         (false, width, rows as u32, offsets, ifd.table(279)?)
     };
     let counts = counts.ok_or(PatchError::BadTiff("no byte counts"))?;
-    let too_big = |side: u32| side > MAX_CHUNK_SIDE;
     if width == 0 || height == 0 || chunk_w == 0 || chunk_h == 0 {
         return Err(PatchError::BadTiff("empty image").into());
     }
-    if too_big(chunk_h) || (tiled && too_big(chunk_w)) || chunk_w > 65_536 {
+    if u64::from(chunk_w) * u64::from(chunk_h) > MAX_CHUNK_CELLS {
         return Err(PatchError::TooLarge("chunk").into());
     }
     let (x0, y0, sx, sy) = match (ifd.doubles::<3>(33550)?, ifd.doubles::<6>(33922)?, base) {

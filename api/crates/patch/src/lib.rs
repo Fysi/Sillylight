@@ -1,4 +1,4 @@
-//! Your Patch: what the sky, sun and wind look like from one exact spot.
+//! Your Patch: what the sky and sun look like from one exact spot, in any country.
 //!
 //! Everything here is a pure function of its inputs. Bytes arrive through
 //! [`source::RangeSource`]; times arrive as Unix seconds. Nothing reads a clock,
@@ -10,7 +10,6 @@ pub mod far;
 pub mod hillshade;
 pub mod horizon;
 pub mod raster;
-pub mod shelter;
 pub mod skyline;
 pub mod solar;
 pub mod source;

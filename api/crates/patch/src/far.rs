@@ -3,13 +3,19 @@
 use crate::horizon::NOTHING;
 use crate::raster::{Bbox, Raster};
 use sl_core::LatLon;
+use std::ops::Range;
 
 /// Where the laser scan stops and this takes over, in metres.
 pub const NEAR_EDGE_M: f64 = 500.0;
 pub const FAR_EDGE_M: f64 = 30_000.0;
-/// Out to here the finer of the two overviews is used.
+/// Out to here the model is read at its full 30 m. Averaged to 120 m, Arthur's Seat loses a third of a degree seen
+/// from Edinburgh Castle, and Braemar gets its first March sun over an hour early.
 pub const FINE_EDGE_M: f64 = 3_000.0;
+/// Half a cell, so that no summit is stepped over.
+const FINE_STEP_M: f64 = 15.0;
+const COARSE_STEP_M: f64 = 60.0;
 const EARTH_RADIUS_M: f64 = 6_371_000.0;
+const METRES_PER_DEGREE: f64 = 111_320.0;
 /// Curvature less the usual bending of light: hides 61 m at 30 km.
 const CURVATURE: f64 = 0.87 / (2.0 * EARTH_RADIUS_M);
 
@@ -22,10 +28,11 @@ pub fn tile_key(lat: i32, lon: i32) -> String {
     format!("{name}/{name}.tif")
 }
 
-/// Box around a point, in degrees.
+/// Box around a point, in degrees, that holds everything within `metres` of it.
 #[must_use]
 pub fn degrees_around(p: LatLon, metres: f64) -> Bbox {
-    let dlat = metres / 111_000.0;
+    // The shortest a degree of latitude gets, with one percent to spare for longitude.
+    let dlat = metres / 109_500.0;
     let dlon = dlat / p.lat.to_radians().cos().max(0.1);
     Bbox { west: p.lon - dlon, south: p.lat - dlat, east: p.lon + dlon, north: p.lat + dlat }
 }
@@ -45,24 +52,34 @@ pub struct FarTerrain {
 }
 
 impl FarTerrain {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.fine.is_empty() && self.coarse.is_empty()
+    }
+
     /// Steepest slope (tangent) towards a true bearing between 500 m and 30 km.
     #[must_use]
     pub fn steepest_slope(&self, from: LatLon, eye_z: f64, true_bearing: f64) -> f64 {
-        let (sin, cos) = true_bearing.to_radians().sin_cos();
-        let mut best = NOTHING;
-        let mut d = NEAR_EDGE_M;
-        while d <= FAR_EDGE_M {
-            let (rings, step) = if d < FINE_EDGE_M { (&self.fine, 60.0) } else { (&self.coarse, 120.0) };
-            let lat = from.lat + d * cos / 111_320.0;
-            // Halfway latitude keeps the bearing true to about 0.01 degrees at 30 km.
-            let mid = ((from.lat + lat) / 2.0).to_radians().cos();
-            let lon = from.lon + d * sin / (111_320.0 * mid);
-            let height = rings.iter().find_map(|r| r.at(lon, lat)).map_or(0.0, f64::from);
-            best = best.max((height - CURVATURE * d * d - eye_z) / d);
-            d += step;
-        }
-        best
+        let fine = ring(&self.fine, NEAR_EDGE_M..FINE_EDGE_M, FINE_STEP_M, from, eye_z, true_bearing);
+        let coarse = ring(&self.coarse, FINE_EDGE_M..FAR_EDGE_M, COARSE_STEP_M, from, eye_z, true_bearing);
+        fine.max(coarse)
     }
+}
+
+fn ring(tiles: &[Raster], reach: Range<f64>, step: f64, from: LatLon, eye_z: f64, true_bearing: f64) -> f64 {
+    let (sin, cos) = true_bearing.to_radians().sin_cos();
+    let (sin_lat, cos_lat) = from.lat.to_radians().sin_cos();
+    let steps = ((reach.end - reach.start) / step) as u32;
+    let slopes = (0..=steps).map(|i| {
+        let d = reach.start + f64::from(i) * step;
+        let north = d * cos / METRES_PER_DEGREE;
+        // The cosine halfway there keeps the bearing true to about 0.01 degrees at 30 km.
+        let halfway = cos_lat - sin_lat * north.to_radians() / 2.0;
+        let (lat, lon) = (from.lat + north, from.lon + d * sin / (METRES_PER_DEGREE * halfway));
+        let height = tiles.iter().find_map(|r| r.at(lon, lat)).map_or(0.0, f64::from);
+        (height - CURVATURE * d * d - eye_z) / d
+    });
+    slopes.fold(NOTHING, f64::max)
 }
 
 #[cfg(test)]

@@ -20,7 +20,7 @@ use sl_patch::tiff::Tiff;
 fn read(source: impl RangeSource, cell: f64, area: Bbox) -> Result<Option<Raster>, PatchError> {
     let file = block_on(Tiff::open(source))?;
     let level = file.level_for(cell).unwrap();
-    block_on(file.read(level, area))
+    block_on(file.read(level, area, area))
 }
 
 fn square(x: f64, y: f64, half: f64) -> Bbox {
@@ -50,7 +50,8 @@ fn arthurs_seat_from_edinburgh_castle() {
         Raster::covering(Bbox { west: 325_000.0, south: 672_400.0, east: 328_000.0, north: 673_700.0 }, 8.0)
             .unwrap();
     scene.fill_from(&hill);
-    let eye = Eye { e: 325_282.7, n: 673_500.3, z: 107.97 + 1.5 };
+    let own = Bbox { west: 325_282.5, south: 673_500.0, east: 325_283.0, north: 673_500.5 };
+    let eye = Eye { e: 325_282.7, n: 673_500.3, z: 107.97 + 1.5, own };
     let (slope, bearing) = (0..3600)
         .map(|i| f64::from(i) / 10.0)
         .map(|b| (steepest_slope(&scene, eye, b, 0.0, 3000.0), b))
@@ -84,4 +85,28 @@ fn broken_files_are_errors_not_panics() {
     let html: &[u8] = b"<html><body>You are making too many requests</body></html>";
     assert_eq!(read(html, 0.5, area).err(), Some(PatchError::BadTiff("magic number")));
     assert_eq!(read(&[][..], 0.5, area).err(), Some(PatchError::Truncated));
+}
+
+/// Three hundred bytes that claim to unpack into a gigabyte.
+#[test]
+fn a_small_file_cannot_make_us_allocate_a_gigabyte() {
+    let mut bomb = geotiff(0.0, 4096.0, 1.0, 128, 128, |_, _| 0.0);
+    bomb.truncate(300);
+    // Strips instead of tiles: 65,536 cells wide and 4,096 rows deep, LZW.
+    for (tag, value) in [(256u16, 65_536u32), (257, 4096), (259, 5), (322, 0), (323, 0)] {
+        let at = entry(&bomb, tag);
+        bomb[at + 8..at + 12].copy_from_slice(&value.to_le_bytes());
+    }
+    for (tiled, strips, value) in [(322u16, 278u16, 4096u32), (324, 273, 0), (325, 279, 100)] {
+        let at = entry(&bomb, tiled);
+        bomb[at..at + 2].copy_from_slice(&strips.to_le_bytes());
+        bomb[at + 8..at + 12].copy_from_slice(&value.to_le_bytes());
+    }
+    let got = read(bomb.as_slice(), 1.0, square(100.0, 100.0, 5.0));
+    assert_eq!(got.err(), Some(PatchError::TooLarge("chunk")));
+}
+
+/// Where the 12-byte directory entry of a tag starts.
+fn entry(file: &[u8], tag: u16) -> usize {
+    (10..file.len()).step_by(12).find(|at| file[*at..at + 2] == tag.to_le_bytes()).unwrap()
 }
