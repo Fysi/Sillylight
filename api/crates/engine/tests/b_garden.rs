@@ -107,6 +107,19 @@ fn the_sun_comes_back_over_a_wall_at_the_equinox() {
     assert_near_date(earliest, "2027-03-20");
 }
 
+/// Between two houses the sun shines for up to 14 minutes and 15 seconds a day all winter. That is under a quarter of
+/// an hour on every day until 25 March, when it clears the roofs.
+#[test]
+fn a_gap_that_is_too_narrow_stays_too_narrow() {
+    let gap = patch(&[((0.0, 0.0), &|bearing| if (bearing - 180.0).abs() < 1.75 { 0.0 } else { 40.0 })]);
+    let back = t("2027-03-25T00:00:00Z");
+    for date in
+        ["2026-11-10", "2026-11-25", "2026-12-10", "2026-12-25", "2026-12-26", "2027-01-10", "2027-02-10"]
+    {
+        assert_eq!(day_at(date, &gap).season, Season::Returns { earliest: back, latest: back }, "{date}");
+    }
+}
+
 /// One corner that keeps a gleam of winter sun must not hide the day it comes back to the rest.
 #[test]
 fn a_season_is_about_a_fair_share_of_the_patch() {

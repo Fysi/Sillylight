@@ -1,6 +1,9 @@
 //! Which points of a patch are in sun, minute by minute and day by day through a year.
 
-use crate::{garden::Season, sky_sun::solar_noon};
+use crate::{
+    garden::Season,
+    sky_sun::{first_light, solar_noon},
+};
 use sl_core::{
     LatLon, LocalClock, Patch, UnixTime,
     time::{DAY, HOUR, MINUTE},
@@ -69,31 +72,50 @@ fn lit(skylines: &[Skyline], sun: &SunPosition) -> Lit {
     if sun.altitude <= 0.0 { 0 } else { skylines.iter().enumerate().map(bit).sum() }
 }
 
-/// The points that get at least [`SUNNY_STEPS`] on the local day that starts at `from`.
+/// The points that get at least [`SUNNY_STEPS`] worth of sun on the local day that starts at `from`.
 ///
-/// Works outwards from midday and stops at the first dark step or once every point has had enough, which makes a
-/// year cheap.
+/// Timed to the second. In whole steps, a gap between houses that lets the sun through for 14 minutes would be sunny on
+/// some days and not on others, depending on how the steps fall. Works outwards from midday and stops at the first dark
+/// step or once every point has had enough, which makes a year cheap.
 fn sunny_points(from: UnixTime, at: LatLon, skylines: &[Skyline]) -> Lit {
+    let enough = SUNNY_STEPS as i64 * STEP_SECS;
     let everything = (0..skylines.len()).fold(0, |all, point| all | (1 << point));
-    let noon = solar_noon(from.plus(DAY / 2), at).since(from) / STEP_SECS;
-    let half_a_day = DAY / 2 / STEP_SECS;
+    let noon = solar_noon(from.plus(DAY / 2), at);
     let mut sunny = 0;
     let mut had = vec![0; skylines.len()];
-    let mut look = |step: i64| {
-        let sun = sun_position(middle(from, step).0, at);
-        for (point, (skyline, had)) in skylines.iter().zip(&mut had).enumerate() {
-            if !is_lit(sunny, point) && in_sun(skyline, &sun) {
-                *had += 1;
-                if *had >= SUNNY_STEPS {
-                    sunny |= 1 << point;
+    for step in [STEP_SECS, -STEP_SECS] {
+        let mut last = (noon, sun_position(noon.0, at));
+        while last.0.since(noon).abs() < DAY / 2 && last.1.altitude > 0.0 && sunny != everything {
+            let next_at = last.0.plus(step);
+            let next = (next_at, sun_position(next_at.0, at));
+            for (point, (skyline, had)) in skylines.iter().zip(&mut had).enumerate() {
+                if !is_lit(sunny, point) {
+                    *had += lit_between(skyline, last, next);
+                    sunny |= Lit::from(*had >= enough) << point;
                 }
             }
+            last = next;
         }
-        sun.altitude > 0.0 && sunny != everything
-    };
-    let _ = (noon..noon + half_a_day).all(&mut look);
-    let _ = (noon - half_a_day..noon).rev().all(&mut look);
+    }
     sunny
+}
+
+/// Seconds of sun between two moments one step apart, if it comes or goes no more than once.
+fn lit_between(skyline: &Skyline, a: (UnixTime, SunPosition), b: (UnixTime, SunPosition)) -> i64 {
+    let (dark, light) = match (in_sun(skyline, &a.1), in_sun(skyline, &b.1)) {
+        (true, true) => return STEP_SECS,
+        (false, false) => return 0,
+        (false, true) => (a.0, b.0),
+        (true, false) => (b.0, a.0),
+    };
+    // The short way round. In five minutes the sun strays 0.004 degrees from a straight line, at 51 degrees north.
+    let turn = (b.1.azimuth - a.1.azimuth + 180.0).rem_euclid(360.0) - 180.0;
+    let sun_reaches = |t: UnixTime| {
+        let share = t.since(a.0) as f64 / b.0.since(a.0) as f64;
+        let altitude = a.1.altitude + share * (b.1.altitude - a.1.altitude);
+        in_sun(skyline, &SunPosition { azimuth: a.1.azimuth + share * turn, altitude })
+    };
+    first_light(dark, light, sun_reaches).since(light).abs()
 }
 
 /// When the sun leaves the patch or comes back, looking a year ahead from the local day that starts at `from`.

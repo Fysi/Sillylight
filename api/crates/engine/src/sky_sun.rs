@@ -27,16 +27,22 @@ pub fn rise_and_set(midday: UnixTime, at: LatLon) -> (Option<UnixTime>, Option<U
     (crossing(noon.plus(-DAY / 2), noon, at), crossing(noon.plus(DAY / 2), noon, at))
 }
 
-/// The moment between `dark` and `light` when the sun's edge touches the horizon.
-fn crossing(mut dark: UnixTime, mut light: UnixTime, at: LatLon) -> Option<UnixTime> {
+/// The minute between `dark` and `light` when the sun's edge touches the horizon.
+fn crossing(dark: UnixTime, light: UnixTime, at: LatLon) -> Option<UnixTime> {
     let up = |t: UnixTime| sun_position(t.0, at).altitude > UPPER_EDGE_DEG;
     if up(dark) || !up(light) {
         return None;
     }
+    // Finer would be false: real air bends light more or less than the convention says.
+    let nearest = first_light(dark, light, up).plus(MINUTE / 2);
+    Some(UnixTime(nearest.0.div_euclid(MINUTE) * MINUTE))
+}
+
+/// Where dark turns to light between a dark moment and a light one, whichever comes first. To the second.
+pub fn first_light(mut dark: UnixTime, mut light: UnixTime, is_light: impl Fn(UnixTime) -> bool) -> UnixTime {
     while dark.since(light).abs() > 1 {
         let middle = dark.plus(light.since(dark) / 2);
-        if up(middle) { light = middle } else { dark = middle }
+        if is_light(middle) { light = middle } else { dark = middle }
     }
-    // Finer would be false: real air bends light more or less than the convention says.
-    Some(light.plus(MINUTE / 2)).map(|t| UnixTime(t.0.div_euclid(MINUTE) * MINUTE))
+    light
 }
