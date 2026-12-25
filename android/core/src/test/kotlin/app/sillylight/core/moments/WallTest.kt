@@ -59,6 +59,7 @@ class WallTest {
         assertNull(large(2, "Both versions stay dry from midday to 6pm on Saturday."))
         assertNull("not part of another number", large(18, "In 2018 it rained."))
         assertNull("a date is not a count", large(18, "On 18 January it could be dry or wet."))
+        assertNull("it would tear a sentence apart", large(18, "It rains in 5 of 18 versions."))
     }
 
     @Test fun `hours with the same weather are one spell`() {
