@@ -16,10 +16,11 @@ use common::{
     ready, zip,
 };
 use sl_core::{
-    Error, ExactPin, Fault, Patch, Ports, Preview, Result, Scan,
+    Error, ExactPin, Fault, Patch, Ports, Preview, Region, Result, Scan,
     ports::{BlobStore, ByteStream, HttpClient, HttpReply, HttpRequest, Upload},
     scan::StandingOn,
 };
+use sl_region_gb::Gb;
 use sl_testkit::reply;
 use std::{
     ops::Range,
@@ -252,22 +253,30 @@ impl HttpClient for Slow {
     }
 }
 
-/// Eight at once took 106 MB of the 128 MB that every request in an isolate shares.
+/// Eight at once took 106 MB of the 128 MB that every request in an isolate shares. The Worker makes a new [`Gb`]
+/// for each request, so counting inside one would count nothing.
 #[tokio::test]
 async fn two_patches_at_once_and_the_third_is_told_before_it_pays() {
     let scans = Scans::holyrood(|_, _| 0.0);
     let mut ports: Ports = scans.ports();
     ports.http = Box::new(Slow(ports.http));
-    let (maker, pin) = (scans.maker(), HOLYROOD.pin(0.0, 0.0));
-    let build = || maker.build(&ports, &pin, StandingOn::Ground);
-    let (a, b, c, preview, check) =
-        tokio::join!(build(), build(), build(), maker.preview(&ports, &pin), maker.check(&ports, &pin));
+    let pin = HOLYROOD.pin(0.0, 0.0);
+    let requests: [Gb; 5] = std::array::from_fn(|_| Gb::default());
+    let [a, b, c, preview, check] = requests.each_ref().map(|gb| gb.patch_maker().unwrap());
+    let ground = StandingOn::Ground;
+    let (a, b, c, preview, check) = tokio::join!(
+        a.build(&ports, &pin, ground),
+        b.build(&ports, &pin, ground),
+        c.build(&ports, &pin, ground),
+        preview.preview(&ports, &pin),
+        check.check(&ports, &pin)
+    );
     assert!(matches!(a, Ok(Scan::Ready(_))) && matches!(b, Ok(Scan::Ready(_))));
     let full = Error::Busy { retry_after_secs: 3 };
     assert_eq!((c, preview), (Err::<Scan<Patch>, _>(full.clone()), Err::<Scan<Preview>, _>(full.clone())));
     // `check` comes before the day's allowance is spent.
     assert_eq!(check, Err(full));
-    assert_eq!(maker.check(&ports, &pin).await, Ok(Scan::Ready(())));
+    assert_eq!(scans.check(&pin).await, Ok(Scan::Ready(())));
 }
 
 #[tokio::test]
