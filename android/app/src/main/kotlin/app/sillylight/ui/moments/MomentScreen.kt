@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -165,7 +166,7 @@ private fun Wall(versions: Versions, before: Versions?, cell: CellPoint, times: 
     val position = place?.let { stringResource(R.string.moments_version, it + 1, count) }
     SkyWall(
         versions, before, cell, place, { chosen = it },
-        summary = stringResource(R.string.moments_wall, count, summary),
+        summary = pluralStringResource(R.plurals.moments_wall, count, count, summary),
         chosenWords = position,
         modifier = Modifier.padding(vertical = 4.dp),
     )
@@ -190,7 +191,7 @@ private fun Wall(versions: Versions, before: Versions?, cell: CellPoint, times: 
     val from = times.clock(versions.covers.from)
     val to = times.clock(versions.covers.to)
     Text(
-        if (versions.stepH > 1) stringResource(R.string.moments_wall_covers, from, to, versions.stepH)
+        if (versions.stepH > 1) pluralStringResource(R.plurals.moments_wall_covers, versions.stepH, from, to, versions.stepH)
         else stringResource(R.string.moments_wall_covers_same, from, to),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

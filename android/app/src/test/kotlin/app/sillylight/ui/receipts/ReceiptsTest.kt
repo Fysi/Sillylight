@@ -13,6 +13,7 @@ import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.MeasuredBy
+import app.sillylight.core.api.RainEvent
 import app.sillylight.core.api.Receipts
 import app.sillylight.core.load.Screen
 import app.sillylight.core.receipts.HomeQuestion
@@ -181,6 +182,11 @@ class ReceiptsTest {
         assertTrue("$texts", "When we said about 60%, it rained 1 time out of 2." in texts)
         assertTrue("$texts", texts.none { "That is" in it || it == "Does 70% mean 70%?" || "average chance" in it })
         assertTrue("the replayed ones are gone", texts.none { "19" in it && "out of" in it })
+    }
+
+    @Test fun `what counts as rain is only said again when it is something else`() {
+        show { copy(region = region.map { it.copy(event = RainEvent(1.0, 6)) }) }
+        assertTrue("${compose.texts()}", "Here rain means 1 mm or more in 6 hours." in compose.texts())
     }
 
     @Test fun `each row of the chart is a sentence, and the one next to 70 is written out`() {

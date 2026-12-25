@@ -64,7 +64,10 @@
         <item quantity="one">%1$d day so far. We wait for %2$d before we show percentages, because until then they are mostly luck.</item>
         <item quantity="other">%1$d days so far. We wait for %2$d before we show percentages, because until then they are mostly luck.</item>
     </plurals>
-    <string name="receipts_region_rain">Here rain means %1$s mm or more in %2$d hours.</string>
+    <plurals name="receipts_region_rain">
+        <item quantity="one">Here rain means %1$s mm or more in %2$d hour.</item>
+        <item quantity="other">Here rain means %1$s mm or more in %2$d hours.</item>
+    </plurals>
     <string name="receipts_skill">Somebody who always gives the average chance would have been further out. We took away %1$d%% of their error.</string>
     <string name="receipts_skill_none">Somebody who always gives the average chance would have done just as well as we did.</string>
     <string name="receipts_skill_negative">Somebody who always gives the average chance would have done better than we did. Our error was %1$d%% larger than theirs.</string>

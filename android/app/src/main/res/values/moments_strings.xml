@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Like "Fri 1 Jan, 12pm to 4pm" -->
     <string name="moments_span">%1$s, %2$s to %3$s</string>
     <!-- A place that the phone has no name for -->
@@ -33,8 +33,14 @@
     <string name="moments_too_late">We can watch up to a year ahead. Pick an earlier day.</string>
 
     <!-- One moment -->
-    <string name="moments_wall">%1$d versions of the forecast, each as a small sky, from grim to glorious. %2$s</string>
-    <string name="moments_wall_covers">Each sky shows %1$s to %2$s, because these forecasts come in steps of %3$d hours. They only tell us about rain, so there is no sun in them.</string>
+    <plurals name="moments_wall">
+        <item quantity="one">%1$d version of the forecast, as a small sky. %2$s</item>
+        <item quantity="other">%1$d versions of the forecast, each as a small sky, from grim to glorious. %2$s</item>
+    </plurals>
+    <plurals name="moments_wall_covers">
+        <item quantity="one">Each sky shows %1$s to %2$s, because these forecasts come in steps of %3$d hour. They only tell us about rain, so there is no sun in them.</item>
+        <item quantity="other">Each sky shows %1$s to %2$s, because these forecasts come in steps of %3$d hours. They only tell us about rain, so there is no sun in them.</item>
+    </plurals>
     <string name="moments_wall_covers_same">Each sky shows %1$s to %2$s. These forecasts only tell us about rain, so there is no sun in them.</string>
     <string name="moments_wall_hint">Tap a sky for its hours.</string>
     <string name="moments_version">Version %1$d of %2$d</string>
@@ -45,13 +51,14 @@
     <string name="moments_spell_wet">Wet from %1$s to %2$s.</string>
     <string name="moments_spell_washout">A washout from %1$s to %2$s.</string>
     <string name="moments_spell_unknown">Unknown from %1$s to %2$s.</string>
-    <string name="moments_tally_dry">%1$d dry</string>
-    <string name="moments_tally_damp">%1$d damp</string>
-    <string name="moments_tally_wet">%1$d wet</string>
-    <string name="moments_tally_washout">%1$d washed out</string>
-    <string name="moments_tally_unknown">%1$d with hours missing</string>
+    <!-- None of these words has a plural -->
+    <string name="moments_tally_dry" tools:ignore="PluralsCandidate">%1$d dry</string>
+    <string name="moments_tally_damp" tools:ignore="PluralsCandidate">%1$d damp</string>
+    <string name="moments_tally_wet" tools:ignore="PluralsCandidate">%1$d wet</string>
+    <string name="moments_tally_washout" tools:ignore="PluralsCandidate">%1$d washed out</string>
+    <string name="moments_tally_unknown" tools:ignore="PluralsCandidate">%1$d with hours missing</string>
     <string name="moments_chance">Our own chance of it staying dry: %1$d%%.</string>
-    <string name="moments_before">It was %1$d of %2$d when you last looked.</string>
+    <string name="moments_before" tools:ignore="PluralsCandidate">It was %1$d of %2$d when you last looked.</string>
     <string name="moments_no_wall">The wall of versions goes up here when we have them.</string>
     <string name="moments_look_again">We look again at %1$s.</string>
     <string name="moments_look_again_day">We look again on %1$s at %2$s.</string>

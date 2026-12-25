@@ -15,8 +15,8 @@ import app.sillylight.ui.moments.datedSpan
 import kotlin.time.Clock
 
 /**
- * What a moment has to say while the app is closed. A locked phone shows neither what they call it nor when it is, and
- * a notification never says where.
+ * What a moment has to say while the app is closed. A locked phone shows the server's sentence and not what they
+ * call it, and a notification never says where.
  */
 internal class MomentNotifications(private val context: Context, private val clock: Clock) {
     private val manager = context.getSystemService(NotificationManager::class.java)

@@ -78,7 +78,7 @@ fun Everywhere(region: List<Reliability>, saidAlready: RainEvent?) {
         }
         if (part.replayed) Text(stringResource(R.string.receipts_replayed_about), style = MaterialTheme.typography.bodyMedium)
         if (part.event != saidAlready) {
-            Text(stringResource(R.string.receipts_region_rain, part.event.millimetres, part.event.periodH), style = MaterialTheme.typography.bodyMedium)
+            Text(pluralStringResource(R.plurals.receipts_region_rain, part.event.periodH, part.event.millimetres, part.event.periodH), style = MaterialTheme.typography.bodyMedium)
         }
         if (part.hasEnoughDays) WithPercentages(part) else OnlyCounts(part)
     }
