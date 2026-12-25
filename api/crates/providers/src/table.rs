@@ -280,6 +280,27 @@ mod tests {
         assert_eq!(late.err(), Some(Unreadable("not today's forecast")));
     }
 
+    /// One of the seven places on record had -0.6 mm. A little more must not cost everybody the rain, and a number
+    /// that stands for "missing" must not pass as dry.
+    #[test]
+    fn rain_a_little_below_zero_is_dry_and_far_below_is_an_error() {
+        let with = |mm: f64| {
+            let mut answer: serde_json::Value = serde_json::from_slice(RAIN).unwrap();
+            answer["hourly"]["precipitation_ecmwf_ifs025_ensemble"][50] = mm.into();
+            read(Dataset::Rain, &answer.to_string())
+        };
+        for mm in [-0.6, -1.2, -3.0] {
+            let table = with(mm).ok().unwrap();
+            assert_eq!(
+                table.value(Model::IfsMembers, Column::Rain, table.first().plus(50 * SIX_HOURS)),
+                Some(0.0)
+            );
+        }
+        for mm in [-99.0, -999.0, -9999.0] {
+            assert_eq!(with(mm).err(), Some(Fault::Implausible("a value no weather could give")));
+        }
+    }
+
     #[test]
     fn a_model_whose_age_nobody_knows_is_left_out() {
         let known = [(Model::GefsMembers, NOW.day_floor())];

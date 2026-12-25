@@ -107,8 +107,9 @@ impl Column {
         const DEGREES: (f64, f64) = (-90.0, 60.0);
         const PERCENT: (f64, f64) = (0.0, 100.0);
         const METRES: (f64, f64) = (0.0, 1e6);
-        // The ECMWF members hold a few values of -0.1 and -0.2, a side effect of how they are packed.
-        const MILLIMETRES: (f64, f64) = (-1.0, 1000.0);
+        // The ECMWF members hold a few values just below zero, a side effect of how they are packed. The lowest seen
+        // is -0.6. The limit only has to keep out numbers that stand for "missing", such as -999.
+        const MILLIMETRES: (f64, f64) = (-20.0, 1000.0);
         const SPEED: (f64, f64) = (0.0, 150.0);
         let (name, unit, range) = match self {
             Self::Temperature => ("temperature_2m", "°C", DEGREES),
