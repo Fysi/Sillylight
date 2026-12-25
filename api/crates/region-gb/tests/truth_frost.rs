@@ -88,6 +88,18 @@ async fn a_night_counts_when_nearly_all_of_it_was_measured() {
     }
 }
 
+/// The queue delivers some jobs twice.
+#[tokio::test]
+async fn a_night_that_is_added_again_still_counts_once() {
+    let uk = uk().await;
+    night(&uk, "leeming", LEEMING, noon(1), 24, 8.0).await;
+    for _ in 0..4 {
+        uk.run(serde_json::json!({ "truth": { "frost": { "end": noon(1).0 } } })).await.unwrap();
+    }
+    uk.set_clock(noon(5));
+    assert_eq!(frost_seen(&uk, LEEMING).await, None, "four of the five nights were missed");
+}
+
 #[tokio::test]
 async fn a_service_that_starts_in_winter_knows_only_the_frosts_it_sees() {
     let uk = uk().await;

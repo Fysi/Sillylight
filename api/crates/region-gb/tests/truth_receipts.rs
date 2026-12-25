@@ -109,6 +109,35 @@ async fn a_gauge_is_as_far_away_as_it_is_from_whoever_asks() {
 }
 
 #[tokio::test]
+async fn the_nearest_of_two_gauges_speaks() {
+    let uk = uk().await;
+    // 4.8 km east of the site, and dry. The botanic garden is 2.4 km away, and was wet.
+    for h in 0..12 {
+        uk.add_hour("another", LatLon { lat: 55.95, lon: -3.11 }, t("20261225T0800Z").plus(h * HOUR), 8.0);
+    }
+    uk.catch_up(t(FIRST)).await;
+    let edinburgh = check(&uk, EDINBURGH).await;
+    assert_eq!(gauge(&edinburgh).0, "Edinburgh Royal Botanic Garden No 2");
+    assert_eq!((edinburgh.happened, gauges(&uk)), (Some(true), (5, 0)));
+}
+
+#[tokio::test]
+async fn one_tip_of_the_gauge_is_rain_and_none_is_not() {
+    let both = ["202612251100", "202612251400"];
+    for (without, rained) in [(&both[..1], true), (&both[..], false)] {
+        let uk = uk().await;
+        for start in without {
+            uk.change(EDINBURGH_GAUGE, start, |file| {
+                let tip = file.lines.iter_mut().find(|line| line.contains("|0.2|")).unwrap();
+                *tip = tip.replacen("|0.2|", "|0.0|", 1);
+            });
+        }
+        uk.catch_up(t(FIRST)).await;
+        assert_eq!(check(&uk, EDINBURGH).await.happened, Some(rained));
+    }
+}
+
+#[tokio::test]
 async fn radar_can_say_that_it_rained_and_never_that_it_did_not() {
     let uk = uk_with_radar().await;
     uk.catch_up(t(FIRST)).await;
@@ -128,23 +157,28 @@ async fn radar_can_say_that_it_rained_and_never_that_it_did_not() {
 
 #[tokio::test]
 async fn frames_that_came_out_late_count_at_the_next_look() {
-    // Only one of 48 frames is out at first. Its quarter hour brings Manchester 0.012 mm.
-    let uk = uk().await;
+    // Half of the 48 frames are out at first, which makes 0.29 mm in Manchester.
+    let uk = uk_with_radar().await;
+    uk.no_radar.lock().unwrap().extend((24..48).map(|n| t("20261225T0800Z").plus(n * 15 * MINUTE)));
     uk.catch_up(t(FIRST)).await;
     assert_eq!(check(&uk, MANCHESTER).await.happened, None);
     uk.no_radar.lock().unwrap().clear();
     uk.catch_up(t("20261226T0500Z")).await;
     assert_eq!(check(&uk, MANCHESTER).await.happened, Some(true));
 
-    let frame_at_noon = |url: &String| url.contains("radar/2026/12/25/202612251200");
-    assert!(uk.requests().iter().any(frame_at_noon));
+    let late_frame = |url: &String| url.contains("radar/2026/12/25/202612251500");
+    assert!(uk.requests().iter().any(late_frame));
     uk.catch_up(t(CLOSED)).await;
-    assert!(!uk.requests().iter().any(frame_at_noon), "a complete day is not downloaded again");
+    assert!(!uk.requests().iter().any(late_frame), "a complete day is not downloaded again");
 }
 
 #[tokio::test]
 async fn the_region_is_scored_on_gauges_alone() {
     let uk = uk().await;
+    // On the summit of Ben Nevis, where we said 0.99805. It stays dry.
+    for h in 0..12 {
+        uk.add_hour("summit", LatLon { lat: 56.80, lon: -5.00 }, t("20261225T0800Z").plus(h * HOUR), 1.0);
+    }
     uk.catch_up(t(FIRST)).await;
     let region = receipts(&uk, GREENWICH).await.unwrap().region;
     let [day] = &region[..] else { panic!("{region:?}") };
@@ -155,12 +189,26 @@ async fn the_region_is_scored_on_gauges_alone() {
     want[0] = Bucket { said: 1, happened: 0, sum: 0.050_13 };
     want[3] = Bucket { said: 2, happened: 1, sum: 0.707_68 };
     want[5] = Bucket { said: 1, happened: 1, sum: 0.565_10 };
+    want[9] = Bucket { said: 1, happened: 0, sum: 0.998_05 };
     for (got, want) in day.buckets.iter().zip(want) {
         assert_eq!((got.said, got.happened), (want.said, want.happened));
         assert!((got.sum - want.sum).abs() < 3e-4, "{got:?}");
     }
-    assert!((day.squared_error - 0.712_48).abs() < 1e-3, "{}", day.squared_error);
-    assert_eq!(gauges(&uk), (4, 0));
+    assert!((day.squared_error - 1.708_58).abs() < 1e-3, "{}", day.squared_error);
+    assert_eq!(gauges(&uk), (5, 0));
+}
+
+/// The scores of a day are read, changed and written back, so two jobs at once would lose one of them.
+#[tokio::test]
+async fn a_day_is_scored_by_one_job_at_a_time() {
+    let uk = uk().await;
+    let ports = uk.world.ports();
+    assert!(ports.db.lease("gb.truth.score", 3 * 3600, t(FIRST)).await.unwrap());
+    uk.catch_up(t(FIRST)).await;
+    assert_eq!(receipts(&uk, EDINBURGH).await, None);
+    ports.db.release("gb.truth.score").await.unwrap();
+    uk.catch_up(t(FIRST)).await;
+    assert_eq!(check(&uk, EDINBURGH).await.happened, Some(true));
 }
 
 #[tokio::test]
@@ -247,7 +295,11 @@ async fn a_day_waits_for_an_hour_that_is_not_out_yet() {
     // The hour from 19:00 comes out at 22:30 instead of 21:00.
     uk.delay("202612251900", t("20261225T2230Z"));
     uk.catch_up(t(FIRST)).await;
-    assert_eq!(receipts(&uk, EDINBURGH).await, None);
+    let edinburgh = check(&uk, EDINBURGH).await;
+    assert_eq!((edinburgh.happened, edinburgh.pending), (None, true));
+    // The region's score has to wait. A place without a gauge does not.
+    assert_eq!(receipts(&uk, EDINBURGH).await.unwrap().region, []);
+    assert_eq!(check(&uk, MANCHESTER).await.truth, Some(Truth::Radar));
     uk.catch_up(t("20261225T2300Z")).await;
     assert_eq!(check(&uk, EDINBURGH).await.happened, Some(true));
 }
@@ -304,6 +356,13 @@ async fn a_new_installation_catches_up_with_the_newest_first() {
     assert_eq!((edinburgh.happened, edinburgh.replayed), (Some(true), false));
     // Nothing but the forecasts that are not archived is asked for again, an hour later.
     assert_eq!(uk.planned().await, Vec::<serde_json::Value>::new());
+
+    // It looked at every day of the last fortnight that is over.
+    let tried: Vec<_> = kept(&uk)
+        .into_iter()
+        .filter_map(|key| key.strip_prefix("gb.truth.day.").map(str::to_owned))
+        .collect();
+    assert_eq!(tried, (13..=26).map(|day| format!("2026-12-{day}")).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -387,6 +446,19 @@ fn kept(uk: &Uk) -> Vec<String> {
 
 async fn tidy(uk: &Uk) {
     uk.run(serde_json::json!({ "truth": "tidy" })).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_planner_asks_for_a_tidy_once_a_day() {
+    let uk = uk().await;
+    let wanted = serde_json::json!({ "truth": "tidy" });
+    assert!(uk.planned().await.contains(&wanted));
+    let start = uk.now();
+    tidy(&uk).await;
+    for (later, due) in [(0, false), (DAY - 1, false), (DAY, true)] {
+        uk.set_clock(start.plus(later));
+        assert_eq!(uk.planned().await.contains(&wanted), due, "after {later} seconds");
+    }
 }
 
 #[tokio::test]

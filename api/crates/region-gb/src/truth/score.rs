@@ -89,11 +89,12 @@ pub fn days(now: UnixTime) -> impl Iterator<Item = UnixTime> {
     (0..=DAYS).map(move |back| today.plus(-back * DAY))
 }
 
-/// One day at a time, the newest first. It waits until the stations were read for every hour of the window.
+/// One day at a time, the newest first, once somebody has asked for the stations in every hour of the window.
 pub fn due(notes: &Notes, now: UnixTime) -> Option<Job> {
     let is_ready = |day: &UnixTime| {
         let window = window(*day);
-        is_due(window.to, &LOOKS, notes.get(&row(*day)), now) && notes.have_hours(hours_in(window))
+        let asked = |start| notes.get(&hours::row(start)).is_some();
+        is_due(window.to, &LOOKS, notes.get(&row(*day)), now) && hours_in(window).all(asked)
     };
     days(now).find(is_ready).map(|day| Job::Score { date: day.date() })
 }
@@ -129,7 +130,12 @@ pub async fn score(ports: &Ports, day: UnixTime, now: UnixTime) -> Result<()> {
     );
     let Forecast { issued_at, replayed, .. } = forecast;
     receipts::add(ports, date, Day { window, issued_at, event: EVENT, replayed, sites }, now).await?;
-    let value = serde_json::to_string(&scored).map_err(|_| Error::Internal("day row"))?;
+    // While an hour is not out, the gauges are waited for and the region has no score.
+    let value = if Notes::read(ports).await?.have_hours(hours_in(window)) {
+        serde_json::to_string(&scored).map_err(|_| Error::Internal("day row"))?
+    } else {
+        NOTHING_YET.to_owned()
+    };
     ports.db.set_state(&row(day), &value, now).await
 }
 

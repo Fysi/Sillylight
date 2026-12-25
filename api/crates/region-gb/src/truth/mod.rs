@@ -29,8 +29,8 @@ const ROWS: &str = "gb.truth.";
 const TIDY_ROW: &str = "gb.truth.tidy";
 /// Longer than a queue lets a job run, so a lease ends early only when its job is dead.
 const LEASE_SECS: u32 = 16 * 60;
-/// What a row says when a job found nothing to work on. It does not count as done, and is tried again in an hour, so that
-/// a source that stopped does not crowd out the rest.
+/// What a row says when something a job needs was not there. It does not count as done, and is tried again in an hour, so
+/// that a source that stopped does not crowd out the rest.
 const NOTHING_YET: &str = "nothing yet";
 /// How near a station must be to speak for a place. On 18 to 24 December 2026, two gauges less than 10 km apart agreed
 /// on whether it had rained in 12 hours 86 times in 100 (of 70), and two that were 10 to 15 km apart 77 times (of 145).
