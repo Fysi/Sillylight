@@ -208,6 +208,14 @@ impl Uk {
         change(files.iter_mut().find(is_it).unwrap());
     }
 
+    /// Every file for the hour from `start` comes out at `published` instead.
+    pub fn delay(&self, start: &str, published: UnixTime) {
+        let mut files = self.files.lock().unwrap();
+        for file in files.iter_mut().filter(|file| file.key.contains(&format!("_{start}_"))) {
+            file.published = published;
+        }
+    }
+
     /// Adds an hour of made-up readings, laid out like the recorded ones, that comes out as real ones do.
     pub fn add_hour(&self, station: &str, place: LatLon, start: UnixTime, celsius: f32) {
         let columns = recorded()[0].lines[0].clone();
@@ -264,7 +272,7 @@ fn moved(file: &File, days: i64) -> File {
 /// The recorded frame with the date and time in its headers changed.
 fn frame_at(recorded: &[u8], time: UnixTime) -> Vec<u8> {
     let mut out = recorded.to_vec();
-    let (date, clock) = (time.date().replace('-', ""), format!("{}00", &time.compact()[8..]));
+    let (date, clock) = (time.date().replace('-', ""), format!("{}00", time.compact().split_at(8).1));
     let changes = BTreeMap::from([("20261225", date), ("094500", clock)]);
     for (old, new) in changes {
         let places: Vec<_> =

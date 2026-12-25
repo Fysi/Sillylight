@@ -192,11 +192,7 @@ async fn late_minutes_settle_a_day() {
 async fn a_day_waits_for_an_hour_that_is_not_out_yet() {
     let uk = uk().await;
     // The hour from 19:00 comes out at 22:30 instead of 21:00.
-    let mut files = uk.files.lock().unwrap();
-    for file in files.iter_mut().filter(|file| file.key.contains("_202612251900_")) {
-        file.published = t("20261225T2230Z");
-    }
-    drop(files);
+    uk.delay("202612251900", t("20261225T2230Z"));
     uk.catch_up(t(FIRST)).await;
     assert_eq!(receipts(&uk, EDINBURGH).await, None);
     uk.catch_up(t("20261225T2300Z")).await;
