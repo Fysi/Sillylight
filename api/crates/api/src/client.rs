@@ -9,7 +9,7 @@ use std::{fmt::Write, net::IpAddr};
 
 const CLIENT_IP_HEADER: &str = "cf-connecting-ip";
 const COUNTRY_HEADER: &str = "cf-ipcountry";
-const RETRY_AFTER_SECS: u32 = 10;
+const RETRY_AFTER_SECS: u32 = 60;
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name).and_then(|value| value.to_str().ok())

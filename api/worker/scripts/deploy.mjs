@@ -32,6 +32,7 @@ const ALLOWED = {
       workers_dev: any,
       preview_urls: any,
       triggers: any,
+      vars: { WN3_ENABLED: any },
       d1_databases: [{ binding: any, database_name: ours, database_id: databaseId, migrations_dir: any }],
       kv_namespaces: [{ binding: any, id: namespaceId }],
       r2_buckets: [{ binding: any, bucket_name: ours }],

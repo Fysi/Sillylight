@@ -94,7 +94,7 @@ test("a caller is slowed down, and cannot get a fresh limit by naming another ad
   const forged = { "x-forwarded-for": "198.51.100.7", "x-real-ip": "198.51.100.7", "true-client-ip": "198.51.100.7", forwarded: "for=198.51.100.7" };
   const refused = await install(forged);
   expect([refused.status, refused.json.code]).toEqual([429, "rate_limited"]);
-  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect(refused.headers.get("retry-after"), "the period in wrangler.api.jsonc").toBe("60");
   expect((await call("GET", `/v1/forecast?${HERE}`, { headers: me })).status, "counted apart").toBe(200);
 });
 

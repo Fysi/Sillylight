@@ -16,6 +16,8 @@
       "name": "sillylight-weather-api-staging",
       "workers_dev": true,
       "preview_urls": false,
+      // "false" removes WeatherNext 3 from everything. The two files must agree.
+      "vars": { "WN3_ENABLED": "true" },
       "d1_databases": [
         {
           "binding": "DB",

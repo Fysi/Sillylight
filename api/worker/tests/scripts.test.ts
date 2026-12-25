@@ -41,7 +41,7 @@ test("neither Worker logs addresses, queries or invocations", () => {
 test("both Workers share one store, and staging is the only environment", () => {
   const [api, jobs] = FILES.map((file) => read(file));
   for (const raw of [api, jobs]) expect(Object.keys(raw.env)).toEqual(["staging"]);
-  for (const kind of ["d1_databases", "kv_namespaces", "r2_buckets", "analytics_engine_datasets"]) {
+  for (const kind of ["vars", "d1_databases", "kv_namespaces", "r2_buckets", "analytics_engine_datasets"]) {
     expect(jobs.env.staging[kind], kind).toEqual(api.env.staging[kind]);
   }
   expect(jobs.env.staging.queues.producers).toEqual(api.env.staging.queues.producers);

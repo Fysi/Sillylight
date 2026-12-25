@@ -14,7 +14,7 @@ doctest = false
 
 [features]
 # A made-up country, and a way to call each port from a test. Never deployed: scripts/deploy.mjs looks for it.
-made-up = []
+made-up = ["dep:sl-testkit"]
 
 # Nothing here builds for this machine, so a native build has no need of Cloudflare's crates.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -27,8 +27,10 @@ serde.workspace = true
 serde_json.workspace = true
 sl-api.workspace = true
 sl-core.workspace = true
+sl-locale-en-gb.workspace = true
+sl-providers.workspace = true
 sl-region-gb.workspace = true
-sl-testkit.workspace = true
+sl-testkit = { workspace = true, optional = true }
 tower-service.workspace = true
 wasm-bindgen = "0.2"
 wasm-streams = "0.7"

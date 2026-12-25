@@ -48,7 +48,7 @@ test("pins, postcodes and tokens leave no trace", async () => {
   expect(made.status).toBe(200);
   const cell = { lat: 42.5, lon: -35.5 };
   const { patch } = JSON.parse(made.text);
-  expect((await send("POST", "/v1/patches/sun", { cell, patch })).status).toBeLessThan(500);
+  expect((await send("POST", "/v1/patches/sun", { cell, patch })).status).toBe(200);
   const found = await send("POST", "/v1/places/search", { region: "xx", text: POSTCODE });
   expect(JSON.parse(found.text).places).toHaveLength(1);
   const hour = Math.ceil(Date.now() / 3_600_000) * 3_600 + 86_400;

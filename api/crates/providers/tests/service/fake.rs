@@ -68,7 +68,7 @@ pub fn greenwich() -> Cell {
 }
 
 pub fn open_meteo(weathernext: bool) -> OpenMeteo {
-    OpenMeteo::new(Settings { weathernext, ..Settings::default() }).unwrap()
+    OpenMeteo::new(Settings { weathernext, ..Settings::default() })
 }
 
 impl Fake {

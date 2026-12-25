@@ -54,19 +54,19 @@ pub struct Settings {
 }
 
 pub struct OpenMeteo {
-    endpoint: Endpoint,
+    /// Wrong settings are an error for whoever wants to fetch, and leave the rest of the service alone.
+    endpoint: Result<Endpoint>,
     weathernext: bool,
 }
 
 impl OpenMeteo {
-    /// Fails when only one of host and key is set, or when either cannot be right.
-    pub fn new(settings: Settings) -> Result<Self> {
-        let endpoint = Endpoint::new(settings.host, settings.key)?;
-        Ok(Self { endpoint, weathernext: settings.weathernext })
+    pub fn new(settings: Settings) -> Self {
+        Self { endpoint: Endpoint::new(settings.host, settings.key), weathernext: settings.weathernext }
     }
 
-    fn upstream<'a>(&'a self, ports: &'a Ports, now: UnixTime) -> Upstream<'a> {
-        Upstream { ports, endpoint: &self.endpoint, now }
+    fn upstream<'a>(&'a self, ports: &'a Ports, now: UnixTime) -> Result<Upstream<'a>> {
+        let endpoint = self.endpoint.as_ref().map_err(Clone::clone)?;
+        Ok(Upstream { ports, endpoint, now })
     }
 
     /// What is stored for a place, fetched first if there is nothing to answer with.
@@ -100,7 +100,7 @@ impl OpenMeteo {
         held: Held,
         now: UnixTime,
     ) -> Result<Update> {
-        self.upstream(ports, now).has_room_for(0.0).await?;
+        self.upstream(ports, now)?.has_room_for(0.0).await?;
         let lease = format!("outlook.fetch.{}.{}", product.name(), place.key());
         if !ports.db.lease(&lease, FETCH_LEASE_SECS, now).await? {
             return Err(Error::Busy { retry_after_secs: BUSY_SECS });
@@ -121,7 +121,7 @@ impl OpenMeteo {
         mut held: Held,
         now: UnixTime,
     ) -> Result<Update> {
-        let upstream = self.upstream(ports, now);
+        let upstream = self.upstream(ports, now)?;
         let due = product.wanted(self.weathernext).filter(|d| d.is_due(held.get(d), now));
         let mut failures = Vec::new();
 

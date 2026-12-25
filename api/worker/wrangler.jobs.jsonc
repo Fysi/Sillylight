@@ -15,6 +15,8 @@
       "name": "sillylight-weather-jobs-staging",
       "workers_dev": false,
       "preview_urls": false,
+      // "false" removes WeatherNext 3 from everything. The two files must agree.
+      "vars": { "WN3_ENABLED": "true" },
       "triggers": { "crons": ["*/5 * * * *"] },
       "queues": {
         "producers": [{ "binding": "JOBS", "queue": "sillylight-weather-jobs-staging" }],

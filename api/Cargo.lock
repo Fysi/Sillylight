@@ -1028,6 +1028,8 @@ dependencies = [
  "serde_json",
  "sl-api",
  "sl-core",
+ "sl-locale-en-gb",
+ "sl-providers",
  "sl-region-gb",
  "sl-testkit",
  "tower-service",

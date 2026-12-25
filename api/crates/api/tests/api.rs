@@ -208,7 +208,7 @@ async fn a_busy_client_is_slowed_down() {
     assert_eq!(api.get(&format!("/v1/forecast?{HERE}")).await.status, StatusCode::OK);
     let reply = api.get(&format!("/v1/forecast?{HERE}")).await;
     assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(reply.headers[header::RETRY_AFTER], "10");
+    assert_eq!(reply.headers[header::RETRY_AFTER], "60");
 }
 
 #[tokio::test]

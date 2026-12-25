@@ -400,15 +400,9 @@ async fn old_rows_are_cleared_out() {
     assert_eq!((plan(&fake).await, rows(&fake)), (Vec::new(), 0));
 }
 
-#[test]
-fn half_a_configuration_is_refused() {
-    let new = |host: Option<&str>, key: Option<&str>| {
-        let settings = Settings { host: host.map(Into::into), key: key.map(Into::into), weathernext: false };
-        OpenMeteo::new(settings).map(drop)
-    };
+#[tokio::test]
+async fn half_a_configuration_asks_nobody() {
     let host = "customer-ensemble-api.open-meteo.com";
-    assert_eq!(new(None, None), Ok(()));
-    assert_eq!(new(Some(host), Some("abc-123_DEF")), Ok(()));
     for (host, key) in [
         (Some(host), None),
         (None, Some("abc")),
@@ -419,9 +413,14 @@ fn half_a_configuration_is_refused() {
         (Some("evil.example/x.open-meteo.com"), Some("abc")),
         (Some("https://customer-ensemble-api.open-meteo.com"), Some("abc")),
     ] {
-        let refused = new(host, key);
+        let fake = Fake::at(RECORDED);
+        let settings = Settings { host: host.map(Into::into), key: key.map(Into::into), weathernext: false };
+        let refused =
+            OpenMeteo::new(settings).outlook(&fake.ports(), greenwich(), Some("GB"), fake.now()).await;
+        let refused = refused.map(drop);
         assert!(matches!(refused, Err(Error::Internal(_))), "{host:?} {key:?}");
         assert!(!format!("{refused:?}").contains("abc"));
+        assert!(fake.service().asked.is_empty());
     }
 }
 
@@ -430,7 +429,7 @@ async fn the_key_goes_to_its_own_host_and_nowhere_else() {
     let fake = Fake::at(RECORDED);
     let host = "customer-ensemble-api.open-meteo.com";
     let settings = Settings { host: Some(host.into()), key: Some("sesame-1234".into()), weathernext: true };
-    let source = OpenMeteo::new(settings).unwrap();
+    let source = OpenMeteo::new(settings);
     fake.world.on(&format!("https://{host}/v1/"), |_| Err(Fault::Timeout));
     fake.world.on(&format!("https://{host}/data/"), |_| {
         Ok(reply(200, include_str!("../fixtures/run_ecmwf_ifs025_ensemble.json")))
