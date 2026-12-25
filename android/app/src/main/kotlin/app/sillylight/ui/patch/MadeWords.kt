@@ -105,6 +105,11 @@ fun MadeWords(state: PatchState.Made, said: GardenDay?, doors: PatchDoors) {
         Text(stringResource(R.string.patch_on_now), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMediumEmphasized)
         Icon(painterResource(R.drawable.ic_patch_now), contentDescription = null, Modifier.padding(start = 8.dp).size(20.dp))
     }
+    state.next?.let { next ->
+        TextButton({ doors.watch(next.day) }, shapes = ButtonDefaults.shapes()) {
+            Named(R.drawable.ic_moments, stringResource(R.string.patch_watch, next.name))
+        }
+    }
     Text(
         stringResource(R.string.patch_survey, state.patch.survey.name, state.patch.survey.flown) + " " + stringResource(R.string.patch_exactness),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

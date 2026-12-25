@@ -34,10 +34,12 @@ import app.sillylight.core.patch.Spot
 import app.sillylight.ui.Dressed
 import app.sillylight.ui.PHONE
 import app.sillylight.ui.fresh
+import app.sillylight.ui.moments.Offer
 import app.sillylight.ui.stale
 import app.sillylight.ui.texts
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -292,6 +294,16 @@ class PatchTest {
         show(Greenwich.march())
         says("Put the chair 2.5 m north of the pin", "9 h 20 min of sun there in all", "of the sky is open above the pin")
         compose.onNodeWithContentDescription("The best place for a chair is marked, 2.5 m north of the pin.", substring = true).assertExists()
+    }
+
+    @Test fun `a patch that was just made leads on to a day worth watching`() {
+        var state by mutableStateOf(Greenwich.made().copy(next = Offer("New Year's Day", LocalDate(2027, 1, 1))))
+        compose.setContent { Dressed { PatchScreen(state, cross, PatchDoors(watch = { heard += "watch $it" })) } }
+        tap("Watch the forecast for New Year's Day")
+        assertEquals(listOf("watch 2027-01-01"), heard)
+        state = Greenwich.made()
+        compose.waitForIdle()
+        assertTrue(compose.texts().none { "Watch the forecast" in it })
     }
 
     @Test fun `gaps in the scan are said next to the picture`() {

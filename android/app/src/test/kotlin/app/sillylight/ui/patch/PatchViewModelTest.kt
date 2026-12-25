@@ -1,5 +1,6 @@
 package app.sillylight.ui.patch
 
+import android.os.Looper
 import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.core.api.ApiError
@@ -8,12 +9,15 @@ import app.sillylight.core.api.Pin
 import app.sillylight.core.api.Place
 import app.sillylight.core.api.PlaceKind
 import app.sillylight.core.api.StandingOn
+import app.sillylight.core.api.Suggestions
 import app.sillylight.core.load.Screen
 import app.sillylight.core.patch.Spot
 import app.sillylight.core.store.Garden
 import app.sillylight.ui.await
 import app.sillylight.ui.fixture
+import app.sillylight.ui.moments.Offer
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -26,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLog
 
 /** From a pin to a patch and away again, with everything real but the network. */
@@ -33,7 +38,8 @@ import org.robolectric.shadows.ShadowLog
 class PatchViewModelTest {
     private val whereabouts get() = app.container.whereabouts
     /** Without the ones that are being written. */
-    private fun files(folder: String) = File(app.noBackupFilesDir, "private/$folder").list().orEmpty().count { it.endsWith(".json") }
+    private fun names(folder: String) = File(app.noBackupFilesDir, "private/$folder").list().orEmpty().filter { it.endsWith(".json") }
+    private fun files(folder: String) = names(folder).size
     private fun keep(garden: Garden) = runBlocking { whereabouts.update { it.copy(garden = garden) } }
 
     private inline fun <reified T : PatchState> PatchViewModel.awaitA(what: String, crossinline wanted: (T) -> Boolean = { true }): T =
@@ -59,7 +65,8 @@ class PatchViewModelTest {
         assertEquals(fixture(GardenDay.serializer(), "garden-day"), (made.today as Screen.Fresh).value)
         val moved = scan.spotOf(whereabouts.value.value.garden!!.pin)
         assertEquals("the patch is where the cross was", scan.spotOf(OBSERVATORY).rightM + 3.0, moved.rightM, 0.01)
-        assertEquals("nothing is asked twice", listOf("POST /v1/patches/preview", "POST /v1/patches", "POST /v1/patches/sun"), app.fixtures.asked)
+        val asked = listOf("POST /v1/patches/preview", "POST /v1/patches", "POST /v1/patches/sun", "GET /v1/moments/suggestions")
+        assertEquals("nothing is asked twice", asked.sorted(), app.fixtures.asked.sorted())
         assertEquals(1, files("relief"))
 
         // Without a signal, next time.
@@ -244,9 +251,10 @@ class PatchViewModelTest {
         val model = PatchViewModel(app.container)
         model.awaitThePicture()
         model.state.await("a copy") { files("replies") == 1 }
+        val old = names("replies").single()
         model.standOn(StandingOn.Roof)
         model.awaitA<PatchState.Made>("another patch") { it.garden.standingOn == StandingOn.Roof && it.day is Screen.Fresh }
-        model.state.await("only the new one") { files("replies") == 1 }
+        model.state.await("something new and not the old one") { names("replies").let { it.isNotEmpty() && old !in it } }
     }
 
     @Test fun `deleting the patch forgets the pin, the picture and what was said about it`() {
@@ -284,6 +292,21 @@ class PatchViewModelTest {
         model.state.await("a copy") { files("relief") == 1 }
         app.container.deleteMyData()
         model.state.await("nothing") { it is PatchState.Start && files("relief") == 0 }
+    }
+
+    @Test fun `a new patch comes with a day to watch, and a later visit to it does not`() {
+        keep(Garden(OBSERVATORY, StandingOn.Ground))
+        val model = PatchViewModel(app.container)
+        val first = fixture(Suggestions.serializer(), "suggestions").suggestions[0]
+        assertEquals(Offer(first.name, LocalDate(2027, 1, 1)), model.awaitA<PatchState.Made>("a day to watch") { it.next != null }.next)
+        model.show(LocalDate(2027, 6, 21))
+        model.awaitA<PatchState.Made>("another day of the same patch") { it.sun?.lit?.day?.date == LocalDate(2027, 6, 21) && it.next != null }
+
+        shadowOf(Looper.getMainLooper()).idleFor(6, TimeUnit.SECONDS) // As long as it takes before nobody counts as watching.
+        app.fixtures.asked.clear()
+        model.awaitA<PatchState.Made>("the patch by itself") { it.next == null && it.sun != null }
+        assertNull(PatchViewModel(app.container).awaitThePicture().next)
+        assertFalse("${app.fixtures.asked}", "GET /v1/moments/suggestions" in app.fixtures.asked)
     }
 
     @Test fun `the place that was chosen elsewhere is where to start`() {

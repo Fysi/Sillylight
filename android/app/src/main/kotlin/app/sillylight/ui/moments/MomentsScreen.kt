@@ -77,11 +77,16 @@ data class MomentKey(val id: String) : NavKey
 data class NewMomentKey(val day: LocalDate?) : NavKey
 
 /** From a notification, wherever they were. */
-fun Navigator.openMoment(id: String) {
+fun Navigator.openMoment(id: String) = openInMoments(MomentKey(id))
+
+/** A new moment on a day that was suggested somewhere else. */
+fun Navigator.openNewMoment(day: LocalDate) = openInMoments(NewMomentKey(day))
+
+private fun Navigator.openInMoments(key: NavKey) {
     show(Tab.Moments)
-    if (top == MomentKey(id)) return
+    if (top == key) return
     show(Tab.Moments) // Back to the list, so that going back does not lead through other moments.
-    open(MomentKey(id))
+    open(key)
 }
 
 fun EntryProviderScope<NavKey>.momentsEntries(container: AppContainer, navigator: Navigator) {

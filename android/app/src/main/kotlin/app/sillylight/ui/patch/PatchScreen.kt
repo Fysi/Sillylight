@@ -10,6 +10,7 @@ import androidx.navigation3.runtime.NavKey
 import app.sillylight.AppContainer
 import app.sillylight.core.api.Pin
 import app.sillylight.core.api.StandingOn
+import app.sillylight.ui.moments.openNewMoment
 import app.sillylight.ui.place.PlaceKey
 import app.sillylight.ui.settings.SettingsKey
 import app.sillylight.ui.shell.Navigator
@@ -44,6 +45,7 @@ class PatchDoors(
     val forget: () -> Unit = {},
     val retry: () -> Unit = {},
     val now: () -> Unit = {},
+    val watch: (LocalDate) -> Unit = {},
     val settings: () -> Unit = {},
 )
 
@@ -61,6 +63,7 @@ private fun doors(patch: PatchViewModel, navigator: Navigator) = PatchDoors(
     forget = patch::forget,
     retry = patch::retry,
     now = { navigator.show(Tab.Now) },
+    watch = navigator::openNewMoment,
     settings = { navigator.openMenu(SettingsKey) },
 )
 

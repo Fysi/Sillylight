@@ -112,6 +112,8 @@
     <string name="patch_exactness">All of this is about a circle five metres across. The scan cannot tell one paving stone from the next.</string>
     <string name="patch_survey">Scan: %1$s, flown %2$s. What was built, planted or cut down since is not in it.</string>
     <string name="patch_on_now">See today\'s answers for this patch</string>
+    <!-- Like "New Year's Day" -->
+    <string name="patch_watch">Watch the forecast for %1$s</string>
     <string name="patch_move">Move the pin</string>
     <string name="patch_make_again">Make it again</string>
     <string name="patch_forget">Delete this patch</string>

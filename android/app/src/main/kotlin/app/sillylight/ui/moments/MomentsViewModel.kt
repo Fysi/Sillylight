@@ -13,6 +13,8 @@ import app.sillylight.core.api.Suggestion
 import app.sillylight.core.api.Suggestions
 import app.sillylight.core.install.MomentLabel
 import app.sillylight.core.load.Screen
+import app.sillylight.core.moments.worthWatching
+import app.sillylight.core.time.LocalTimes
 import app.sillylight.ui.common.whileWatched
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 data class MomentsState(
     val moments: Screen<Moments> = Screen.Loading,
@@ -43,6 +46,19 @@ sealed interface Saving {
 }
 
 val AppContainer.place: Flow<Place> get() = whereabouts.value.map { it.place ?: AppContainer.GREENWICH }.distinctUntilChanged()
+
+/** A day that is worth watching. */
+data class Offer(val name: String, val day: LocalDate)
+
+/** What Moments offers first. Null until that is known, and when there is nothing. */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun AppContainer.nextOffer(): Flow<Offer?> = place.map { it.cell }.distinctUntilChanged().flatMapLatest { cell ->
+    combine(watch.list(Channel(Channel.CONFLATED)), loader.watch(api.suggestions(cell), Channel())) { watched, suggested ->
+        val offers = (suggested as? Screen.Shown)?.takeIf { watched != Screen.Loading } ?: return@combine null
+        offers.value.suggestions.worthWatching((watched as? Screen.Shown)?.value?.moments.orEmpty(), cell, offers.now).firstOrNull()
+            ?.let { Offer(it.name, LocalTimes(offers.value.timeZone).date(it.window.from)) }
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MomentsViewModel(private val container: AppContainer) : ViewModel() {
