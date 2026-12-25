@@ -1,5 +1,6 @@
 package app.sillylight.core.now
 
+import app.sillylight.core.api.CellPoint
 import app.sillylight.core.api.Forecast
 import app.sillylight.core.api.Hour
 import app.sillylight.core.api.LiveSky
@@ -24,6 +25,8 @@ class DayLine private constructor(
     val from: Instant,
     val to: Instant,
 ) {
+    val cell: CellPoint get() = forecast.cell
+
     /** With gaps where the forecast has some. */
     val hours: List<Hour> = forecast.hoursFrom(now).filter { it.at < to }
 
@@ -50,7 +53,6 @@ class DayLine private constructor(
 
     /** The sun and the moon where they will be, and the weather of the hours around. */
     fun sky(at: Instant): SkyState {
-        val cell = forecast.cell
         val before = marks.lastOrNull { it.first <= at }
         val after = marks.firstOrNull { it.first > at }
         val weather = when {

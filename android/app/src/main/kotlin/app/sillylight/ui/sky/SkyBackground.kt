@@ -27,9 +27,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import app.sillylight.R
 import app.sillylight.core.sky.Rgb
+import app.sillylight.core.sky.SUN_RADIUS
 import app.sillylight.core.sky.SkyGeometry
 import app.sillylight.core.sky.SkyPalette
-import app.sillylight.core.sky.SUN_RADIUS
 import app.sillylight.core.sky.SkyState
 import app.sillylight.core.sky.skyGeometry
 import app.sillylight.core.sky.skyPalette

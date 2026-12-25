@@ -112,10 +112,10 @@ half4 main(float2 position) {
         float aside = dot(face, float2(-moonSunward.y, moonSunward.x));
         float edge = (1.0 - 2.0 * moonLit) * sqrt(max(0.0, 1.0 - aside * aside));
         float day = smoothstep(edge - 0.10, edge + 0.10, ahead);
-        float seas = 1.0 - 0.22 * smoothstep(0.42, 0.62, fbm(face * 1.7 + 5.0));
+        float seas = 1.0 - mix(0.07, 0.22, night) * smoothstep(0.42, 0.62, fbm(face * 1.7 + 5.0));
         float disc = smoothstep(MOON_RADIUS, MOON_RADIUS - 0.002, away);
-        // In daylight its dark parts are the colour of the sky, never darker.
-        float3 ground = max(colour, float3(0.97, 0.96, 0.90) * seas);
+        // By day the air in front of it shines too, so it is only ever lighter than the sky.
+        float3 ground = colour + (1.0 - colour) * float3(0.95, 0.94, 0.88) * seas * mix(0.72, 1.0, night);
         colour = mix(colour, mix(colour + 0.035 * night, ground, day), disc * through);
         colour += (1.0 - disc) * through * moonLit * belowText * float3(0.55, 0.62, 0.78) * 0.34 * exp(-(away - MOON_RADIUS) * 26.0);
     }
@@ -155,7 +155,8 @@ half4 main(float2 position) {
         cloudColour += rim * 0.22 * sunColour * sunlight * exp(-reach * 7.0);
         // Behind the text a cloud may only be a little lighter than the sky, or the text is lost.
         float3 calm = colour + 0.05 * (lit - 0.4) * mix(0.3, 1.0, sunlight);
-        colour = mix(colour, mix(calm, cloudColour, belowText), density * 0.92);
+        // The sun shines through a cloud. Cut off by one, it would look torn.
+        colour = mix(colour, mix(calm, cloudColour, belowText), density * mix(0.92, 0.30, disc));
     }
 
     // Fog lies in long banks that slide past each other, thickest at the horizon.
