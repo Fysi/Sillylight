@@ -47,7 +47,7 @@ pub fn ahead<'a>(scene: Scene<'_>, near: &'a NearForecast) -> Vec<Slot<'a>> {
     (0..LOOK_AHEAD_H).map(slot).collect()
 }
 
-pub fn is_awake(clock: &dyn LocalClock, t: UnixTime) -> bool {
+fn is_awake(clock: &dyn LocalClock, t: UnixTime) -> bool {
     AWAKE.contains(&clock.local(t).hour)
 }
 

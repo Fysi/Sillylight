@@ -3,8 +3,8 @@
 use crate::{Scene, near_dangers::dangers};
 use sl_core::{Mood, NearForecast, UnixTime, WarningStatus, Warnings, time::MINUTE};
 
-/// How long a look at the official warnings may be relied on. The National Severe Weather Warning Service licence
-/// allows no more than 10 minutes of delay.
+/// How long a look at the official warnings may be relied on. Developers who use the National Severe Weather Warning
+/// Service report that its licence allows 10 minutes of delay at most. We have not read the licence ourselves.
 const WARNINGS_FRESH_S: i64 = 10 * MINUTE;
 
 /// Picks the mood. `plain` is the user's own setting.

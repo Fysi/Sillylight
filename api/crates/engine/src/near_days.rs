@@ -1,17 +1,13 @@
 //! Local calendar days, and the temperature line under the headline.
 
-use crate::{
-    Scene,
-    forecast::Day,
-    near_hours::{is_awake, local_day},
-    near_sun::rise_and_set,
-};
-use sl_core::{Between, Chance, NearForecast, RainEvent, Say, UnixTime, time::HOUR};
+use crate::{Scene, forecast::Day, near_hours::local_day, near_sun::rise_and_set};
+use sl_core::{Between, Chance, NearForecast, RainEvent, Say, time::HOUR};
 
 /// More days than any near forecast has, so that a broken one cannot ask for a thousand.
 const MAX_DAYS: usize = 16;
-/// With fewer waking hours than this left today, tomorrow's temperatures are the useful ones.
-const TODAY_IS_OVER_H: i64 = 3;
+/// From this local hour on, three hours before most people sleep, tomorrow's temperatures are the useful ones. Our
+/// judgement.
+const TODAY_IS_OVER: i64 = 20;
 
 /// The days that the forecast reaches, starting with today.
 pub fn days(scene: Scene<'_>, near: &NearForecast) -> Vec<Day> {
@@ -56,11 +52,9 @@ fn rain_over(near: &NearForecast, day: Between) -> Option<Chance> {
 /// The rest of today, or tomorrow once today is nearly over.
 pub fn temperatures(scene: Scene<'_>, near: &NearForecast) -> Option<Say> {
     let today = local_day(scene.clock, scene.now);
-    let is_over = !is_awake(scene.clock, scene.now.plus(TODAY_IS_OVER_H * HOUR))
-        || scene.now.plus(TODAY_IS_OVER_H * HOUR) >= today.to;
+    let is_over = scene.clock.local(scene.now).hour >= TODAY_IS_OVER;
     let tomorrow = local_day(scene.clock, today.to);
     let ahead = if is_over { tomorrow } else { Between::new(scene.now.hour_floor(), today.to) };
     let (low_c, high_c) = low_and_high(near, ahead)?;
-    let day: UnixTime = ahead.from.max(scene.now);
-    Some(Say::Temperatures { low_c, high_c, day })
+    Some(Say::Temperatures { low_c, high_c, day: ahead.from.max(scene.now) })
 }

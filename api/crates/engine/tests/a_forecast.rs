@@ -406,6 +406,9 @@ fn temperatures_are_for_the_rest_of_today_or_for_tomorrow() {
     assert!(spoiled(noon).contains(&Say::Temperatures { low_c: 10, high_c: 10, day: at(noon) }));
     let tomorrow = at("2026-10-10T23:00:00Z");
     assert!(spoiled(nine).contains(&Say::Temperatures { low_c: 14, high_c: 14, day: tomorrow }));
+    let two_am = "2026-10-10T01:00:00Z";
+    let today = Say::Temperatures { low_c: 10, high_c: 10, day: at(two_am) };
+    assert!(spoiled(two_am).contains(&today), "the day has hardly begun");
 }
 
 // How long the words last.

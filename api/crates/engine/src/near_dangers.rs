@@ -99,7 +99,8 @@ const CHECKS: [Check; 8] = [
         covers: Covers::TheHour,
         read: |slot| hourly_mm(slot),
     },
-    // One member in 18 of the ensemble this comes from is 5.6%, so this is "any at all".
+    // One member in the 18 of the Met Office's ensemble is 5.6%. Smaller chances exist, because each member is
+    // spread over the points around it: on 25 December 2026 2% of sites had one, and none reached this limit.
     Check {
         danger: Danger::Thunder,
         limit: 0.05,

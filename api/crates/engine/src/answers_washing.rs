@@ -168,7 +168,7 @@ fn drying_rate(temp_c: f64, humidity: f64, wind_ms: f64, shortwave_wm2: f64) -> 
     /// Joules to evaporate a kilogram at about 20 °C.
     const LATENT_HEAT: f64 = 2.45e6;
     let wind = (WIND_AT_LINE * wind_ms).max(0.3);
-    // Heat carried by the air for each side: McAdams' formula for flat plates, rounded.
+    // Heat carried by the air for each side, W/m²/K: Watmuff, Charters and Proctor (1977), for flat plates.
     let both_sides = 2.0 * (2.8 + 3.0 * wind);
     let saturated = saturation_hpa(temp_c) * 100.0;
     let deficit = saturated * (1.0 - humidity.clamp(0.0, 1.0));
