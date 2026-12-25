@@ -219,6 +219,32 @@ fn a_wet_window_without_a_wet_hour_is_showers_in_the_shortest_window() {
     assert_eq!(brief.headline, Say::Showers { window: hours(NOON, 2, 8), chance: pct(65) });
 }
 
+/// As at 55.30, -3.50 on 29 December 2026: "showers between midday and 3pm, 75%" said nothing of 4 to 7pm with 65%,
+/// and whoever waited until 3pm would have got just as wet.
+#[test]
+fn showers_go_on_while_the_next_ones_are_as_likely() {
+    let day = |windows: &[(i64, u8, f32)]| {
+        let brief = brief_with(NOON, |near| {
+            odds(near, &[0.3; 11]);
+            for (from, period_h, p) in windows {
+                near.windows.push(window(at(NOON).plus(from * HOUR), *period_h, *p));
+            }
+        });
+        assert_eq!(brief.chance.map(|c| c.window.from), Some(at(NOON).plus(HOUR)));
+        brief.headline
+    };
+    let showers = |to, percent| Say::Showers { window: hours(NOON, 1, to), chance: pct(percent) };
+    // The next window begins an hour after the first one ends, and six hours that hold both are likelier still.
+    assert_eq!(day(&[(1, 3, 0.75), (5, 3, 0.65), (2, 6, 0.85)]), showers(8, 85));
+    assert_eq!(
+        day(&[(1, 3, 0.65), (4, 3, 0.75), (7, 3, 0.55)]),
+        showers(10, 75),
+        "from the wettest, both ways"
+    );
+    assert_eq!(day(&[(1, 3, 0.75), (5, 3, 0.50)]), showers(4, 75));
+    assert_eq!(day(&[(1, 3, 0.75), (7, 3, 0.65)]), showers(4, 75), "a break as long as a shower is a break");
+}
+
 #[test]
 fn rain_that_stops_soon_is_easing_unless_that_would_be_a_comfort() {
     // It is below four fifths of the peak from the second hour and below a fifth from the fourth.

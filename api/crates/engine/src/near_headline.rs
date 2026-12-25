@@ -287,25 +287,35 @@ impl<'a> RainLead<'a> {
     }
 
     fn showers(&self, hours: &Range<usize>) -> Option<Lead> {
-        self.rain.at_least(hours).map(|odds| self.showers_with(hours, odds))
+        let backing = self.rain_in(hours, self.rain.at_least(hours)?);
+        let say = Say::Showers { window: backing.window, chance: backing.odds.chance.into() };
+        Some(Lead { say, odds: Some(backing), until: Some(backing.window.to) })
     }
 
-    fn showers_with(&self, hours: &Range<usize>, odds: Odds) -> Lead {
-        let backing = self.rain_in(hours, odds);
-        let say = Say::Showers { window: backing.window, chance: odds.chance.into() };
-        Lead { say, odds: Some(backing), until: Some(backing.window.to) }
-    }
-
-    /// The shortest published window that is this likely to be wet, and the wettest of those.
+    /// The shortest published windows that are this likely to be wet: the wettest of them, and those before and after
+    /// it with a shorter break than a window is long.
     fn window_above(&self, limit: u8, counts: impl Fn(usize) -> bool) -> Option<Lead> {
         let inside = self.rain.windows_inside(&self.look);
         let counts = |hour| counts(hour) && !self.is_only_snow(hour);
         let likely = inside.filter(|(hours, odds)| shown(odds.chance) > limit && hours.clone().all(counts));
-        let best = likely.reduce(|a, b| {
-            let is_better = b.0.len() < a.0.len() || b.0.len() == a.0.len() && b.1.chance > a.1.chance;
-            if is_better { b } else { a }
-        });
-        best.map(|(hours, odds)| self.showers_with(&hours, odds))
+        let mut likely: Vec<_> = likely.collect();
+        let length = likely.iter().map(|(hours, _)| hours.len()).min()?;
+        likely.retain(|(hours, _)| hours.len() == length);
+        let (mut all, _) =
+            likely.iter().cloned().reduce(|a, b| if b.1.chance > a.1.chance { b } else { a })?;
+        let mut starts: Vec<usize> = likely.iter().map(|(hours, _)| hours.start).collect();
+        starts.sort_unstable();
+        for start in &starts {
+            if (all.end..all.end + length).contains(start) {
+                all.end = start + length;
+            }
+        }
+        for start in starts.iter().rev() {
+            if start + length <= all.start && all.start < start + 2 * length {
+                all.start = *start;
+            }
+        }
+        self.showers(&all)
     }
 
     /// The longest stretch from now that the odds call dry.
