@@ -2,6 +2,7 @@ package app.sillylight
 
 import android.content.Context
 import app.sillylight.core.api.ApiClient
+import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.CellPoint
 import app.sillylight.core.api.Place
 import app.sillylight.core.api.PlaceKind
@@ -15,12 +16,24 @@ import app.sillylight.core.store.Settings
 import app.sillylight.core.store.Whereabouts
 import java.io.File
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /** Where answers come from, and what time it is there. Each build type has its own `backend` that makes one. */
 class Backend(val url: String, val http: OkHttpClient, val clock: Clock)
+
+/** How far "delete my data" got. The phone's part always works, so only the server's can fail. */
+sealed interface Deletion {
+    data object NotAsked : Deletion
+    data object Running : Deletion
+    data object Done : Deletion
+    data class ServerFailed(val error: ApiError) : Deletion
+}
 
 /** Everything the app shares, wired by hand. */
 class AppContainer(context: Context, backend: Backend) {
@@ -39,18 +52,30 @@ class AppContainer(context: Context, backend: Backend) {
 
     val loader = Loader(replies, clock)
 
+    /** Here and not in the settings, because on a slow line people leave those before the server has answered. */
+    val deletion = MutableStateFlow<Deletion>(Deletion.NotAsked)
+
+    /** For what must not stop when the screen that asked for it closes. */
+    private val toTheEnd = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     /**
      * Forgets everything on the phone, then asks the server to forget its part. If that fails there is a reason to show,
      * and calling this again tries the server again.
      */
-    suspend fun deleteMyData(): Reply<Unit> {
-        whereabouts.forget()
-        labels.forget()
-        withContext(Dispatchers.IO) { replies.clear() }
-        val reply = install.forget()
-        // Again, for an answer that was on its way when we began.
-        withContext(Dispatchers.IO) { replies.clear() }
-        return reply
+    fun deleteMyData() {
+        deletion.value = Deletion.Running
+        toTheEnd.launch {
+            whereabouts.forget()
+            labels.forget()
+            withContext(Dispatchers.IO) { replies.clear() }
+            val reply = install.forget()
+            // Again, for open screens and for answers that were on their way when we began.
+            loader.forgetAll()
+            deletion.value = when (reply) {
+                is Reply.Ok -> Deletion.Done
+                is Reply.Failed -> Deletion.ServerFailed(reply.error)
+            }
+        }
     }
 
     companion object {

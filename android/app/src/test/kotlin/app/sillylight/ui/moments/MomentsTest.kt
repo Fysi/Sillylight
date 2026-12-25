@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import app.sillylight.Deletion
 import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.core.api.ApiError
@@ -22,6 +23,7 @@ import app.sillylight.ui.await
 import app.sillylight.ui.fixture
 import app.sillylight.ui.fresh
 import app.sillylight.ui.photograph
+import app.sillylight.ui.settings.SettingsViewModel
 import app.sillylight.ui.stale
 import app.sillylight.ui.texts
 import kotlin.time.Duration.Companion.days
@@ -98,6 +100,18 @@ class MomentsTest {
         val state = model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 2 }
         assertEquals(listOf("POST /v1/installs", "POST /v1/moments", "GET /v1/moments"), app.fixtures.asked.drop(1))
         assertEquals(listOf("New Year's Day"), state.names.values.toList())
+    }
+
+    @Test fun `after deleting my data an open screen has nothing left to show`() {
+        val model = MomentsViewModel(app.container)
+        model.state.await("nothing yet") { it.suggestions is Screen.Fresh }
+        model.watch(suggestions.suggestions[0])
+        model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 2 }
+        val settings = SettingsViewModel(app.container)
+        settings.deleteMyData()
+        settings.deletion.await("the end of it") { it == Deletion.Done }
+        val state = model.state.await("nothing") { (it.moments as? Screen.Fresh)?.value?.moments?.isEmpty() == true }
+        assertTrue(state.names.isEmpty())
     }
 
     @Test fun `a tap that does not work says why`() {

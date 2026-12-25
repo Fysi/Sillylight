@@ -41,6 +41,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import app.sillylight.AppContainer
 import app.sillylight.BuildConfig
+import app.sillylight.Deletion
 import app.sillylight.R
 import app.sillylight.core.api.RequestNote
 import app.sillylight.core.api.Source

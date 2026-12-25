@@ -6,8 +6,13 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.sillylight.AppContainer
 import app.sillylight.Backend
+import app.sillylight.Deletion
 import app.sillylight.Fixtures
 import app.sillylight.app
 import app.sillylight.container
@@ -143,7 +148,8 @@ class SettingsTest {
         }
         slow = AppContainer(app, Backend(backend.url, http.build(), backend.clock))
         assertTrue(slow.install.watch(moment) is Reply.Ok)
-        assertTrue(slow.deleteMyData() is Reply.Ok)
+        slow.deleteMyData()
+        slow.deletion.await("the end of it") { it == Deletion.Done }
         assertEquals(emptySet<String>(), filesOnThePhone())
     }
 
@@ -158,6 +164,21 @@ class SettingsTest {
         model.deleteMyData()
         model.deletion.await("the end of it") { it == Deletion.Done }
         assertEquals(emptySet<String>(), filesOnThePhone())
+    }
+
+    /** On a slow line that is what people do, and they had been told nothing went wrong. */
+    @Test fun `leaving the settings does not stop the deletion, and the end of it is there on coming back`() {
+        fillThePhone()
+        fun opened(settings: ViewModelStore) = ViewModelProvider.create(settings, viewModelFactory { initializer { SettingsViewModel(container) } })[SettingsViewModel::class]
+        val first = ViewModelStore()
+        opened(first).deleteMyData()
+        first.clear()
+        val second = ViewModelStore()
+        opened(second).deletion.await("the end of it") { it == Deletion.Done }
+        assertEquals(emptySet<String>(), filesOnThePhone())
+        assertTrue("DELETE /v1/installs/me" in app.fixtures.asked)
+        second.clear()
+        assertEquals("said once", Deletion.NotAsked, opened(ViewModelStore()).deletion.value)
     }
 
     @Test fun `sources are those of what is on the phone`() {
