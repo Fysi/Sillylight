@@ -2,6 +2,7 @@ package app.sillylight.core.store
 
 import app.sillylight.core.FIXTURE_NOW
 import app.sillylight.core.api.ApiJson
+import app.sillylight.core.api.CellPoint
 import app.sillylight.core.api.Forecast
 import app.sillylight.core.api.Patch
 import app.sillylight.core.api.PatchReply
@@ -175,12 +176,14 @@ class StoreTest {
     @Test fun `a patch comes back from the file exactly as the server sent it`() = runBlocking<Unit> {
         val patch = (decodeOrNull(PatchReply.serializer(), fixture("patch")) as PatchReply.Ready).patch
         val file = File(folder.root, "whereabouts.json")
-        Kept(file, Whereabouts.serializer(), Whereabouts()).update { it.copy(garden = Garden(Pin(51.4779, -0.0015), patch = patch)) }
+        Kept(file, Whereabouts.serializer(), Whereabouts()).update {
+            it.copy(garden = Garden(Pin(51.4779, -0.0015), patch = patch), recent = listOf(Place("Greenwich", PlaceKind.Settlement, CellPoint(51.48, 0.0))))
+        }
         val next = Kept(file, Whereabouts.serializer(), Whereabouts()).value.value
         assertEquals(patch, next.garden?.patch)
         val sent: JsonElement = ApiJson.encodeToJsonElement(Patch.serializer(), next.garden!!.patch!!)
         assertTrue(sent in ApiJson.parseToJsonElement(fixture("patch")).let { it as Map<*, *> }.values)
-        assertEquals("Whereabouts(place=null, garden=Garden(hidden))", next.toString())
+        assertEquals("Whereabouts(place=null, garden=Garden(hidden), recent=[Place(hidden)], welcomed=false)", next.toString())
     }
 
     @Test fun `a file is replaced whole`() {
