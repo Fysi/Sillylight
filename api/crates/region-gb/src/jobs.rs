@@ -2,7 +2,7 @@
 
 use crate::{lidar, spot, truth, versions};
 use serde::{Deserialize, Serialize};
-use sl_core::{Error, Ports, Result, UnixTime, region::Vital};
+use sl_core::{Error, Ports, Result, UnixTime, region::Vital, time::HOUR};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -14,7 +14,11 @@ pub enum Job {
 }
 
 /// Rows that `/healthz` watches. The part that writes a row names it here.
-pub const VITALS: &[Vital] = &[];
+pub const VITALS: &[Vital] = &[
+    // Written whenever newer files arrive, normally every hour. Requests stop using values after 12 hours.
+    Vital { state_key: spot::TEMPERATURE_ROW, max_age_secs: 6 * HOUR },
+    Vital { state_key: spot::RAIN_ROW, max_age_secs: 6 * HOUR },
+];
 
 /// One part failing to plan does not stop the others.
 pub async fn plan(ports: &Ports, now: UnixTime) -> Result<Vec<serde_json::Value>> {

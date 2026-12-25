@@ -1,25 +1,227 @@
-//! The Met Office's UK ensemble, for the hours somebody is watching.
+//! The Met Office's UK ensemble (MOGREPS-UK), for the hours somebody is watching.
+//!
+//! A run starts every hour with three members, and twelve runs in a row have different ones, so six runs give 18
+//! versions of the same hour. One object per watched hour holds the rain at every watched cell, by run. A job per hour
+//! downloads the files that are missing and reads all of those cells from each.
 
+use crate::jobs;
+use futures_util::future::try_join_all;
 use serde::{Deserialize, Serialize};
-use sl_core::{Between, Cell, Ports, Result, UnixTime, Versions};
+use sl_core::{
+    Between, Cell, Error, Fault, LicenceClass, Ports, Result, Source, UnixTime, Versions,
+    time::{DAY, HOUR},
+};
+use sl_metoffice::{
+    ensemble::{self, LAST_LEAD_H},
+    grid,
+};
+use std::collections::BTreeMap;
+
+const PROVIDER: &str = "met-office-ensemble";
+const WATCHED: &str = "gb.versions.watch.";
+const HOURS: &str = "gb/versions/";
+const RUNS: i64 = 6;
+/// Member numbers come round again after this many runs.
+const SPAN: i64 = 12;
+/// The last file of a run has appeared 2 h 39 min after its start.
+const PUBLISHED_AFTER: i64 = 3 * HOUR;
+/// A watched hour can be 24 hours into its window, and the runs for it stop where the window starts.
+const KEEP_RUNS: i64 = 36 * HOUR;
+/// Long enough for six downloads that all time out.
+const LEASE_SECS: u32 = 5 * 60;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Job {}
-
-pub async fn gather(_ports: &Ports, _cell: Cell, _window: Between, _now: UnixTime) -> Result<()> {
-    Ok(())
+pub enum Job {
+    /// Fetches the hour ending at `valid` from the six runs up to `newest`, for every cell that is watched then.
+    Hour { valid: UnixTime, newest: UnixTime },
 }
 
-pub async fn stored(
-    _ports: &Ports,
-    _cell: Cell,
-    _window: Between,
-    _now: UnixTime,
-) -> Result<Option<Versions>> {
-    Ok(None)
+/// Somebody is waiting for these hours at this cell.
+#[derive(Serialize, Deserialize)]
+struct Watch {
+    cell: Cell,
+    window: Between,
 }
 
-pub async fn run(_ports: &Ports, job: Job, _now: UnixTime) -> Result<()> {
-    match job {}
+/// The rain in one hour, by run and cell. Each member's amount is in the files' own steps of 2^-17 metres, which are
+/// whole numbers: rounding to hundredths of a millimetre would turn 0.198 into 0.2.
+#[derive(Default, Serialize, Deserialize)]
+struct HourRain(BTreeMap<UnixTime, BTreeMap<Cell, Vec<Option<u16>>>>);
+
+const STEPS_PER_METRE: f32 = 131_072.0;
+
+/// Remembers who is waiting, and queues the hours for which a wanted run is not stored yet.
+pub async fn gather(ports: &Ports, cell: Cell, window: Between, now: UnixTime) -> Result<()> {
+    let Some(newest) = newest_run(window, now) else { return Ok(()) };
+    let watch = serde_json::to_string(&Watch { cell, window }).map_err(|_| Error::Internal("watch"))?;
+    let row = format!("{WATCHED}{}.{}.{}", cell.key(), window.from.stamp(), window.to.stamp());
+    ports.db.set_state(&row, &watch, now).await?;
+
+    let stored = try_join_all(ends(window).map(|valid| read(ports, valid))).await?;
+    let lacks = |hour: &HourRain| runs(newest).any(|run| hour.of(run, cell).is_none());
+    let due = ends(window).zip(stored).filter(|(_, hour)| lacks(hour));
+    let job = |valid| {
+        let job = jobs::to_value(&jobs::Job::Versions(Job::Hour { valid, newest }))?;
+        Ok(sl_core::Job::Region { region: "gb".to_owned(), job })
+    };
+    let jobs = due.map(|(valid, _)| job(valid)).collect::<Result<Vec<_>>>()?;
+    if jobs.is_empty() { Ok(()) } else { ports.queue.send(&jobs).await }
+}
+
+/// The newest six runs that are stored for the whole window.
+pub async fn stored(ports: &Ports, cell: Cell, window: Between, _now: UnixTime) -> Result<Option<Versions>> {
+    let hours = try_join_all(ends(window).map(|valid| read(ports, valid))).await?;
+    let Some(last) = hours.last() else { return Ok(None) };
+    let complete = |run: &&UnixTime| hours.iter().all(|hour| hour.of(**run, cell).is_some());
+    let chosen: Vec<UnixTime> = last.0.keys().rev().filter(complete).copied().take(RUNS as usize).collect();
+    let (Some(newest), Some(oldest)) = (chosen.first(), chosen.last()) else { return Ok(None) };
+    if chosen.len() < RUNS as usize || newest.since(*oldest) >= SPAN * HOUR {
+        return Ok(None);
+    }
+    let mm = |steps: u16| f32::from(steps) * 1000.0 / STEPS_PER_METRE;
+    let member = |run: UnixTime, number: usize| -> Vec<Option<f32>> {
+        let at = |hour: &HourRain| hour.of(run, cell)?.get(number).copied().flatten().map(mm);
+        hours.iter().map(at).collect()
+    };
+    let width = |run: &UnixTime| last.of(*run, cell).map_or(0, Vec::len);
+    let members = chosen.iter().flat_map(|run| (0..width(run)).map(|n| member(*run, n)));
+    Ok(Some(Versions {
+        covers: whole_hours(window),
+        issued_at: *newest,
+        step_h: 1,
+        members: members.collect(),
+        sources: vec![source()],
+    }))
+}
+
+pub async fn run(ports: &Ports, job: Job, now: UnixTime) -> Result<()> {
+    let Job::Hour { valid, newest } = job;
+    let lease = format!("gb.versions.hour.{}", valid.stamp());
+    if !ports.db.lease(&lease, LEASE_SECS, now).await? {
+        return Err(Error::Busy { retry_after_secs: 60 });
+    }
+    let result = fetch(ports, valid, newest).await;
+    ports.db.release(&lease).await?;
+    result
+}
+
+/// Adds what is missing for one hour. Keeps what it got even if some files fail, and then fails so that it runs again.
+async fn fetch(ports: &Ports, valid: UnixTime, newest: UnixTime) -> Result<()> {
+    let cells = watched(ports, valid).await?;
+    let mut hour = read(ports, valid).await?;
+    let mut result = Ok(());
+    let mut added = 0;
+    for run in runs(newest) {
+        let lacking: Vec<_> = cells.iter().filter(|(cell, _)| hour.of(run, *cell).is_none()).collect();
+        if lacking.is_empty() {
+            continue;
+        }
+        let places: Vec<_> = lacking.iter().map(|(_, place)| *place).collect();
+        match ensemble::rain(&*ports.http, run, valid, &places).await {
+            Ok(Some(rain)) => {
+                let steps = rain.metres.iter().map(|members| members.iter().map(|m| to_steps(*m)).collect());
+                let found = lacking.iter().map(|(cell, _)| *cell).zip(steps);
+                hour.0.entry(run).or_default().extend(found);
+                added += 1;
+            }
+            Ok(None) => result = Err(upstream(Fault::Incomplete("ensemble runs"))),
+            Err(error) => result = Err(upstream(error)),
+        }
+    }
+    ports.telemetry.event("gb.versions.hour", &[("files", added), ("failed", i64::from(result.is_err()))]);
+    if added > 0 {
+        hour.0.retain(|run, _| newest.since(*run) <= KEEP_RUNS);
+        let bytes = serde_json::to_vec(&hour).map_err(|_| Error::Internal("versions"))?;
+        ports.blobs.put(&key(valid), bytes.into()).await?;
+    }
+    result
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the reader refuses more than 0.3 m"
+)]
+fn to_steps(metres: Option<f32>) -> Option<u16> {
+    metres.map(|m| (m * STEPS_PER_METRE).round() as u16)
+}
+
+/// Every cell somebody watches in the hour ending at `valid`, with its place on the model's grid.
+async fn watched(ports: &Ports, valid: UnixTime) -> Result<Vec<(Cell, grid::Cell)>> {
+    let rows = ports.db.states(WATCHED).await?;
+    let watches = rows.iter().filter_map(|s| serde_json::from_str::<Watch>(&s.value).ok());
+    let waiting = watches.filter(|w| ends(w.window).any(|end| end == valid)).map(|w| w.cell);
+    let mut cells: Vec<_> = waiting.filter_map(|c| Some((c, grid::model_cell(c.centre())?))).collect();
+    cells.sort_unstable_by_key(|(cell, _)| *cell);
+    cells.dedup_by_key(|(cell, _)| *cell);
+    Ok(cells)
+}
+
+/// The newest run to use for a window. None that starts after the window does, so that nothing changes once it is under
+/// way. `None` when the oldest of the six does not reach the end of the window: that is a bit over five days.
+fn newest_run(window: Between, now: UnixTime) -> Option<UnixTime> {
+    let covers = whole_hours(window);
+    let newest = now.plus(-PUBLISHED_AFTER).hour_floor().min(covers.from);
+    let oldest = newest.plus(-(RUNS - 1) * HOUR);
+    (covers.to.since(oldest) <= LAST_LEAD_H * HOUR).then_some(newest)
+}
+
+fn runs(newest: UnixTime) -> impl Iterator<Item = UnixTime> {
+    (0..RUNS).map(move |back| newest.plus(-back * HOUR))
+}
+
+fn whole_hours(window: Between) -> Between {
+    Between::new(window.from.hour_floor(), window.to.plus(HOUR - 1).hour_floor())
+}
+
+/// The files are named after the end of their hour.
+fn ends(window: Between) -> impl Iterator<Item = UnixTime> {
+    let covers = whole_hours(window);
+    (1..=covers.seconds() / HOUR).map(move |h| covers.from.plus(h * HOUR))
+}
+
+impl HourRain {
+    /// Each member's rain, if this run was read at this cell.
+    fn of(&self, run: UnixTime, cell: Cell) -> Option<&Vec<Option<u16>>> {
+        self.0.get(&run)?.get(&cell)
+    }
+}
+
+fn key(valid: UnixTime) -> String {
+    format!("{HOURS}{}", valid.stamp())
+}
+
+/// What is stored for an hour. An object that this version cannot read counts as empty and is replaced.
+async fn read(ports: &Ports, valid: UnixTime) -> Result<HourRain> {
+    let bytes = ports.blobs.get(&key(valid)).await?;
+    Ok(bytes.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default())
+}
+
+/// Deletes hours that are over, and watches that nobody renewed: every look renews its own, at least once a day.
+pub async fn tidy(ports: &Ports, now: UnixTime) -> Result<()> {
+    ports.db.forget_states(WATCHED, now.plus(-2 * DAY)).await?;
+    let oldest = key(now.plus(-DAY));
+    let mut old = ports.blobs.list(HOURS).await?;
+    old.retain(|key| *key < oldest);
+    ports.blobs.delete(&old).await
+}
+
+fn upstream(fault: impl Into<Fault>) -> Error {
+    Error::upstream(PROVIDER, fault.into())
+}
+
+/// The licence line in the Registry of Open Data on AWS, read in December 2026: "British Crown copyright 2025, the Met
+/// Office, is licensed under CC BY-SA", which links to version 4.0.
+fn source() -> Source {
+    Source {
+        id: PROVIDER.into(),
+        name: "Met Office UK ensemble (MOGREPS-UK)".into(),
+        credit: "British Crown copyright 2025, the Met Office, is licensed under CC BY-SA 4.0".into(),
+        licence: "CC BY-SA 4.0".into(),
+        licence_url: "https://creativecommons.org/licenses/by-sa/4.0/".into(),
+        url: "https://registry.opendata.aws/met-office-uk-ensemble/".into(),
+        class: LicenceClass::ShareAlike,
+        modified: true,
+    }
 }
