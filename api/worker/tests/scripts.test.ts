@@ -1,4 +1,5 @@
 /** The scripts around the Worker, and what the wrangler files promise. Nothing here talks to Cloudflare. */
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,6 +70,28 @@ test("sixty ordinary requests a minute and ten costly ones", () => {
     ["COSTLY_LIMIT", { limit: 10, period: 60 }],
   ]);
   expect(limits[0].namespace_id).not.toBe(limits[1].namespace_id);
+});
+
+// ---- Secrets ----
+
+test("CI finds a secret in commits that are already on GitHub", () => {
+  const repo = mkdtempSync(join(tmpdir(), "sillylight-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: repo });
+  const scan = (env: object) =>
+    spawnSync("python3", [join(here, "../../scripts/scan-secrets")], { cwd: repo, encoding: "utf8", env: { PATH: process.env.PATH, ...env } });
+  git("init", "-q");
+  // Shaped like a Google key. The second commit takes it out again, which does not make it secret again.
+  writeFileSync(join(repo, "app.txt"), `AIza${"A".repeat(35)}`);
+  git("add", ".");
+  git("commit", "-qm", "with a key");
+  writeFileSync(join(repo, "app.txt"), "nothing");
+  git("commit", "-qam", "without");
+  expect(scan({}).stderr).toContain("app.txt: Google API key");
+  // A checkout in CI has every commit on a remote branch.
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  expect(scan({}).status, "only what is new, on a developer's machine").toBe(0);
+  expect(scan({ CI: "true" })).toMatchObject({ status: 1, stderr: expect.stringContaining("app.txt: Google API key") });
 });
 
 // ---- Deploying ----
