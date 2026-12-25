@@ -1312,7 +1312,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Sentence",
-                "description": "Null when an input it needs is missing, or when saying it would reassure someone during a hazard."
+                "description": "Null when an input it needs is in `missing`. With nothing in `missing` there is nothing to say: it would\nreassure someone during a hazard, or the night is too warm to ask about ice."
               },
               {
                 "type": "null"

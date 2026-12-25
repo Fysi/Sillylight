@@ -19,7 +19,7 @@ pub enum AnswerKind {
 pub struct Answer {
     pub kind: AnswerKind,
     pub label: Label,
-    /// `None` when an input it cannot do without is missing.
+    /// `None` when an input it cannot do without is missing, or with nothing in `missing`, when there is nothing to ask.
     pub say: Option<Say>,
     /// The stretch of time it is about, for drawing on a day line.
     pub window: Option<Between>,

@@ -121,7 +121,7 @@ Wind shelter and parking advice are out: the evidence is too weak and the cost o
 
 **Moments.** Pick a time and place, or take a suggestion such as the next bank holiday. Each version of that day from the ensemble is drawn as its own small sky, sorted from grim to glorious. As runs arrive the skies start to match. The headline is the count, "13 of 18 stay dry". At most three notifications.
 
-**Answers.** Washing line, windscreen, driest hour to go out. Windscreen is a comparison, never a clearance.
+**Answers.** Washing line, windscreen, driest hour to go out. Windscreen is a comparison, never a clearance. It is left out when even the 10th percentile of the temperature stays above 8°C until the end of the morning, because no chance is given as less than 5% and that would be ice in a heatwave. An answer that is left out has no `line` and nothing in `missing`. One that lacks an input names it there, and the app shows that.
 
 **Sky.** Live sky, rainbow, sunset, first frost. Rainbow only while the app is open, with the radar time shown.
 
