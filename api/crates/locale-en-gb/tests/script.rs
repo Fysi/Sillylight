@@ -42,6 +42,7 @@ fn examples() -> Vec<Say> {
         Say::RainPossible { starts: morning, chance: pct(40) },
         Say::Showers { window: few_hours, chance: pct(70) },
         Say::Showers { window: under_way, chance: pct(70) },
+        Say::Showers { window: few_hours, chance: pct(30) },
         Say::WetAllDay { day: today, chance: pct(95) },
         Say::RainEasing { ends: few_hours },
         Say::HeavyRain { window: few_hours, chance: Some(pct(20)) },

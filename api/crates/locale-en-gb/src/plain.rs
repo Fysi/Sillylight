@@ -1,7 +1,9 @@
 //! The fact and nothing else.
 
 use crate::{
-    numbers::{calls, chance, compass, count, degrees, hours, likely, metres, mph, rained, versions},
+    numbers::{
+        calls, chance, compass, count, degrees, hours, is_likely, likely, metres, mph, rained, versions,
+    },
     when::When,
 };
 use sl_core::{Chance, Input, Say, say::Context};
@@ -21,7 +23,8 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
             format!("Rain is possible, with {}, starting {}.", chance(c), when.loosely(starts))
         }
         Say::Showers { window, chance: c } => {
-            format!("Showers on and off {}, with {} of rain.", when.during(window), chance(c))
+            let are = if is_likely(c) { "on and off" } else { "are possible" };
+            format!("Showers {are} {}, with {} of rain.", when.during(window), chance(c))
         }
         Say::WetAllDay { day, chance: c } => {
             format!("Wet {}, with {} of rain.", when.all_of(day), chance(c))

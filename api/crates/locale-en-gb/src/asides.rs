@@ -3,6 +3,7 @@
 //! The joke is on the weather or on us, never on the reader, their area or their garden. It adds no fact of its
 //! own, promises nothing and gives no advice. No joke is used for two facts, so that none comes back early.
 
+use crate::numbers::is_likely;
 use sl_core::Say;
 
 /// Below this the ground can freeze, and ice is never funny. Our judgement.
@@ -10,8 +11,8 @@ const ICE_POSSIBLE_BELOW_C: i16 = 4;
 /// The lowest heatwave threshold the Met Office uses anywhere in the UK, and heat is never funny.
 const HEAT_FROM_C: i16 = 25;
 
-/// Always the same list for the same kind of fact, or an empty one. [`sl_core::say::speak`] picks by position, so a
-/// list that changed with the numbers could bring a joke back early.
+/// Always the same list for the same kind of fact, or one that shares no joke with it, or an empty one.
+/// [`sl_core::say::speak`] picks by position, so a joke in two lists could come back early.
 pub const fn asides(say: &Say) -> &'static [&'static str] {
     match *say {
         // Ice, flood, storm damage, heat, lightning, snow on roads. Fog kills drivers too.
@@ -55,6 +56,12 @@ pub const fn asides(say: &Say) -> &'static [&'static str] {
             "This is how a cloud shrugs.",
             "Umbrellas seem to prevent it. We cannot get that published.",
             "Picture a cloud tossing a slightly bent coin.",
+        ],
+        // Nothing here may take the rain for granted.
+        Say::Showers { chance, .. } if !is_likely(chance) => &[
+            "The clouds are keeping their options open.",
+            "Several clouds have expressed an interest, and none has committed.",
+            "It could turn up in instalments, or not bother.",
         ],
         Say::Showers { .. } => &[
             "It will stop just long enough to be believed.",
