@@ -84,6 +84,10 @@ impl OutlookSource for TestOutlook {
         Ok(())
     }
 
+    async fn failures_in_a_row(&self, _: &Ports, _: UnixTime) -> Result<u32> {
+        Ok(if self.down { 6 } else { 0 })
+    }
+
     async fn purge_weathernext(&self, _: &Ports) -> Result<()> {
         Ok(())
     }

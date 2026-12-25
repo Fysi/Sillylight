@@ -126,6 +126,46 @@ async fn every_read_works_for_a_country_that_only_has_a_forecast() {
     api.world.assert_no_strays();
 }
 
+fn failures(name: &str, count: u32, max_count: u32, too_many: bool) -> Value {
+    json!({ "name": name, "count": count, "max_count": max_count, "too_many": too_many })
+}
+
+/// An outage kills many jobs in an hour or two, and passes. A job that dies in every hour needs a person.
+#[tokio::test]
+async fn jobs_that_die_hour_after_hour_are_unhealthy() {
+    let api = Api::new();
+    for hour in 1..=7 {
+        for n in 0..20 {
+            sl_api::jobs::bury(&api.app, &format!("message-{hour}-{n}"), "xx.load").await.unwrap();
+        }
+        let health = api.get("/healthz").await;
+        assert_eq!(health.json["failures"][1], failures("jobs.dead_hours", hour, 6, hour == 7));
+        let expected = if hour < 7 { (200, "ok") } else { (503, "degraded") };
+        assert_eq!((health.status.as_u16(), health.json["status"].as_str().unwrap()), expected);
+        assert!(!health.json.to_string().contains("message-"));
+        api.wait(3_600);
+    }
+    // The first hour is a day ago when the clock has gone 24 hours on from it.
+    api.wait(17 * 3_600);
+    assert_eq!(api.get("/healthz").await.json["status"], "ok");
+    api.wait(DAY);
+    assert_eq!(api.get("/healthz").await.json["failures"][1]["count"], 0);
+}
+
+#[tokio::test]
+async fn an_outlook_that_keeps_failing_is_unhealthy() {
+    let api = Api::made_of(Testland::default(), TestOutlook { down: true }, Limits::default());
+    let health = api.get("/healthz").await;
+    assert_eq!(health.json["failures"][0], failures("outlook.failures_in_a_row", 6, 5, true));
+    assert_eq!(
+        (health.status, &health.json["status"]),
+        (StatusCode::SERVICE_UNAVAILABLE, &json!("degraded"))
+    );
+
+    api.world.state().db_down = true;
+    assert_eq!(api.get("/healthz").await.json["status"], "down");
+}
+
 #[tokio::test]
 async fn numbers_are_shown_the_way_the_design_says() {
     let api = Api::new();

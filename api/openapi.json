@@ -28,7 +28,7 @@
             }
           },
           "503": {
-            "description": "Something is late or the database is down",
+            "description": "Something is late or keeps failing, or the database is down",
             "content": {
               "application/json": {
                 "schema": {
@@ -1642,6 +1642,35 @@
           }
         }
       },
+      "FailureCount": {
+        "type": "object",
+        "required": [
+          "name",
+          "count",
+          "max_count",
+          "too_many"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "max_count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "`outlook.failures_in_a_row`, or `jobs.dead_hours`: the hours of the last day in which a job was given up.",
+            "example": "jobs.dead_hours"
+          },
+          "too_many": {
+            "type": "boolean"
+          }
+        }
+      },
       "Forecast": {
         "type": "object",
         "description": "The first days at one place.",
@@ -1928,9 +1957,17 @@
         "type": "object",
         "required": [
           "status",
-          "inputs"
+          "inputs",
+          "failures"
         ],
         "properties": {
+          "failures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailureCount"
+            },
+            "description": "What must not go wrong again and again, and how often it did in the last day."
+          },
           "inputs": {
             "type": "array",
             "items": {

@@ -62,6 +62,31 @@ pub async fn run(app: &App, job: Job) -> Result<()> {
     }
 }
 
+/// One row per dead job, for as long as it may take somebody to look.
+const DEAD_ROWS: &str = "jobs.dead.";
+const KEEP_DEAD_SECS: i64 = 30 * DAY;
+/// One row per hour in which a job died, so that `/healthz` has a few rows to read however many died.
+const DEAD_HOUR_ROWS: &str = "jobs.dead_hour.";
+
+/// Leaves a row for a person and a number for an alert about a job that failed for good. `label` says what kind of job
+/// it was and nothing about its place.
+pub async fn bury(app: &App, message_id: &str, label: &str) -> Result<()> {
+    let (db, now) = (&app.ports.db, app.now());
+    db.set_state(&format!("{DEAD_ROWS}{message_id}"), label, now).await?;
+    db.set_state(&format!("{DEAD_HOUR_ROWS}{}", now.hour_floor().stamp()), "", now).await?;
+    app.ports.telemetry.event("jobs.dead", &[("jobs", 1)]);
+    db.forget_states(DEAD_ROWS, now.plus(-KEEP_DEAD_SECS)).await?;
+    db.forget_states(DEAD_HOUR_ROWS, now.plus(-DAY)).await?;
+    Ok(())
+}
+
+/// In how many hours of the last day a job died.
+pub(crate) async fn dead_hours(app: &App) -> Result<u32> {
+    let rows = app.ports.db.states(DEAD_HOUR_ROWS).await?;
+    let recent = rows.iter().filter(|row| app.now().since(row.updated_at) < DAY).count();
+    Ok(u32::try_from(recent).unwrap_or(u32::MAX))
+}
+
 /// Deletes what is past its date. Regions and the outlook look after their own rows.
 async fn tidy(app: &App, now: UnixTime) -> Result<()> {
     let db = &app.ports.db;

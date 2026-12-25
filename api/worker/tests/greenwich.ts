@@ -136,6 +136,8 @@ export async function store({ DB, FILES }: Env) {
     await FILES.put(`${key}.tif`, tif);
     rows.push(row.bind(key, JSON.stringify({ stored: { bytes: tif.length } }), NOW - DAY));
   }
+  // The newest hour of the weather stations, read at 12:02.
+  rows.push(row.bind("gb.truth.stations", "", NOW - (NOW % HOUR) - HOUR));
   await DB.batch(rows);
 }
 

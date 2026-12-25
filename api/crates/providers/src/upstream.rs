@@ -5,7 +5,7 @@ use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use sl_core::{
     Cell, Error, Fault, Ports, Result, UnixTime,
-    ports::{Caps, HttpRequest, Spend},
+    ports::{Caps, HttpRequest, Spend, State},
     time::{DAY, HOUR, MINUTE},
 };
 
@@ -244,7 +244,7 @@ impl Upstream<'_> {
         }
         let db = &self.ports.db;
         let key = strikes_key(what);
-        let before = db.state(&key).await?.and_then(|s| s.value.parse::<u32>().ok()).unwrap_or(0);
+        let before = db.state(&key).await?.map_or(0, |state| strikes(&state));
         db.set_state(&key, &before.saturating_add(1).to_string(), self.now).await?;
         let wait = first.saturating_mul(1 << before.min(16)).min(longest);
         db.hold(&account(what), self.now.plus(wait)).await
@@ -260,7 +260,19 @@ fn account(what: &str) -> String {
     format!("{UNITS}.{what}")
 }
 
+/// How many failures in a row a dataset or a model has had. There is no row when the last request worked.
+const STRIKES: &str = "outlook.strikes.";
+
 /// The full stop at the end matters: rows are cleared by prefix, and some models' ids start with another's.
 fn strikes_key(what: &str) -> String {
-    format!("outlook.strikes.{what}.")
+    format!("{STRIKES}{what}.")
+}
+
+fn strikes(row: &State) -> u32 {
+    row.value.parse().unwrap_or(0)
+}
+
+pub(crate) async fn most_strikes(ports: &Ports, now: UnixTime) -> Result<u32> {
+    let rows = ports.db.states(STRIKES).await?;
+    Ok(rows.iter().filter(|row| now.since(row.updated_at) < DAY).map(strikes).max().unwrap_or(0))
 }

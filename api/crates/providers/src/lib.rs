@@ -247,6 +247,10 @@ impl OutlookSource for OpenMeteo {
         outcome
     }
 
+    async fn failures_in_a_row(&self, ports: &Ports, now: UnixTime) -> Result<u32> {
+        upstream::most_strikes(ports, now).await
+    }
+
     async fn purge_weathernext(&self, ports: &Ports) -> Result<()> {
         store::purge_weathernext(ports).await
     }

@@ -33,7 +33,7 @@ const MOST: Record<string, Most> = {
   "POST patches/preview": { r2: 18, d1: 6, kv: 0, out: 0, bytes: 70_000 }, // 58,225
   // It asks for the hills around, and the Observatory is on the edge of two files.
   "POST patches": { r2: 15, d1: 6, kv: 0, out: 2, bytes: 45_000 }, // 36,316
-  "GET healthz": { r2: 0, d1: 3, kv: 0, out: 0, bytes: 1_000 }, // 374
+  "GET healthz": { r2: 0, d1: 7, kv: 0, out: 0, bytes: 1_000 }, // 755
 };
 
 const cell = { lat: 51.48, lon: 0 };

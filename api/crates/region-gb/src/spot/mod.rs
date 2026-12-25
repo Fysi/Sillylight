@@ -15,7 +15,7 @@ pub use archive::archived;
 pub use forecast::{forecast, source};
 pub use nearest::choose as site_for;
 pub use store::newest_sites as sites;
-pub use store::{RAIN_ROW, TEMPERATURE_ROW};
+pub use store::{GUST_ROW, RAIN_ROW, TEMPERATURE_ROW};
 
 use crate::{jobs, versions};
 use list::Reach;

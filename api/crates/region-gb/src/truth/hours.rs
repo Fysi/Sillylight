@@ -16,6 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const PROVIDER: &str = "met-office-stations";
 const ROWS: &str = "gb.truth.hour.";
+/// Stamped with the end of the newest hour that any station was read for.
+pub const NEWEST_ROW: &str = "gb.truth.stations";
 const FOLDER: &str = "gb/truth/hours/";
 const KEEP_DAYS: i64 = 16;
 
@@ -119,6 +121,10 @@ pub async fn gather(ports: &Ports, start: UnixTime, now: UnixTime) -> Result<()>
     }
     if read > 0 {
         save(ports, &key(start), &stations).await?;
+        let newest = ports.db.state(NEWEST_ROW).await?;
+        if newest.is_none_or(|newest| newest.updated_at < end) {
+            ports.db.set_state(NEWEST_ROW, "", end).await?;
+        }
     }
     ports.telemetry.event("gb.truth.hour", &[("stations", count(stations.len())), ("read", read)]);
     match failed {

@@ -392,6 +392,29 @@ async fn a_new_installation_catches_up_with_the_newest_first() {
     assert_eq!(tried, (13..=26).map(|day| format!("2026-12-{day}")).collect::<Vec<_>>());
 }
 
+/// `/healthz` watches this row. Reading older hours again, or finding nothing, must not make it look younger.
+#[tokio::test]
+async fn the_newest_station_hour_is_noted() {
+    let uk = uk().await;
+    let watched = "gb.truth.stations";
+    assert!(Gb::default().vitals().iter().any(|vital| vital.state_key == watched));
+    let newest = async || uk.world.ports().db.state(watched).await.unwrap().map(|row| row.updated_at);
+    let hour = |start| serde_json::json!({ "truth": { "hour": { "start": t(start).0 } } });
+    uk.set_clock(t("20261225T1302Z"));
+    uk.run(hour("20261225T1100Z")).await.unwrap();
+    assert_eq!(newest().await, Some(t("20261225T1200Z")));
+    uk.run(hour("20261225T1000Z")).await.unwrap();
+    assert_eq!(newest().await, Some(t("20261225T1200Z")), "an older hour");
+
+    uk.delay("202612251200", t("20261225T1700Z"));
+    uk.set_clock(t("20261225T1402Z"));
+    uk.run(hour("20261225T1200Z")).await.unwrap();
+    assert_eq!(newest().await, Some(t("20261225T1200Z")), "an hour that is not out");
+    uk.set_clock(t("20261225T1702Z"));
+    uk.run(hour("20261225T1200Z")).await.unwrap();
+    assert_eq!(newest().await, Some(t("20261225T1300Z")));
+}
+
 #[tokio::test]
 async fn a_failed_download_loses_nothing_and_is_tried_again() {
     let uk = uk().await;
