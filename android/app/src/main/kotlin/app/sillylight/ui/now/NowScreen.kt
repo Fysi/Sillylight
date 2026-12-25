@@ -58,6 +58,7 @@ import app.sillylight.core.api.Place
 import app.sillylight.core.api.Sky
 import app.sillylight.core.load.Screen
 import app.sillylight.core.now.mostSerious
+import app.sillylight.core.now.officialFirst
 import app.sillylight.core.now.stillSaid
 import app.sillylight.core.sky.SkyState
 import app.sillylight.core.sky.TEXT_BAND
@@ -125,7 +126,8 @@ fun NowScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpaperColou
     val mood = mostSerious(listOfNotNull(state.forecast.shown?.mood, state.outlook.shown?.mood, state.answers.shown?.mood, sky.shown?.mood))
     val serious = mood != Mood.Witty || (state.forecast as? Screen.Shown)?.isOld == true
     CompositionLocalProvider(LocalPlainWords provides (LocalPlainWords.current || serious)) {
-        if (mood == Mood.Hazard) HazardScreen(state, sky, doors) else SkyScreen(state, sky, drawn, wallpaperColours, doors)
+        if (state.forecast.officialFirst(mood)) HazardScreen(state, sky, doors)
+        else SkyScreen(state, sky, drawn, wallpaperColours, isHazard = mood == Mood.Hazard, doors)
     }
 }
 
@@ -133,7 +135,7 @@ internal val <T> Screen<T>.shown: T? get() = (this as? Screen.Shown)?.value
 
 /** The day as a sky that can be dragged. */
 @Composable
-private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpaperColours: Boolean, doors: NowDoors) {
+private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpaperColours: Boolean, isHazard: Boolean, doors: NowDoors) {
     val hand = rememberDayHand(state.forecast, sky)
     fun skyNow() = hand?.sky ?: drawn
     // Not the sky itself but the colour that grows from it, which changes a few times a day.
@@ -144,7 +146,7 @@ private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpa
                 // Behind both, so that the clock and the battery lie on the sky across the whole width.
                 Row(Modifier.fillMaxSize().drawBehind { drawRect(skyPalette(skyNow()).zenith.toColor()) }) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                        SkyAndSheet(state, hand, ::skyNow, doors) { Hours(state.forecast, hand, doors, readsAloud = false) }
+                        SkyAndSheet(state, hand, ::skyNow, isHazard, doors) { Hours(state.forecast, hand, doors, readsAloud = false) }
                     }
                     Surface(
                         Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
@@ -158,7 +160,7 @@ private fun SkyScreen(state: NowState, sky: Screen<Sky>, drawn: SkyState, wallpa
                     }
                 }
             } else {
-                SkyAndSheet(state, hand, ::skyNow, doors) { heroGone ->
+                SkyAndSheet(state, hand, ::skyNow, isHazard, doors) { heroGone ->
                     // First, or somebody who has just arrived does not see that there is more.
                     state.fortnight?.let { Fortnight(it, doors) }
                     Hours(state.forecast, hand, doors, readsAloud = heroGone)
@@ -184,7 +186,7 @@ private val SHEET = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 /** The words on the sky, and a sheet that begins at the horizon and scrolls up over it. */
 @Composable
 private fun BoxWithConstraintsScope.SkyAndSheet(
-    state: NowState, hand: DayHand?, sky: () -> SkyState, doors: NowDoors, sheet: @Composable (heroGone: Boolean) -> Unit,
+    state: NowState, hand: DayHand?, sky: () -> SkyState, isHazard: Boolean, doors: NowDoors, sheet: @Composable (heroGone: Boolean) -> Unit,
 ) {
     val screenHeight = constraints.maxHeight
     val density = LocalDensity.current
@@ -202,7 +204,7 @@ private fun BoxWithConstraintsScope.SkyAndSheet(
         moving = { list.sheetTop(screenHeight) > 0 },
     )
     LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)), list) {
-        item { Hero(state, hand, doors, Modifier.onSizeChanged { textHeight = it.height }) }
+        item { Hero(state, hand, isHazard, doors, Modifier.onSizeChanged { textHeight = it.height }) }
         // The strip where the sun lives: from the end of the text down to the horizon.
         item { Spacer(Modifier.height(with(density) { (textBottom * (1 / TEXT_BAND - 1)).toInt().toDp() })) }
         item {

@@ -53,8 +53,8 @@ import app.sillylight.ui.common.day
 import app.sillylight.ui.common.words
 
 /**
- * When something could hurt people: the official page first, then what we know, in plain words. No sky, nothing to play
- * with, and every hour is written out, gusts included.
+ * When the official page has to come first: then what we know, in plain words. No sky, nothing to play with, and every
+ * hour is written out, gusts included.
  */
 @Composable
 internal fun HazardScreen(state: NowState, sky: Screen<Sky>, doors: NowDoors) {
@@ -122,8 +122,8 @@ private fun OfficialFirst(shown: Screen.Shown<Forecast>) {
 }
 
 @Composable
-private fun WarningsButton(url: String) =
-    Button(opensWebsite(url), ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), colors = onSkyColours()) { WarningsLink() }
+internal fun WarningsButton(url: String, enabled: Boolean = true) =
+    Button(opensWebsite(url), ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), enabled, colors = onSkyColours()) { WarningsLink() }
 
 @Composable
 private fun NothingKnown(url: String?) = Column(Modifier.padding(end = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {

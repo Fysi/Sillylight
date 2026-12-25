@@ -9,7 +9,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import app.sillylight.AppContainer
 import app.sillylight.core.api.Mood
+import app.sillylight.core.api.Range
 import app.sillylight.core.api.Receipts
+import app.sillylight.core.api.Sentence
 import app.sillylight.core.api.WarningStatus
 import app.sillylight.core.load.Screen
 import app.sillylight.core.sky.SkyState
@@ -29,6 +31,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+private val WINDY_SKY = FIXTURE_SKY.copy(cloudCover = 0.7, windMs = 11.0)
 
 /** What Now looks like in every state. People judge the pictures; the test makes sure that everything can be used. */
 @RunWith(RobolectricTestRunner::class)
@@ -109,6 +113,33 @@ class NowPicturesTest {
 
     @Test @Config(qualifiers = TABLET) fun `somebody new on a tablet`() = picture("tablet-new", new)
 
+    private val breezy = everything.copy(
+        forecast = fresh(
+            forecast.copy(
+                mood = Mood.Hazard,
+                headline = "There could be strong gusts of around 45mph, at their worst at 2pm.".let { Sentence(it, it) }, chance = null,
+                hours = forecast.hours.mapIndexed { n, hour -> if (n in 9..16) hour.copy(gustMs = Range(11.0, 13.0, 15.0, 17.0, 20.0)) else hour },
+            ),
+        ),
+    )
+
+    @Test fun `a breezy day`() = picture("breezy", breezy, WINDY_SKY)
+
+    @Test fun `a breezy day, all the way down`() = scrolled("breezy-down", breezy)
+
+    @Test @Config(qualifiers = "+night") fun `a breezy day in the dark`() = picture("breezy-dark", breezy, WINDY_SKY)
+
+    @Test @Config(qualifiers = SMALL_PHONE) fun `a breezy day on the smallest phone`() = picture("breezy-small", breezy, WINDY_SKY)
+
+    @Test @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun `a breezy day in double text on the smallest phone`() = picture("breezy-small-text-2x", breezy, WINDY_SKY)
+
+    @Test @Config(fontScale = 2f) fun `a breezy day in double text`() = picture("breezy-text-2x", breezy, WINDY_SKY)
+
+    @Test @Config(qualifiers = TABLET) fun `a breezy day on a tablet`() = picture("breezy-tablet", breezy, WINDY_SKY)
+
+    @Test fun `somebody new on a breezy day`() = picture("breezy-first", breezy.copy(chosen = false), WINDY_SKY)
+
     @Test fun hazard() = picture("hazard", hazard)
 
     @Test fun `hazard, all the way down`() = scrolled("hazard-down", hazard)
@@ -125,7 +156,7 @@ class NowPicturesTest {
     private val hazard = everything.copy(
         forecast = fresh(
             forecast.copy(
-                mood = Mood.Hazard, warnings = warned,
+                mood = Mood.Hazard, officialFirst = true, warnings = warned,
                 hours = forecast.hours.mapIndexed { n, hour -> if (n in 6..14) hour.copy(snowPct = 5 * n, lightningPct = 10 * (n / 5)) else hour },
             ),
         ),

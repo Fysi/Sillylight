@@ -21,9 +21,11 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -92,6 +94,12 @@ class NowTest {
     private val felt = mutableListOf<HapticFeedbackType>()
     private val opened = mutableListOf<String>()
 
+    private val uris = object : UriHandler {
+        override fun openUri(uri: String) {
+            opened += uri
+        }
+    }
+
     private fun show(state: NowState, lookUp: Screen<Sky> = fresh(sky)) = compose.setContent {
         CompositionLocalProvider(
             LocalHapticFeedback provides object : HapticFeedback {
@@ -99,11 +107,7 @@ class NowTest {
                     felt += hapticFeedbackType
                 }
             },
-            LocalUriHandler provides object : UriHandler {
-                override fun openUri(uri: String) {
-                    opened += uri
-                }
-            },
+            LocalUriHandler provides uris,
         ) { Now(state, lookUp, knocks = knocks) }
     }
 
@@ -165,6 +169,7 @@ class NowTest {
             everything.copy(forecast = fresh(forecast.copy(mood = Mood.Plain))) to sky,
             everything.copy(outlook = fresh(outlook.copy(mood = Mood.Unknown))) to sky,
             everything.copy(answers = fresh(answers.copy(mood = Mood.Hazard))) to sky,
+            everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, officialFirst = true))) to sky,
             everything to sky.copy(mood = Mood.Hazard),
         )
         var screen by mutableStateOf(everything to sky)
@@ -392,8 +397,13 @@ class NowTest {
 
     private val warned = forecast.warnings.copy(status = WarningStatus.Active, active = listOf("Yellow warning of wind"))
 
-    @Test fun `a hazard has the official page first, plain words and nothing to play with`() {
-        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, warnings = warned))))
+    private val serious = forecast.copy(mood = Mood.Hazard, officialFirst = true)
+
+    /** The first of them. There is another at the end, where it says what the numbers are made of. */
+    private val official get() = compose.onAllNodes(hasText("Read the official warnings") and hasClickAction()).onFirst()
+
+    @Test fun `on a serious day the official page comes first, with plain words and nothing to play with`() {
+        show(everything.copy(forecast = fresh(serious.copy(warnings = warned))))
         ribbon.assertDoesNotExist()
         val all = compose.texts()
         assertTrue("$all", all.indexOf("Read the official warnings") < all.indexOf(forecast.headline.plain))
@@ -405,14 +415,64 @@ class NowTest {
         assertEquals(listOf(forecast.warnings.url), opened)
     }
 
-    @Test fun `a hazard shows snow and lightning, and not only to those who listen`() {
+    @Test fun `a serious day shows snow and lightning, and not only to those who listen`() {
         val hours = forecast.hours.map { it.copy(snowPct = 80, lightningPct = 30) }
-        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, hours = hours))))
+        show(everything.copy(forecast = fresh(serious.copy(hours = hours))))
         reads("snow 80%, lightning 30%")
     }
 
-    @Test fun `a hazard with an old copy still leads to the official page`() {
-        show(everything.copy(forecast = stale(forecast.copy(mood = Mood.Hazard, warnings = warned))))
+    /** Over four windy December days the forecast was at `hazard` half of the time, mostly for a 1 in 10 chance of a gust. */
+    @Test fun `on a breezy day the sky stays, and the official page is one tap away under the headline`() {
+        var state by mutableStateOf(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard))))
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides uris) { Now(state) }
+        }
+        val replies = listOf(state, everything.copy(answers = fresh(answers.copy(mood = Mood.Hazard))))
+        for (next in replies) {
+            state = next
+            compose.waitForIdle()
+            val headline = compose.onNodeWithText(forecast.headline.plain).assertIsDisplayed().getUnclippedBoundsInRoot()
+            val button = official.assertIsDisplayed()
+            val howSure = compose.onNodeWithText("85% chance of rain from 5pm to 2am tomorrow").getUnclippedBoundsInRoot()
+            val place = button.getUnclippedBoundsInRoot()
+            assertTrue("$headline $place $howSure", headline.bottom <= place.top && place.bottom <= howSure.top)
+            assertTrue("TalkBack goes from top to bottom", place.bottom <= ribbon.getUnclippedBoundsInRoot().top)
+            button.performClick()
+        }
+        assertEquals(List(replies.size) { forecast.warnings.url }, opened)
+        val all = texts(from = 0) + texts()
+        for (joke in forecast.beside + forecast.headline + answers.answers.map { it.line!! }) assertFalse(joke.text in all)
+    }
+
+    @Test fun `on a breezy day somebody new finds the official page too`() {
+        show(everything.copy(chosen = false, forecast = fresh(forecast.copy(mood = Mood.Hazard))))
+        compose.onNodeWithText("This is for Greenwich. Where are you?").assertIsDisplayed()
+        official.assertIsDisplayed().performClick()
+        assertEquals(listOf(forecast.warnings.url), opened)
+    }
+
+    @Test fun `on any other day the official page does not push itself forward`() {
+        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Plain))))
+        assertTrue(official.getUnclippedBoundsInRoot().top > ribbon.getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test fun `nothing turns dark while the forecast is on its way`() {
+        val others = everything.copy(forecast = Screen.Loading, outlook = fresh(outlook.copy(mood = Mood.Hazard)))
+        show(others, fresh(sky.copy(mood = Mood.Hazard)))
+        compose.onNodeWithContentDescription("Loading").assertIsDisplayed()
+        doesNotRead("Read the official warnings")
+    }
+
+    @Test fun `an old copy of a breezy day sums nothing up, and still leads to the official page`() {
+        show(everything.copy(forecast = stale(forecast.copy(mood = Mood.Hazard))))
+        compose.onNodeWithText("This forecast is too old to sum up.", substring = true).assertIsDisplayed()
+        official.assertIsDisplayed()
+        doesNotRead(forecast.headline.plain)
+        doesNotRead("Dry until")
+    }
+
+    @Test fun `an old copy of a serious day still leads to the official page`() {
+        show(everything.copy(forecast = stale(serious.copy(warnings = warned))))
         compose.onNodeWithText("Official warnings that were in force when we last managed to check").assertIsDisplayed()
         compose.onNodeWithText("This forecast is too old to sum up.", substring = true).assertIsDisplayed()
         compose.onNode(hasText("Read the official warnings") and hasClickAction()).assertIsDisplayed()
@@ -462,13 +522,13 @@ class NowTest {
         reads("We have no recent check of the official warnings")
     }
 
-    @Test fun `the server's sentence about that is enough, on a day like any other and in a hazard`() {
+    @Test fun `the server's sentence about that is enough, on a day like any other and on a serious one`() {
         val line = "We could not check for official weather warnings, so please look for yourself."
         val unchecked = forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.NotConfigured), beside = listOf(Sentence(line, line)))
-        var mood by mutableStateOf(Mood.Plain)
-        compose.setContent { Now(everything.copy(forecast = fresh(unchecked.copy(mood = mood)))) }
-        for (next in listOf(Mood.Plain, Mood.Hazard)) {
-            mood = next
+        var state by mutableStateOf(unchecked)
+        compose.setContent { Now(everything.copy(forecast = fresh(state))) }
+        for (next in listOf(unchecked.copy(mood = Mood.Plain), unchecked.copy(mood = Mood.Hazard, officialFirst = true))) {
+            state = next
             reads(line)
             doesNotRead("We have no recent check")
         }
@@ -477,7 +537,7 @@ class NowTest {
     @Test fun `titles from an earlier check never stand there as if they were in force`() {
         val line = "We could not check for official weather warnings, so please look for yourself."
         val earlier = warned.copy(status = WarningStatus.Stale)
-        show(everything.copy(forecast = fresh(forecast.copy(mood = Mood.Hazard, warnings = earlier, beside = listOf(Sentence(line, line))))))
+        show(everything.copy(forecast = fresh(serious.copy(warnings = earlier, beside = listOf(Sentence(line, line))))))
         compose.onNodeWithText("Yellow warning of wind").assertIsDisplayed()
         compose.onNodeWithText("Official warnings that were in force when we last managed to check").assertIsDisplayed()
     }

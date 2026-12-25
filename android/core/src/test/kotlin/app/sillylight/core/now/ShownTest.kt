@@ -3,6 +3,7 @@ package app.sillylight.core.now
 import app.sillylight.core.FIXTURE_NOW
 import app.sillylight.core.api.AnswerKind
 import app.sillylight.core.api.Answers
+import app.sillylight.core.api.ApiError
 import app.sillylight.core.api.Forecast
 import app.sillylight.core.api.Input
 import app.sillylight.core.api.Mood
@@ -36,6 +37,16 @@ class ShownTest {
         assertEquals("a mood added later", Mood.Plain, mostSerious(listOf(Mood.Witty, Mood.Unknown)))
         assertEquals(Mood.Plain, mostSerious(listOf(Mood.Plain, Mood.Witty)))
         assertEquals(Mood.Hazard, mostSerious(listOf(Mood.Plain, Mood.Hazard, Mood.Witty)))
+    }
+
+    @Test fun `the server says when the official page goes first, and without a forecast any hazard does`() {
+        fun first(official: Boolean, mood: Mood) = copy(forecast.copy(officialFirst = official)).officialFirst(mood)
+        assertTrue(first(true, Mood.Hazard))
+        assertFalse("a breezy day", first(false, Mood.Hazard))
+        val failed = Screen.Failed(ApiError.Offline)
+        assertTrue(failed.officialFirst(Mood.Hazard))
+        assertFalse(failed.officialFirst(Mood.Plain))
+        assertFalse("nobody knows yet", Screen.Loading.officialFirst(Mood.Hazard))
     }
 
     @Test fun `a sentence is gone after the time it gave for itself`() {
