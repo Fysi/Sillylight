@@ -21,7 +21,7 @@ There are two Workers from one build. `sillylight-weather-api-staging` answers r
    ```
 
 4. Put the two ids that this printed in place of `not-created-yet`, in **both** `wrangler.api.jsonc` and `wrangler.jobs.jsonc`: the D1 `database_id` and the KV `id`. They are not secret, so commit them.
-5. Deploy, as below.
+5. Deploy, as below. If Cloudflare refuses because Analytics Engine is not turned on for the account, open the address in the message, turn it on and deploy again.
 6. Only with a commercial Open-Meteo plan: give both Workers its host and key. Wrangler asks for each value, so that it stays out of the shell history. The outlook fails while a Worker has only one of the two.
 
    ```sh
@@ -31,7 +31,7 @@ There are two Workers from one build. `sillylight-weather-api-staging` answers r
    done
    ```
 
-   Without them the free service is used, which is for non-commercial use only.
+   Without them the free service is used, which is for non-commercial use only. A bigger plan changes nothing until `CAPS` in `api/crates/providers/src/upstream.rs` is raised to match it: our own limit is half of the free one, enough for about 130 outlook squares of 0.25 degrees a day.
 7. Point an uptime monitor at `/healthz`, every five minutes or so. **Nothing else tells you that something broke.** In the dashboard, Billing, Billable Usage, set a budget alert of $10. It sends an email and stops nothing. A spending *limit* stops every Worker in the account, the other project's too.
 
 ## Deploy
@@ -74,7 +74,7 @@ npx wrangler rollback <version id> --name sillylight-weather-jobs-staging
 ```
 
 - **A version brings its own `WN3_ENABLED`.** Going back to one from before it was turned off turns WeatherNext 3 on again. Look first with `npx wrangler versions view <version id> --name <worker>`. If in doubt, `git revert` and deploy instead.
-- Versions are kept for 30 days.
+- The 100 newest versions are always kept.
 - The database keeps its new migrations. So a migration may only add things, or older code stops working.
 - Stored files that the older version cannot read count as missing and are made again.
 - If the data itself is broken, `npx wrangler d1 time-travel restore sillylight-weather-staging --timestamp <time>` puts back any minute of the last 30 days. It also undoes every moment that people saved since.
