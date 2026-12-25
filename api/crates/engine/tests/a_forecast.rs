@@ -183,6 +183,31 @@ fn snow_is_not_told_again_as_rain() {
     assert_eq!(told(false, 0.4)[..2], [snow(40), rain(3, 90)]);
 }
 
+/// The sentence covers 12 waking hours, here until 8am. As at 51.70, -1.10 on 25 December 2026, where "showers, with a
+/// 25% chance" ended an hour before rain of 89%.
+#[test]
+fn rain_is_not_cut_off_where_the_sentence_stops_looking() {
+    let front = |near: &mut NearForecast| {
+        change(near, 19..20, |h| h.rain = hourly(0.3));
+        change(near, 20..21, |h| h.rain = hourly(0.7));
+        change(near, 21..24, |h| h.rain = hourly(0.9));
+    };
+    let brief = brief_with(NOON, front);
+    assert_eq!(brief.headline, Say::RainLikely { starts: hours(NOON, 19, 22), chance: pct(90) });
+    assert_eq!(brief.chance.map(|c| c.window), Some(hours(NOON, 19, 24)));
+    // From 7am it looks until 7pm. A window that ends there says more than its hours.
+    let morning = "2026-10-10T06:00:00Z";
+    let showers = brief_with(morning, |near| {
+        change(near, 12..13, |h| h.rain = hourly(0.7));
+        change(near, 13..16, |h| h.rain = hourly(0.9));
+        near.windows.push(window(at(morning).plus(6 * HOUR), 6, 0.25));
+    });
+    assert_eq!(showers.headline, Say::RainLikely { starts: hours(morning, 12, 14), chance: pct(90) });
+    // Nothing to tell yet: dry until it starts.
+    let later = brief_with(NOON, |near| change(near, 21..24, |h| h.rain = hourly(0.9)));
+    assert_eq!(later.headline, Say::Dry { until: at(NOON).plus(21 * HOUR) });
+}
+
 #[test]
 fn a_likely_night_is_never_called_possible() {
     // As at 57.05, -3.04 on 25 December 2026: no waking hour is likely to be wet, but the night they follow is.

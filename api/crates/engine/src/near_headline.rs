@@ -18,7 +18,8 @@ use std::{
     ops::Range,
 };
 
-/// The sentence covers this many waking hours. A dry one may reach further.
+/// The sentence covers this many waking hours. A dry one may reach further, and so may one that would
+/// stop just before the worst of the rain.
 const LOOK_AWAKE_H: usize = 12;
 const DRY_AWAKE_H: usize = 18;
 /// A dry spell shorter than this is not worth leading with.
@@ -182,7 +183,25 @@ impl<'a> RainLead<'a> {
     }
 
     /// `may_comfort` is false during a hazard, when nothing that [`Say::reassures`] may be said.
-    pub fn choose(&self, may_comfort: bool) -> Option<Lead> {
+    pub fn choose(mut self, may_comfort: bool) -> Option<Lead> {
+        let lead = self.within_the_look(may_comfort)?;
+        let Some(told) = lead.odds.filter(|_| !matches!(lead.say, Say::Dry { .. })) else {
+            return Some(lead);
+        };
+        let is_awake = |hour: &usize| self.slots.get(*hour).is_some_and(|slot| slot.awake);
+        let goes_on = (self.look.end..).take_while(|h| is_awake(h) && self.is_above(POSSIBLE, *h)).count();
+        let rest = self.look.end..self.look.end + goes_on;
+        // An hour that is likelier to be wet than all that was told: the sentence stopped just before the worst.
+        let is_cut = told.window.to == self.rain.between(&self.look).to
+            && rest.clone().any(|hour| self.is_above(shown(told.odds.chance), hour));
+        if !is_cut {
+            return Some(lead);
+        }
+        self.look.end = rest.end;
+        self.within_the_look(may_comfort)
+    }
+
+    fn within_the_look(&self, may_comfort: bool) -> Option<Lead> {
         let awake = |hour: usize| hour == 0 || self.slots.get(hour).is_some_and(|slot| slot.awake);
         self.wet(may_comfort, awake)
             .or_else(|| self.dry().filter(|_| may_comfort))
