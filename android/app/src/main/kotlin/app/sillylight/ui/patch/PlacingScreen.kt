@@ -91,16 +91,18 @@ fun PlacingScreen(state: PatchState.Placing, cross: Pin, doors: PatchDoors) = Pa
     val controls = @Composable { modifier: Modifier ->
         Column(modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.patch_place_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmallEmphasized)
-            Under(scan, scan.spotOf(cross))
             Nudges { eastM, northM ->
                 move(cross, eastM, northM)
                 doors.settle()
             }
-            Edge(state.more)
+            // Under the buttons, which would otherwise move whenever this takes another line.
+            Under(scan, scan.spotOf(cross))
             Button(
                 doors.confirm, modifier = Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight),
                 shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
             ) { Text(stringResource(R.string.patch_confirm), style = MaterialTheme.typography.titleMediumEmphasized) }
+            // Under this one for the same reason.
+            Edge(state.more)
             AboutTheScan(state)
             WayOut(state.replaces, doors)
         }
