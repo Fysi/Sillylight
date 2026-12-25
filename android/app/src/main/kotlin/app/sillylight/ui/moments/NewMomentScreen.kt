@@ -6,13 +6,18 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -47,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import app.sillylight.R
 import app.sillylight.core.api.CellPoint
 import app.sillylight.core.load.Screen
@@ -136,28 +142,36 @@ private fun PickDay(date: LocalDate, times: LocalTimes, now: Instant, onDay: (Lo
     }
     if (!open) return
     val days = times.date(now)..times.date(now + FURTHEST)
-    // The calendar needs 360 dp and small letters. With less room the date can be typed.
-    val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 380.dp || fontScale > 1.3f }
+    // The calendar needs this much room and small letters. With less the date can be typed.
+    val small = with(LocalDensity.current) {
+        val window = LocalWindowInfo.current.containerSize
+        window.width.toDp() < 392.dp || window.height.toDp() < 640.dp || fontScale > 1.3f
+    }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = date.toEpochDays() * DAY_MS,
         yearRange = days.start.year..days.endInclusive.year,
-        initialDisplayMode = if (narrow) DisplayMode.Input else DisplayMode.Picker,
+        initialDisplayMode = if (small) DisplayMode.Input else DisplayMode.Picker,
         selectableDates = remember(days) {
             object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = LocalDate.fromEpochDays(utcTimeMillis / DAY_MS) in days
             }
         },
     )
-    DatePickerDialog(
-        onDismissRequest = { open = false },
-        confirmButton = {
-            TextButton({
-                open = false
-                state.selectedDateMillis?.let { onDay(LocalDate.fromEpochDays(it / DAY_MS)) }
-            }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.moments_day_done)) }
-        },
-        dismissButton = { TextButton({ open = false }) { Text(stringResource(R.string.cancel)) } },
-    ) { DatePicker(state, showModeToggle = !narrow) }
+    // Material's own dialog for this is always 360 dp wide, so on a small phone its buttons are out of sight.
+    BasicAlertDialog({ open = false }, Modifier.padding(16.dp).widthIn(max = 360.dp), DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = DatePickerDefaults.colors().containerColor) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                DatePicker(state, Modifier.padding(top = 16.dp), title = null, showModeToggle = !small)
+                FlowRow(Modifier.align(Alignment.End).padding(8.dp), Arrangement.spacedBy(8.dp)) {
+                    TextButton({ open = false }) { Text(stringResource(R.string.cancel)) }
+                    TextButton({
+                        open = false
+                        state.selectedDateMillis?.let { onDay(LocalDate.fromEpochDays(it / DAY_MS)) }
+                    }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.moments_day_done)) }
+                }
+            }
+        }
+    }
 }
 
 /** The track is the light of that day at that place, from midnight to the next morning. */
@@ -194,7 +208,7 @@ private fun PickHours(chosen: DayAndHours, times: LocalTimes, cell: CellPoint, o
         },
     )
     Box(Modifier.fillMaxWidth()) {
-        for (hour in listOf(0, 12, 24)) {
+        for (hour in if (LocalDensity.current.fontScale > 1.3f) listOf(0, 24) else listOf(0, 12, 24)) {
             Text(
                 times.clock(times.at(chosen.date, hour)),
                 Modifier.align { size, space, _ ->

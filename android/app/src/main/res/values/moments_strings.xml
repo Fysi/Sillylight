@@ -20,8 +20,8 @@
 
     <!-- A new one -->
     <string name="moments_new">Watch a moment</string>
-    <string name="moments_name">What is it? You can leave this empty</string>
-    <string name="moments_name_about">This stays on your phone.</string>
+    <string name="moments_name">What is it?</string>
+    <string name="moments_name_about">You can leave this empty. It stays on your phone.</string>
     <string name="moments_day">Day</string>
     <string name="moments_day_change">Change the day</string>
     <string name="moments_day_done">Done</string>
