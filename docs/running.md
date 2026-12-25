@@ -49,7 +49,7 @@ curl https://sillylight-weather-api-staging.<your subdomain>.workers.dev/healthz
 curl "https://sillylight-weather-api-staging.<your subdomain>.workers.dev/v1/forecast?lat=51.48&lon=0.0"
 ```
 
-A new installation fills up by itself. Times from a real run, after the first cron, which can take 15 minutes to start:
+A new installation fills up by itself. The clock starts at the first cron, which can take 15 minutes to come. The first two rows were measured against the live sources. The other two are worked out from how much each cron asks for.
 
 | After | What works |
 |---|---|
