@@ -1,6 +1,7 @@
 package app.sillylight.ui.moments
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -41,6 +42,7 @@ fun mayAskAboutNews(answered: Boolean) = !answered && Build.VERSION.SDK_INT >= B
  * Nothing at all when notifications are on. When [asking], whether they want them, with the reason before Android asks
  * its own question. Otherwise a quiet line and the way to the phone's settings.
  */
+@SuppressLint("InlinedApi") // They are asked from Android 13 on, which `mayAskAboutNews` sees to.
 @Composable
 fun News(asking: Boolean, onAnswered: () -> Unit) {
     val context = LocalContext.current
