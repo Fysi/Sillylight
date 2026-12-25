@@ -215,6 +215,18 @@ fn a_hazard_that_comes_without_its_chance_is_not_called_likely() {
 }
 
 #[test]
+fn a_chance_goes_with_its_own_words() {
+    let window = span("2026-11-10T14:00:00Z", "2026-11-10T17:00:00Z");
+    assert_eq!(
+        say(Say::Disagreement { forecast: pct(70), outlook: pct(30), window }),
+        "We give rain a 70% chance from 2 to 5pm today, but a second opinion says 30%."
+    );
+    let snow = |percent| say(Say::Snow { window, chance: pct(percent) });
+    assert_eq!(snow(50), "Snow is possible between 2 and 5pm today, with a 50% chance.");
+    assert_eq!(snow(55), "Snow is likely between 2 and 5pm today, with a 55% chance.");
+}
+
+#[test]
 fn a_miss_says_what_was_said_and_what_happened() {
     let miss = |chance, rained| {
         say(Say::WorstMiss { day: utc("2026-11-05T12:00:00Z"), chance: pct(chance), rained })
