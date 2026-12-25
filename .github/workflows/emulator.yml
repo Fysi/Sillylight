@@ -40,14 +40,20 @@ jobs:
           echo 'disk.dataPartition.size=8G' >>"$ANDROID_AVD_HOME/phone.avd/config.ini" # Android 17 leaves no room for an app in the usual size.
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 >emulator.log 2>&1 &
+            -gpu swiftshader_indirect -memory 6144 -cores 4 >emulator.log 2>&1 &
           timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
+          # Under load Android 17 can restart its own services after that. Then none of them answers for a while.
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" shell \
+            'same=0; while [ $same -lt 10 ]; do now=$(pidof system_server); [ -n "$now" ] && [ "$now" = "$was" ] && same=$((same+1)) || same=0; was=$now; sleep 3; done'
       - run: |
           adb install android/app/build/outputs/apk/debug/app-debug.apk
           python3 android/tools/emulator-smoke.py pictures
       - if: failure()
-        run: timeout 30 adb logcat -d -t 400 '*:W'
+        run: |
+          timeout 30 adb logcat -d -b crash -t 200
+          timeout 30 adb logcat -d -b events -t 4000 | grep -E 'boot_progress|watchdog|am_crash|am_kill|am_low_memory|am_anr' | tail -40
+          timeout 30 adb logcat -d -t 400 '*:W'
       - name: Small pictures in the log (for now)
         if: always()
         run: |

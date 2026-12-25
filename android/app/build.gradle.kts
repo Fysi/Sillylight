@@ -62,6 +62,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2g"
+                it.testLogging.quiet.events("failed") // Or the log of `./verify` says how many, but not which.
                 it.timeout = Duration.ofMinutes(20) // A test that waits for ever would otherwise hang the build.
                 it.systemProperty("roborazzi.test.record", "true")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")

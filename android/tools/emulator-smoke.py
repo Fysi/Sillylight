@@ -33,7 +33,11 @@ def screen():
     """What is on the screen: the words of each node, and where it is."""
     for _ in range(10):
         if "dumped to" in shell("uiautomator dump /sdcard/screen.xml 2>&1"):
-            nodes = ET.fromstring(shell("cat /sdcard/screen.xml")).iter("node")
+            try:
+                nodes = ET.fromstring(shell("cat /sdcard/screen.xml")).iter("node")
+            except ET.ParseError:  # Empty while the phone is busy.
+                time.sleep(1)
+                continue
             words = [(n.get("text") or n.get("content-desc"), [int(x) for x in re.findall(r"-?\d+", n.get("bounds"))]) for n in nodes]
             return [(w, b) for w, b in words if w]
         time.sleep(1)
@@ -76,7 +80,8 @@ def picture(name, words=True):
 
 
 def start():
-    print(re.findall(r"(?:Status|LaunchState|TotalTime): \S+", shell(f"am start -W -n {APP}/app.sillylight.MainActivity")), flush=True)
+    said = shell(f"am start -W -n {APP}/app.sillylight.MainActivity 2>&1")
+    print(re.findall(r"(?:Status|LaunchState|TotalTime): \S+", said) or said, flush=True)
 
 
 def frames(what):
