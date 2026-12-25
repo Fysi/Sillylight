@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import app.sillylight.R
@@ -90,7 +91,7 @@ private fun ShaderSky(
     // The smallest stars are a pixel or two wide, and would fade.
     val shrink by remember { derivedStateOf { if (skyGeometry(currentState(), 0.0).run { night > 0 && cloud < 0.8 }) 1 else 2 } }
     Spacer(
-        modifier.fillMaxSize().paintedSmaller { shrink }.drawBehind {
+        modifier.fillMaxSize().paintedSmaller { shrink }.preferredFrameRate(SKY_FRAMES).drawBehind {
             if (shown == 0f) return@drawBehind
             val now = state()
             shader.setSky(skyPalette(now), skyGeometry(now, textBottom().toDouble()), size.width, size.height, seconds.floatValue % WRAP_SECONDS)
@@ -219,6 +220,9 @@ fun Rgb.toColor(): Color = Color(toArgb())
 private const val GRADIENT_STOPS = 16
 private const val VISIBLE_STEPS = 8
 private const val FIRST_FRAME_SECONDS = 12.5f
+
+/** A second. From Android 15 a screen that can slow down does, while nothing else asks for more. */
+private const val SKY_FRAMES = 30f
 
 /** Two frames of a 60 Hz screen, and four of a 120 Hz one. */
 private const val FRAME_MILLIS = 33L
