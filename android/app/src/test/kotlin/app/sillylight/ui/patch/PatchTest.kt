@@ -25,6 +25,7 @@ import app.sillylight.ui.fresh
 import app.sillylight.ui.photograph
 import app.sillylight.ui.stale
 import app.sillylight.ui.texts
+import java.io.File
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -117,12 +118,14 @@ class PatchTest {
         PatchViewModel(app.container).state.await("a patch") { it is PatchState.Made }
     }
 
-    @Test fun `deleting the patch forgets the pin`() {
+    @Test fun `deleting the patch forgets the pin and what was said about it`() {
         runBlocking { app.container.whereabouts.update { it.copy(garden = Garden(pin, patch = patch)) } }
         val model = PatchViewModel(app.container)
-        model.state.await("a patch") { it is PatchState.Made }
+        model.state.await("a day in the garden") { (it as? PatchState.Made)?.day is Screen.Fresh }
+        fun copies() = File(app.noBackupFilesDir, "private/replies").list().orEmpty().size
+        assertEquals(1, copies())
         model.forget()
-        model.state.await("no patch") { it == PatchState.None }
+        model.state.await("no patch") { it == PatchState.None && copies() == 0 }
         assertEquals(null, app.container.whereabouts.value.value.garden)
     }
 }

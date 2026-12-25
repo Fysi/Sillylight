@@ -49,6 +49,10 @@ class FileCache(private val directory: File) {
         .flatMap { decodeOrNull(Credited.serializer(), it.reply.toString())?.sources.orEmpty() }
         .distinctBy { it.id }
 
+    fun delete(key: String) {
+        fileFor(key).delete()
+    }
+
     fun clear() {
         directory.listFiles()?.forEach(File::delete)
     }

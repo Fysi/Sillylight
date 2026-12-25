@@ -10,7 +10,16 @@
     <string name="receipts_gauge">Measured by %1$s, %2$.1f km away.</string>
     <string name="receipts_radar">Measured by radar.</string>
     <string name="receipts_replayed">Worked out afterwards from archived forecasts.</string>
-    <string name="receipts_region_live">Live, over %1$d days</string>
-    <string name="receipts_region_replayed">Worked out afterwards, over %1$d days</string>
-    <string name="receipts_bin">When we said about %1$.0f%%, it rained %2$d times out of %3$d.</string>
+    <plurals name="receipts_region_live">
+        <item quantity="one">Live, over %1$d day</item>
+        <item quantity="other">Live, over %1$d days</item>
+    </plurals>
+    <plurals name="receipts_region_replayed">
+        <item quantity="one">Worked out afterwards, over %1$d day</item>
+        <item quantity="other">Worked out afterwards, over %1$d days</item>
+    </plurals>
+    <plurals name="receipts_bin">
+        <item quantity="one">When we said about %1$.0f%%, it rained on %2$d out of %3$d day.</item>
+        <item quantity="other">When we said about %1$.0f%%, it rained on %2$d out of %3$d days.</item>
+    </plurals>
 </resources>

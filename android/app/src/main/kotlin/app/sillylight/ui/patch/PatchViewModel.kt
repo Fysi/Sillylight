@@ -16,6 +16,7 @@ import app.sillylight.core.load.Screen
 import app.sillylight.core.store.Garden
 import app.sillylight.ui.common.whileWatched
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -61,7 +62,12 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
         container.whereabouts.value.value.garden?.let { change(Garden(it.pin, it.standingOn)) }
     }
 
-    fun forget() = change(null)
+    /** Also what the server said about it. */
+    fun forget() {
+        val patch = container.whereabouts.value.value.garden?.patch
+        change(null)
+        if (patch != null) viewModelScope.launch(Dispatchers.IO) { container.replies.delete(sunKey(patch)) }
+    }
 
     fun refresh() {
         refresh.trySend(Unit)
@@ -105,8 +111,10 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
         delay(seconds.seconds.coerceIn(SHORTEST_WAIT, LONGEST_WAIT))
     }
 
-    /** The copy is named after when the patch was made. The pin and the patch are in the question and not in its name. */
-    private fun sun(pin: Pin, patch: Patch) = Question("sun ${patch.madeAt}", GardenDay.serializer()) {
+    /** The pin and the patch are in the question and not in the name of its copy. */
+    private fun sunKey(patch: Patch) = "sun ${patch.madeAt}"
+
+    private fun sun(pin: Pin, patch: Patch) = Question(sunKey(patch), GardenDay.serializer()) {
         container.api.sun(SunRequest(pin.cell, patch))
     }
 

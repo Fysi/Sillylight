@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -27,12 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -198,14 +199,25 @@ private fun Linked(url: String, content: @Composable () -> Unit) {
             try { browser.openUri(url) } catch (_: IllegalArgumentException) { }
         },
         shape = MaterialTheme.shapes.large,
-    ) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() } }
+    ) {
+        Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) // The click label says it.
+        }
+    }
 }
 
 @Composable
 private fun Licence(@RawRes text: Int) {
     val resources: Resources = LocalResources.current
-    val words = remember(text) { resources.openRawResource(text).use { it.readBytes().decodeToString() } }
-    Text(words, Modifier.padding(top = 12.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+    // The files are laid out for a screen 80 letters wide. Only the paragraphs matter here.
+    val paragraphs = remember(text) {
+        resources.openRawResource(text).use { it.readBytes().decodeToString() }.trim().split(Regex("\\n\\s*\\n"))
+            .map { it.trim().replace(Regex("\\s+"), " ") }
+    }
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (paragraph in paragraphs) Text(paragraph, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 private class Software(val name: String, val licence: String, val url: String)
@@ -215,6 +227,7 @@ private val SOFTWARE = listOf(
     Software("Android Jetpack and Jetpack Compose", "Apache License 2.0", "https://developer.android.com/jetpack"),
     Software("Kotlin and the Kotlin libraries", "Apache License 2.0", "https://kotlinlang.org"),
     Software("OkHttp and Okio", "Apache License 2.0", "https://square.github.io/okhttp"),
+    Software("Public Suffix List, inside OkHttp", "Mozilla Public License 2.0", "https://publicsuffix.org"),
     Software("Material Symbols, for the icons", "Apache License 2.0", "https://fonts.google.com/icons"),
     Software("Material Color Utilities", "Apache License 2.0. Kotlin version by MaterialKolor, MIT License", "https://github.com/jordond/materialkolor"),
 )

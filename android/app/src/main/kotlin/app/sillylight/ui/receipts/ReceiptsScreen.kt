@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,8 +89,8 @@ private fun checkText(check: Check, day: String): String {
 @Composable
 private fun ReliabilityText(part: Reliability) {
     Text(
-        stringResource(if (part.replayed) R.string.receipts_region_replayed else R.string.receipts_region_live, part.days),
+        pluralStringResource(if (part.replayed) R.plurals.receipts_region_replayed else R.plurals.receipts_region_live, part.days, part.days),
         style = MaterialTheme.typography.titleMediumEmphasized,
     )
-    for (bin in part.bins) Text(stringResource(R.string.receipts_bin, bin.saidPct, bin.happened, bin.of))
+    for (bin in part.bins) Text(pluralStringResource(R.plurals.receipts_bin, bin.of, bin.saidPct, bin.happened, bin.of))
 }
