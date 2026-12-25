@@ -33,6 +33,7 @@ pub const fn asides(say: &Say) -> &'static [&'static str] {
         | Say::Uncalibrated
         | Say::Missing { .. }
         | Say::WarningsUnchecked
+        | Say::NoWarningsSource { .. }
         | Say::ScanHasGaps { .. }
         | Say::TrackRecord { of: 0, .. }
         | Say::Score { of: 0, .. }

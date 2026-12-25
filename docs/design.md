@@ -141,6 +141,7 @@ Left out of the first version: frizz, petrichor, garden evening, settling snow, 
 | LiDAR busy | The patch stays pending, with a retry time |
 | Postcode service down | Names still work, because the list is in the binary. A postcode search says to try again later |
 | Warnings check stale | Plain voice, and say the check failed. A warning from the last good check stays until its end time and keeps the voice at `Hazard` |
+| No warnings source yet | Not a failure. Say that we do not have the official warnings and who does; the region gives the name. Jokes need a margin, see Voice |
 | Nobody knows the caller's country | Treated as one Google's terms exclude: no WeatherNext 3 |
 
 Nothing is ever filled in with a plausible number.

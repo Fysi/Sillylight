@@ -67,6 +67,7 @@ fn examples() -> Vec<Say> {
         Say::OldForecast { hours: 7 },
         Say::Uncalibrated,
         Say::WarningsUnchecked,
+        Say::NoWarningsSource { issuer: "Met Office".into() },
         Say::WashingOut { hang: lit, dry_in_h: 2.6 },
         Say::WashingSlow { hang: lit, dry_in_h: 5.0 },
         Say::WashingIndoors,
@@ -178,6 +179,7 @@ fn never_funny() {
         "Uncalibrated",
         "Missing",
         "WarningsUnchecked",
+        "NoWarningsSource",
         "ScanHasGaps",
     ];
     let mut most = BTreeMap::new();

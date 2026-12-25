@@ -86,6 +86,9 @@ pub fn sentence(say: &Say, ctx: &Context<'_>) -> String {
         Say::WarningsUnchecked => {
             "We could not check for official weather warnings, so please look for yourself.".into()
         }
+        Say::NoWarningsSource { ref issuer } => {
+            format!("We do not have the official {issuer} weather warnings, so please check those as well.")
+        }
 
         Say::WashingOut { hang, dry_in_h } => {
             let time = hours(dry_in_h).map(|h| format!(" in about {h}")).unwrap_or_default();

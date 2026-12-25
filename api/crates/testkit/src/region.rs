@@ -153,6 +153,7 @@ impl Region for Testland {
             status: if self.warning.is_some() { WarningStatus::Active } else { WarningStatus::Clear },
             checked_at: Some(now),
             url: "https://example.org/warnings".into(),
+            issuer: "Testland Weather".into(),
             active: self.warning.iter().cloned().collect(),
             active_until: self.warning.as_ref().map(|_| now.plus(12 * HOUR)),
             sources: vec![Source { id: "testland-warnings".into(), ..testland_source() }],

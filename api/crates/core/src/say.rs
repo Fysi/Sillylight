@@ -136,7 +136,12 @@ pub enum Say {
     Missing {
         input: Input,
     },
+    /// The check for official warnings failed or is too old.
     WarningsUnchecked,
+    /// There is nowhere to check yet. The `issuer` has them.
+    NoWarningsSource {
+        issuer: String,
+    },
 
     // Answers.
     WashingOut {

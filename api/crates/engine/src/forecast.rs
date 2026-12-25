@@ -11,7 +11,7 @@ use crate::{
 };
 use sl_core::{
     Between, Chance, ChanceOf, Input, Mood, NearForecast, Outlook, OutlookPart, RainEvent, Receipts, Say,
-    UnixTime, Warnings, time::HOUR,
+    UnixTime, WarningStatus, Warnings, time::HOUR,
 };
 
 /// What leads the forecast screen.
@@ -25,7 +25,7 @@ pub struct Brief {
     pub chance: Option<HeadlineChance>,
     /// How calls like this one turned out. Only from enough days.
     pub track_record: Option<Say>,
-    /// Shown under it, most useful first: what is missing, how old it is, that nobody could check for warnings.
+    /// Shown under it, most useful first: what is missing, how old it is, that nobody checked for warnings.
     pub beside: Vec<Say>,
     pub days: Vec<Day>,
     /// When these words stop being true: the end of what the headline is about, the next local midnight or the
@@ -114,7 +114,9 @@ fn caveats(scene: Scene<'_>, near: &NearForecast, unknown: &[Input], warnings: &
     if !near.calibrated {
         said.push(Say::Uncalibrated);
     }
-    if relied_on_until(warnings, scene.now).is_none() {
+    if warnings.status == WarningStatus::NotConfigured {
+        said.push(Say::NoWarningsSource { issuer: warnings.issuer.clone() });
+    } else if relied_on_until(warnings, scene.now).is_none() {
         said.push(Say::WarningsUnchecked);
     }
     said
