@@ -112,8 +112,6 @@ def drag_the_day():
 
 
 def make_a_patch():
-    # The screen can only be read when it keeps still for a moment, and without a graphics chip the sky never does.
-    shell("settings put global animator_duration_scale 0")
     tap("Patch")
     tap("Try it on the Royal Observatory")
     find("Under the cross", seconds=60)
@@ -124,6 +122,8 @@ def make_a_patch():
     tap("Play the day")
     time.sleep(8)
     frames("the day on a patch")
+    # The screen can only be read when it keeps still for a moment, and without a graphics chip the sky never does.
+    shell("settings put global animator_duration_scale 0")
     scroll_to("Put the chair")
     picture("07-chair")
 
@@ -133,7 +133,8 @@ def watch_a_moment():
     find("New Year's Day")
     picture("08-moments")
     tap("Watch it")
-    find("Tell me")
+    find("Shall we tell you?")
+    scroll_to("Tell me")
     picture("09-moment")
     tap("Tell me")
     find("send you notifications")
@@ -146,7 +147,7 @@ def watch_a_moment():
 
 def read_the_receipts():
     tap("Receipts")
-    find("Happened")
+    find("SILLYLIGHT")
     picture("10-receipts")
 
 

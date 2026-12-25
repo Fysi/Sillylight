@@ -27,7 +27,7 @@ android {
     defaultConfig {
         applicationId = "app.sillylight" // Permanent once on Play. The owner still has to confirm it.
         minSdk = 31
-        targetSdk = 36
+        targetSdk = 37
         versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
         versionName = "0.1.0"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
@@ -75,8 +75,6 @@ android {
         checkDependencies = true
         // Versions are bumped on purpose, not because lint noticed a new one.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
-        // Play requires 36. Moving to 37 needs a check on a real phone first.
-        disable += "OldTargetApi"
     }
 }
 

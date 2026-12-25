@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 /** From the list to a moment of their own and back, in the real app. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [31, 36], qualifiers = PHONE)
+@Config(sdk = [31, 37], qualifiers = PHONE)
 class JourneyTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
