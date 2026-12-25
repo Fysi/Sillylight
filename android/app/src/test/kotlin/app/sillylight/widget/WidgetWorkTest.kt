@@ -3,6 +3,7 @@ package app.sillylight.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -31,6 +32,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,6 +52,15 @@ class WidgetWorkTest {
     @Before fun aPlaceAndAWorkManager() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         runBlocking { app.container.whereabouts.update { it.copy(place = AppContainer.GREENWICH) } }
+    }
+
+    /** Glance goes on drawing for a while. If the test ends in the middle of that, it never draws in this process again. */
+    @After fun nothingIsDrawnAnyMore() {
+        work.cancelAllWorkByTag("androidx.glance.session.SessionWorker")
+        repeat(40) {
+            shadowOf(Looper.getMainLooper()).idleFor(5, TimeUnit.MILLISECONDS)
+            Thread.sleep(5)
+        }
     }
 
     private fun shown() = runBlocking { app.onWidget() }
@@ -102,19 +113,25 @@ class WidgetWorkTest {
         assertEquals(null, content.seed)
     }
 
+    /** What Android tells the widget, the way it does. Called directly, Glance fails in the background and takes a later test with it. */
+    private fun android(action: String, vararg widgets: Int) {
+        val to = ComponentName(app, ForecastWidgetReceiver::class.java)
+        app.sendBroadcast(Intent(action).setComponent(to).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgets))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
     private fun hourly() = work.getWorkInfosForUniqueWork("widget hourly").get().map { it.state }
 
     @Test fun `it works only while there is a widget on a home screen`() {
-        val receiver = ForecastWidgetReceiver()
         assertEquals(emptyList<WorkInfo.State>(), hourly())
-        receiver.onUpdate(app, manager, intArrayOf(1))
-        receiver.onUpdate(app, manager, intArrayOf(1, 2))
+        android(AppWidgetManager.ACTION_APPWIDGET_UPDATE, 1)
+        android(AppWidgetManager.ACTION_APPWIDGET_UPDATE, 1, 2)
         assertEquals("one for all widgets", listOf(WorkInfo.State.ENQUEUED), hourly())
         val info = work.getWorkInfosForUniqueWork("widget hourly").get().single()
         assertEquals(1.hours.inWholeMilliseconds, info.periodicityInfo!!.repeatIntervalMillis)
         assertEquals(NetworkType.CONNECTED, info.constraints.requiredNetworkType)
         app.redrawWidgetsIn(1.hours)
-        receiver.onDisabled(app)
+        android(AppWidgetManager.ACTION_APPWIDGET_DISABLED)
         assertEquals(listOf(WorkInfo.State.CANCELLED), hourly())
         assertEquals(listOf(WorkInfo.State.CANCELLED), work.getWorkInfosForUniqueWork("widget next change").get().map { it.state })
     }
@@ -135,9 +152,9 @@ class WidgetWorkTest {
     /** The number of a widget on the home screen that shows the forecast. */
     private fun aWidget(): Int {
         copyFrom(1.minutes)
-        val id = 1
+        val id = ++widgets
         shadowOf(manager).addBoundWidget(id, AppWidgetProviderInfo().apply { provider = ComponentName(app, ForecastWidgetReceiver::class.java) })
-        ForecastWidgetReceiver().onUpdate(app, manager, intArrayOf(id))
+        android(AppWidgetManager.ACTION_APPWIDGET_UPDATE, id)
         waitFor(id, "10% rain")
         return id
     }
@@ -162,5 +179,10 @@ class WidgetWorkTest {
         copyFrom(1.minutes)
         runBlocking { app.container.whereabouts.update { it.copy(place = Place("Oban", PlaceKind.Settlement, CellPoint(56.41, -5.47))) } }
         assertEquals("not the weather in Greenwich", OnWidget.TooOld, shown())
+    }
+
+    private companion object {
+        /** Glance remembers the widgets of earlier tests by their numbers. */
+        var widgets = 10
     }
 }
