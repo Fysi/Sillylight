@@ -276,9 +276,11 @@ async fn the_near_hours_are_refreshed_in_between() {
     let (world, _bucket) = world_at("20261225T0930Z");
     load_everything(&world, "all").await;
     let before = forecast(&world).await.unwrap();
+    let near = serde_json::json!({ "spot": { "list": "near" } });
+    assert!(!planned(&world).await.contains(&near), "the full refresh was this hour's");
     world.set_now(t(NOW));
     let plan = planned(&world).await;
-    assert!(plan.contains(&serde_json::json!({ "spot": { "list": "near" } })), "{plan:?}");
+    assert!(plan.contains(&near), "{plan:?}");
     assert!(!plan.contains(&serde_json::json!({ "spot": { "list": "all" } })), "that was at 09:30");
 
     let jobs = listed(&world, "near").await;

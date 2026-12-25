@@ -53,10 +53,12 @@ fn upstream(fault: impl Into<Fault>) -> Error {
 pub async fn plan(ports: &Ports, now: UnixTime) -> Result<Vec<Job>> {
     let done = ports.db.states(DONE).await?;
     let is_due = |task: Task| !done.iter().any(|s| s.key == task.row() && s.value == task.slot(now));
+    // A complete refresh does the near hours as well.
+    let is_fresh = done.iter().any(|s| s.key == Task::ListAll.row() && s.updated_at >= now.hour_floor());
     let mut jobs = Vec::new();
     if is_due(Task::ListAll) {
         jobs.push(Job::List(Reach::All));
-    } else if is_due(Task::ListNear) {
+    } else if is_due(Task::ListNear) && !is_fresh {
         jobs.push(Job::List(Reach::Near));
     }
     if is_due(Task::Archive) {
