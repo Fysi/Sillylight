@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -22,27 +23,24 @@ import org.robolectric.annotation.Config
 class ThemeTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun scheme(seed: Int, wallpaperColours: Boolean): ColorScheme {
-        lateinit var colours: ColorScheme
-        compose.setContent { SillylightTheme(seed, wallpaperColours) { colours = MaterialTheme.colorScheme } }
+    private fun primary(colours: @Composable () -> ColorScheme): Color {
+        var primary = Color.Unspecified
+        compose.setContent { SillylightTheme(colours()) { primary = MaterialTheme.colorScheme.primary } }
         compose.waitForIdle()
-        return colours
+        return primary
     }
 
-    @Test fun `wallpaper colours come from the system`() =
-        assertEquals(dynamicLightColorScheme(app).primary, scheme(AMBER, wallpaperColours = true).primary)
+    @Test fun `wallpaper colours come from the system`() = assertEquals(dynamicLightColorScheme(app).primary, primary { wallpaperColours() })
 
     @Test @Config(qualifiers = "+night")
-    fun `wallpaper colours follow dark mode`() =
-        assertEquals(dynamicDarkColorScheme(app).primary, scheme(AMBER, wallpaperColours = true).primary)
+    fun `wallpaper colours follow dark mode`() = assertEquals(dynamicDarkColorScheme(app).primary, primary { wallpaperColours() })
 
-    @Test fun `sky colours follow the sky`() =
-        assertNotEquals(dynamicLightColorScheme(app).primary, scheme(AMBER, wallpaperColours = false).primary)
+    @Test fun `sky colours follow the sky`() = assertNotEquals(dynamicLightColorScheme(app).primary, primary { skyColours(AMBER) })
 
-    @Test fun `text colours are readable in every sky theme and contrast level`() {
-        for (seed in listOf(0x3D4FA3, 0x4A56B0, 0x9A4F86, 0xC75B39, 0xB7791F, 0x2C6FB8, 0x1668C7, 0x3F6A94)) {
+    @Test fun `text colours are readable in every sky theme and in severe weather, at every contrast level`() {
+        for (seed in listOf(null, 0x3D4FA3, 0x4A56B0, 0x9A4F86, 0xC75B39, 0xB7791F, 0x2C6FB8, 0x1668C7, 0x3F6A94)) {
             for (dark in listOf(false, true)) for (contrast in listOf(0.0, 0.5, 1.0)) {
-                val s = skyColorScheme(seed or OPAQUE, dark, contrast)
+                val s = if (seed == null) severeColorScheme(dark, contrast) else skyColorScheme(seed or OPAQUE, dark, contrast)
                 val pairs = mapOf(
                     "surface" to (s.onSurface to s.surface),
                     "surface variant" to (s.onSurfaceVariant to s.surfaceContainerHighest),
@@ -53,7 +51,7 @@ class ThemeTest {
                 )
                 for ((name, pair) in pairs) {
                     val ratio = contrast(pair.first, pair.second)
-                    assertTrue("$name on %06x dark=$dark contrast=$contrast: $ratio".format(seed), ratio >= 4.5f)
+                    assertTrue("$name on ${seed?.toString(16) ?: "slate"} dark=$dark contrast=$contrast: $ratio", ratio >= 4.5f)
                 }
             }
         }

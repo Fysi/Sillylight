@@ -15,6 +15,7 @@ import app.sillylight.core.store.FileCache
 import app.sillylight.core.store.Kept
 import app.sillylight.core.store.Settings
 import app.sillylight.core.store.Whereabouts
+import app.sillylight.wallpaper.redrawSkyWallpaper
 import app.sillylight.widget.redrawWidgets
 import app.sillylight.work.MomentWatch
 import java.io.File
@@ -82,8 +83,11 @@ class AppContainer(private val context: Context, backend: Backend) {
                 relief.clear()
             }
             context.redrawWidgets()
+            redrawSkyWallpaper()
             val reply = install.forget()
             // Again, for open screens and for answers that were on their way when we began.
+            labels.forget()
+            answered.forget()
             watch.forget()
             loader.forgetAll()
             deletion.value = when (reply) {

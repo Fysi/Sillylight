@@ -127,7 +127,6 @@ fun SkyWall(
     val current by rememberUpdatedState(chosen)
     val haptics = LocalHapticFeedback.current
     val frame = MaterialTheme.colorScheme.primary
-    val ring = MaterialTheme.colorScheme.onSurface
     val ground = MaterialTheme.colorScheme.surface
     val hung = change
     Box(
@@ -196,7 +195,7 @@ fun SkyWall(
                 drawRoundRect(ground, edge.topLeft, edge.size, round, Stroke(8.dp.toPx()))
                 drawPicture(hung, large, brush)
                 drawRain(hung, large, brush, seconds.floatValue)
-                drawRoundRect(ring, edge.topLeft, edge.size, round, Stroke(2.5.dp.toPx()))
+                drawRoundRect(frame, edge.topLeft, edge.size, round, Stroke(2.5.dp.toPx()))
             },
         )
     }

@@ -11,10 +11,12 @@ import app.sillylight.ui.SMALL_PHONE
 import app.sillylight.ui.SMALL_PHONE_ON_ITS_SIDE
 import app.sillylight.ui.TABLET
 import app.sillylight.ui.assertUsable
+import app.sillylight.ui.moments.Offer
 import app.sillylight.ui.photograph
 import app.sillylight.ui.stale
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.datetime.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +63,8 @@ class PatchPicturesTest {
     @Test @Config(qualifiers = SMALL_PHONE_ON_ITS_SIDE) fun `march on its side`() = picture("patch-made-side", Greenwich.march())
     @Test @Config(qualifiers = TABLET) fun `march tablet`() = picture("patch-made-tablet", Greenwich.march())
     @Test @Config(qualifiers = "w411dp-h2400dp-xhdpi") fun `all of it`() = picture("patch-made-whole", Greenwich.march())
+    @Test @Config(qualifiers = "w411dp-h2400dp-xhdpi") fun `just made`() =
+        picture("patch-made-just-now", Greenwich.made().copy(next = Offer("New Year's Day", LocalDate(2027, 1, 1))))
     @Test @Config(qualifiers = "w411dp-h2400dp-xhdpi") fun `the invented garden`() = picture("patch-made-invented", Greenwich.invented())
     @Test @Config(qualifiers = "w411dp-h2400dp-xhdpi") fun `overhead and gaps`() = picture("patch-made-overhead", Greenwich.overhead())
     @Test fun offline() = Greenwich.made().let { picture("patch-made-offline", it.copy(day = stale(Greenwich.december, 9.hours), sun = Greenwich.sun("2026-12-25", Fixtures.NOW + 9.hours))) }

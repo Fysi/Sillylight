@@ -7,5 +7,5 @@ data class Settings(
     /** Leave out the jokes. */
     val plainWords: Boolean = false,
     /** Colours from the phone's wallpaper instead of the sky. */
-    val wallpaperColours: Boolean = false,
+    val wallpaperColours: Boolean = true,
 )

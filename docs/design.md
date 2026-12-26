@@ -75,6 +75,24 @@ Three states, chosen for the whole screen:
 - Copy lives in a locale crate, with one plain sentence for every fact in `Say`, so that a fact without words does not compile. Language is a separate setting from region.
 - Official warnings are linked to, never graded, reworded or imitated.
 
+## Colour
+
+A colour that tells you something stays as it is. The wallpaper colours what frames it and what you touch.
+
+Wallpaper colours are on unless somebody turns them off in Settings. The app then takes them from the sky. Shapes, type and motion are Material 3 Expressive either way.
+
+| | Its own colours | From the wallpaper |
+|---|---|---|
+| Sky | All of the picture and the white words on it | The page below it, the controls, and the button to choose a place |
+| Skies of a moment | Every sky, and the samples in the key | The frame round the chosen one, the count in the headline, the frame for keyboard focus |
+| Model of the garden | Ground, roofs, trees, sun, shade, holes, and the sun in the chart | The board that the model stands on, the chair, the chips and the slider |
+| Receipt | The paper, and everything on record, in ink | The name at the top and the stripe under it, as a shop has them on its rolls |
+| Severe weather | Everything | Nothing |
+
+Severe weather is slate, white and grey on every phone, because a pink wallpaper must not make a red warning look sweet. It is not red, because how bad it is, is for the Met Office to say. The same goes for the bar below that screen, the official button on the sky, the card about warnings, and the widget while a warning is in force or the official page goes first.
+
+What is coloured from the wallpaper has to be readable with any wallpaper, greys included. `ColoursTest` measures it.
+
 ## How the code is split
 
 | Crate in `api/crates` | Holds |
@@ -113,6 +131,10 @@ Wind shelter and parking advice are out: the evidence is too weak and the cost o
 **Answers.** Washing line, windscreen, driest hour to go out. Windscreen is a comparison, never a clearance.
 
 **Sky.** Live sky, rainbow, sunset, first frost. Rainbow only while the app is open, with the radar time shown.
+
+**Sky as wallpaper.** Material You takes a phone's colours from its wallpaper, so the app offers the sky over your place as a live one. It is drawn like the sky on Now, without words or numbers, from what is on the phone: the live sky if it is less than an hour old, then this hour of a forecast less than three hours old, then only the time of day. It costs no request beyond the widget's hourly one, draws once a minute while somebody can see it, and moves for a few seconds when it appears. The phone hears of new colours at most once an hour, never while it is in use, and once for each dawn, day, dusk and night, whatever the clouds do. Only the far north gets a second colour in a dusk or dawn that lasts for hours.
+
+Any app may read the colours of a wallpaper. These give away roughly how light and how cloudy it is at your place, and somebody who notes for days when they change learns roughly where the sun rises and sets at those times. That is why it is a choice, made in Settings and confirmed in Android's own preview, and never suggested anywhere else.
 
 Each answer carries a label: `good_estimate`, `rule_of_thumb` or `experimental`. `measured` and `just_for_fun` are in the contract, and nothing uses them yet.
 

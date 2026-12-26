@@ -55,6 +55,9 @@ import app.sillylight.ui.place.placeEntries
 import app.sillylight.ui.receipts.receiptsEntries
 import app.sillylight.ui.settings.settingsEntries
 import app.sillylight.ui.theme.SillylightTheme
+import app.sillylight.ui.theme.severeColours
+import app.sillylight.ui.theme.skyColours
+import app.sillylight.ui.theme.wallpaperColours
 import kotlinx.coroutines.channels.ReceiveChannel
 
 @Composable
@@ -65,7 +68,12 @@ fun SillylightRoot(container: AppContainer, tappedMoments: ReceiveChannel<String
     val navigator = rememberNavigator()
     LaunchedEffect(navigator, tappedMoments) { for (id in tappedMoments) navigator.openMoment(id) }
 
-    SillylightTheme(remember(sky) { skyPalette(sky).seed.toArgb() }, settings.wallpaperColours) {
+    val colours = when {
+        shell.isSevere && navigator.top == NowKey -> severeColours()
+        settings.wallpaperColours -> wallpaperColours()
+        else -> skyColours(remember(sky) { skyPalette(sky).seed.toArgb() })
+    }
+    SillylightTheme(colours) {
         SystemBarIcons(white = isSystemInDarkTheme() || navigator.top == NowKey)
         CompositionLocalProvider(LocalPlainWords provides settings.plainWords) {
             WithTabs(navigator) { Screens(container, shell, navigator) }

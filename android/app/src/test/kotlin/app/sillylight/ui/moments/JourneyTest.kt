@@ -2,6 +2,8 @@ package app.sillylight.ui.moments
 
 import android.os.Bundle
 import android.os.Parcel
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -55,6 +57,21 @@ class JourneyTest {
         assertFalse("80th" in written || "Royal Observatory" in written)
         compose.activityRule.scenario.recreate()
         sees("Gran's 80th")
+    }
+
+    @Test fun `from a new patch to the next notable day, with its date and name filled in`() {
+        compose.onNode(hasText("Patch") and isSelectable()).performClick()
+        sees("Try it on the Royal Observatory")
+        compose.onNodeWithText("Try it on the Royal Observatory").performScrollTo().performClick()
+        sees("This is the spot")
+        compose.onNodeWithText("This is the spot").performScrollTo().performClick()
+        sees("Watch the forecast for New Year's Day")
+        compose.onNodeWithText("Watch the forecast for New Year's Day").performScrollTo().performClick()
+        sees("Fri 1 Jan")
+        compose.onNode(hasSetTextAction()).assertTextContains("New Year's Day")
+        compose.onNode(hasText("Moments") and isSelectable()).assertIsSelected()
+        back()
+        sees("Another day")
     }
 
     @Test fun `a day of their own, watched, looked at and dropped again`() {

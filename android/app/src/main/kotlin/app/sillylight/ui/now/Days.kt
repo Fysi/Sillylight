@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -24,13 +27,17 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import app.sillylight.R
 import app.sillylight.core.api.CellPoint
@@ -59,10 +66,14 @@ internal fun NextDays(shown: Screen.Shown<Forecast>) {
     val resources = LocalResources.current
     Heading(stringResource(R.string.now_days))
     DayRows(days, forecast.cell, times, shown.now) { day ->
-        val wettest = day.slots.filter { it.rainPct != null }.maxByOrNull { it.rainPct!! }?.takeIf { it.rainPct!! >= 30 }
+        val likeliest = day.likeliest?.let { stringResource(R.string.now_day_likeliest, times.clock(it.from)) }
+        val rain = day.rainPct?.let { stringResource(R.string.now_day_rain, it) } ?: stringResource(R.string.now_rain_unknown)
+        val snow = day.snowPct?.let { stringResource(R.string.now_day_snow, it) }
+        val spokenSnow = day.snowPct?.let { stringResource(R.string.now_day_snow_chance, it) }
         RainWords(
-            day.rainPct?.let { stringResource(R.string.now_day_rain, it) } ?: stringResource(R.string.now_rain_unknown),
-            resources.rainChance(day.rainPct) + wettest?.let { stringResource(R.string.now_day_likeliest, times.clock(it.from)) }.orEmpty(),
+            listOfNotNull(rain.takeIf { day.rains }, snow).joinToString(),
+            (if (day.rains) listOfNotNull(resources.rainChance(day.rainPct), likeliest, spokenSnow) else listOfNotNull(spokenSnow, likeliest)).joinToString(),
+            snows = snow != null,
         )
     }
 }
@@ -91,7 +102,7 @@ internal fun AfterThat(shown: Screen.Shown<Outlook>, forecast: Screen<Forecast>,
     }
 }
 
-private class RainWords(val seen: String, val spoken: String)
+private class RainWords(val seen: String, val spoken: String, val snows: Boolean = false)
 
 @Composable
 private fun DayRows(days: List<DayStrip>, cell: CellPoint, times: LocalTimes, now: Instant, rain: @Composable (DayStrip) -> RainWords) {
@@ -112,7 +123,7 @@ private fun DayRows(days: List<DayStrip>, cell: CellPoint, times: LocalTimes, no
                         Text(name, style = MaterialTheme.typography.titleMediumEmphasized)
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Degrees(resources, day)
-                            Text(words.seen, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Seen(words, MaterialTheme.typography.bodyMedium, LocalContentColor.current, Modifier.weight(1f))
                         }
                         Strip(day, cell, Modifier.fillMaxWidth())
                     }
@@ -120,7 +131,7 @@ private fun DayRows(days: List<DayStrip>, cell: CellPoint, times: LocalTimes, no
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         Column(Modifier.width(92.dp)) {
                             Text(name, style = MaterialTheme.typography.titleMediumEmphasized)
-                            Text(words.seen, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Seen(words, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Strip(day, cell, Modifier.weight(1f))
                         Degrees(resources, day, Modifier.width(76.dp))
@@ -130,6 +141,16 @@ private fun DayRows(days: List<DayStrip>, cell: CellPoint, times: LocalTimes, no
         }
     }
 }
+
+@Composable
+private fun Seen(words: RainWords, style: TextStyle, colour: Color, modifier: Modifier = Modifier) =
+    Row(modifier, Arrangement.spacedBy(4.dp)) {
+        if (words.snows) {
+            val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+            Icon(painterResource(R.drawable.ic_now_snowflake), contentDescription = null, Modifier.size(line), colour)
+        }
+        Text(words.seen, style = style, color = colour)
+    }
 
 @Composable
 private fun Degrees(resources: Resources, day: DayStrip, modifier: Modifier = Modifier) {

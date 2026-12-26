@@ -27,6 +27,8 @@ import app.sillylight.core.patch.unpack
 import app.sillylight.core.store.Garden
 import app.sillylight.core.time.LocalTimes
 import app.sillylight.ui.common.whileWatched
+import app.sillylight.ui.moments.Offer
+import app.sillylight.ui.moments.nextOffer
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -46,6 +48,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -79,6 +82,8 @@ sealed interface PatchState {
         val day: Screen<GardenDay>,
         /** What the phone works out for that day by itself. */
         val sun: Sun?,
+        /** Something to go on to, for as long as they stay with a patch that was just made. */
+        val next: Offer? = null,
     ) : PatchState
 
     /** There as soon as the time zone is known. */
@@ -120,6 +125,7 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
     /** The last scan that came, with the reply it was in. */
     private var held: Pair<String, Surroundings>? = null
     private var notBefore: Pair<Any, Instant>? = null
+    private var justMade: Patch? = null
 
     val state: StateFlow<PatchState> = combine(container.whereabouts.value, instead) { where, instead ->
         // Once there is another patch the plan has been carried out, and once there is none it is off.
@@ -250,6 +256,7 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
         val patch = until(PatchState.Step.Patch, garden.pin, replaces) { patch(garden) }
         withContext(Dispatchers.IO) { deleteAnswer(kept?.patch) }
         date.value = null
+        justMade = patch
         // Unless the user has moved or deleted the pin while we waited.
         container.whereabouts.update {
             if (it.garden === kept) it.copy(garden = Garden(garden.pin, garden.standingOn, patch)) else it
@@ -260,9 +267,12 @@ class PatchViewModel(private val container: AppContainer) : ViewModel() {
         val skylines = patch.skylines()
         var sun: PatchState.Sun? = null
         val today = container.loader.watch(Question(sunKey(patch), GardenDay.serializer()) { sun(garden, patch, null) }, refresh)
-        return combine(picture(garden), today, date.flatMapLatest { another(garden, patch, it) }, date) { picture, today, another, date ->
+        // Whoever comes back later starts here again, and then it is an old one.
+        val next = if (patch === justMade) container.nextOffer().onStart { emit(null) } else flowOf(null)
+        justMade = null
+        return combine(picture(garden), today, date.flatMapLatest { another(garden, patch, it) }, date, next) { picture, today, another, date, next ->
             if (today != Screen.Loading) sun = sun(garden, skylines, sun, (today as? Screen.Shown)?.value?.timeZone, date)
-            PatchState.Made(garden, patch, picture, skylines, today, another ?: today, sun)
+            PatchState.Made(garden, patch, picture, skylines, today, another ?: today, sun, next)
         }
     }
 

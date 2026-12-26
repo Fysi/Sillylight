@@ -17,6 +17,16 @@ fun mostSerious(moods: List<Mood>): Mood = when {
     else -> Mood.Witty
 }
 
+/**
+ * Whether the way to the official warnings goes above everything else. That is for the server to say. Without a forecast
+ * nobody can rule anything out, so then the [mood] of its other replies decides.
+ */
+fun Screen<Forecast>.officialFirst(mood: Mood): Boolean = when (this) {
+    is Screen.Shown -> value.officialFirst
+    is Screen.Failed -> mood == Mood.Hazard
+    Screen.Loading -> false
+}
+
 /** Whether the sentences may still be shown. The hours outlive them. */
 val Screen.Shown<Forecast>.stillSaid: Boolean get() = now <= value.validUntil
 

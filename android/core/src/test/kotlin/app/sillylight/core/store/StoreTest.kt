@@ -186,11 +186,21 @@ class StoreTest {
         assertEquals("Whereabouts(place=null, garden=Garden(hidden), recent=[Place(hidden)], welcomed=false)", next.toString())
     }
 
+    @Test fun `colours come from the wallpaper, unless somebody has chosen the sky's`() {
+        val file = File(folder.root, "settings.json")
+        assertTrue(Settings().wallpaperColours)
+        file.writeText("""{"plain_words":true}""")
+        assertEquals("from before there was a choice", Settings(plainWords = true, wallpaperColours = true), JsonFile(file, Settings.serializer()).read())
+        JsonFile(file, Settings.serializer()).write(Settings(wallpaperColours = false))
+        assertTrue("written down, although it is false", "false" in file.readText())
+        assertFalse(JsonFile(file, Settings.serializer()).read()!!.wallpaperColours)
+    }
+
     @Test fun `a file is replaced whole`() {
         val file = JsonFile(File(folder.root, "deep/er/settings.json"), Settings.serializer())
         assertTrue(file.write(Settings(plainWords = true)))
-        assertTrue(file.write(Settings(wallpaperColours = true)))
-        assertEquals(Settings(wallpaperColours = true), file.read())
+        assertTrue(file.write(Settings(wallpaperColours = false)))
+        assertEquals(Settings(wallpaperColours = false), file.read())
         assertArrayEquals(arrayOf("settings.json"), File(folder.root, "deep/er").list())
     }
 }

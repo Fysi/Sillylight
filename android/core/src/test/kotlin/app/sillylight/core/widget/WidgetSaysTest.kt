@@ -14,8 +14,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The fixtures are from 09:12 and valid until 16:00. */
@@ -64,6 +66,16 @@ class WidgetSaysTest {
         val long = warned.copy(warnings = warnings.copy(activeUntil = now + 1.days))
         assertNotNull(says(now + 59.minutes, long)!!.warning)
         assertNull(says(now + 60.minutes, long)!!.warning)
+    }
+
+    @Test fun `it is severe with a warning in force, or when the official page goes first`() {
+        assertFalse(says()!!.isSevere)
+        assertFalse("a breezy day", says(forecast = forecast.copy(mood = Mood.Hazard))!!.isSevere)
+        assertTrue(says(forecast = forecast.copy(mood = Mood.Hazard, officialFirst = true))!!.isSevere)
+        val warned = forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.Active, active = listOf("Yellow warning of wind"), activeUntil = now + 20.minutes))
+        assertTrue(says(forecast = warned)!!.isSevere)
+        assertFalse(says(now + 20.minutes, warned)!!.isSevere)
+        assertTrue("the last good check counts until the warning ends", says(forecast = warned.copy(warnings = warned.warnings.copy(status = WarningStatus.Stale)))!!.isSevere)
     }
 
     @Test fun `it knows when it will be out of date`() {

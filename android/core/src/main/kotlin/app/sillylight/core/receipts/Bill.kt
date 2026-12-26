@@ -24,6 +24,9 @@ val Check.missed: Boolean
 fun List<Check>.worst(): Check? =
     filter { it.missed }.maxWithOrNull(compareBy<Check> { if (it.outcome == Outcome.Rained) 100 - it.saidPct else it.saidPct }.thenBy { it.date })
 
+/** The forecast calls 0.2 mm rain. The radar cannot see that little, so where it is the judge we are asked about more. */
+val RainEvent.isMoreThanForecast: Boolean get() = minMm > 0.2
+
 /** From one hour of the day to another, by the clock there. */
 data class HoursOfDay(val from: Int, val to: Int)
 

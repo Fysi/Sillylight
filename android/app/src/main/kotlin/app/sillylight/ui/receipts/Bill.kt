@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +40,7 @@ import app.sillylight.core.api.Receipts
 import app.sillylight.core.load.Screen
 import app.sillylight.core.receipts.Outcome
 import app.sillylight.core.receipts.SmallPrint
+import app.sillylight.core.receipts.isMoreThanForecast
 import app.sillylight.core.receipts.missed
 import app.sillylight.core.receipts.outcome
 import app.sillylight.core.receipts.worst
@@ -102,7 +105,10 @@ private fun Head(place: String, checks: List<Check>) = Column(Modifier.fillMaxWi
     @Composable
     fun Centred(text: String, style: TextStyle, modifier: Modifier = Modifier) =
         Text(text, modifier.fillMaxWidth(), style = printed(style), textAlign = TextAlign.Center)
-    Centred(stringResource(R.string.app_name).uppercase(), MaterialTheme.typography.titleLargeEmphasized)
+    // What a shop has printed on its rolls beforehand, in its own colour. The rest is the record, and that is ink.
+    val house = MaterialTheme.colorScheme.primary
+    Centred(stringResource(R.string.app_name).uppercase(), MaterialTheme.typography.titleLargeEmphasized.copy(color = house))
+    Spacer(Modifier.padding(top = 2.dp, bottom = 8.dp).fillMaxWidth().height(4.dp).background(house))
     Centred(stringResource(R.string.receipts_here), MaterialTheme.typography.bodyMedium, Modifier.semantics { heading() })
     Centred(place, MaterialTheme.typography.bodyMedium)
     if (checks.isEmpty()) return@Column
@@ -209,6 +215,7 @@ private fun Footnotes(checks: List<Check>, print: SmallPrint, times: LocalTimes)
     val usual = checks.firstOrNull { print.hoursIfOdd(it) == null }?.window
     val notes = listOfNotNull(
         print.rain?.let { stringResource(R.string.receipts_rain, it.millimetres) },
+        stringResource(R.string.receipts_rain_more).takeIf { print.rain?.isMoreThanForecast == true },
         usual?.let {
             if (times.hour(it.from) == 0 && times.hour(it.to) == 0) stringResource(R.string.receipts_all_day)
             else stringResource(R.string.receipts_hours, times.clock(it.from), times.clock(it.to))

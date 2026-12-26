@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -22,9 +23,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
 import app.sillylight.R
 import app.sillylight.core.sky.Rgb
 import app.sillylight.core.sky.SUN_RADIUS
@@ -33,6 +38,7 @@ import app.sillylight.core.sky.SkyPalette
 import app.sillylight.core.sky.SkyState
 import app.sillylight.core.sky.skyGeometry
 import app.sillylight.core.sky.skyPalette
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
@@ -77,9 +83,14 @@ private fun ShaderSky(
 ) {
     val seconds = rememberSkySeconds(moving)
     val brush = remember(shader) { ShaderBrush(shader) }
+    val currentState by rememberUpdatedState(state)
+    val currentVisible by rememberUpdatedState(visible)
+    // In steps, because painting a little too much is cheaper than painting again for every pixel that a sheet moves.
+    val shown by remember { derivedStateOf { ceil(currentVisible().coerceIn(0f, 1f) * VISIBLE_STEPS) / VISIBLE_STEPS } }
+    // The smallest stars are a pixel or two wide, and would fade.
+    val shrink by remember { derivedStateOf { if (skyGeometry(currentState(), 0.0).run { night > 0 && cloud < 0.8 }) 1 else 2 } }
     Spacer(
-        modifier.fillMaxSize().drawBehind {
-            val shown = visible().coerceIn(0f, 1f)
+        modifier.fillMaxSize().paintedSmaller { shrink }.drawBehind {
             if (shown == 0f) return@drawBehind
             val now = state()
             shader.setSky(skyPalette(now), skyGeometry(now, textBottom().toDouble()), size.width, size.height, seconds.floatValue % WRAP_SECONDS)
@@ -87,6 +98,20 @@ private fun ShaderSky(
             drawRect(brush, size = size.copy(height = size.height * shown))
         },
     )
+}
+
+/** A quarter of the pixels cost a quarter of the time, and everything but the stars is soft enough to be stretched again. */
+private fun Modifier.paintedSmaller(times: () -> Int) = layout { measurable, constraints ->
+    val by = times()
+    val small = measurable.measure(Constraints.fixed((constraints.maxWidth + by - 1) / by, (constraints.maxHeight + by - 1) / by))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        small.placeWithLayer(0, 0) {
+            scaleX = by.toFloat()
+            scaleY = by.toFloat()
+            transformOrigin = TransformOrigin(0f, 0f)
+            compositingStrategy = CompositingStrategy.Offscreen
+        }
+    }
 }
 
 /**
@@ -159,19 +184,18 @@ internal fun loadSkyShader(context: Context): RuntimeShader? =
         null
     }
 
-/** Still, and without rain, snow or a moon. The numbers and the sentences say those. */
 @Composable
 private fun GradientSky(state: () -> SkyState, textBottom: () -> Float, modifier: Modifier) {
-    Spacer(
-        modifier.fillMaxSize().drawBehind {
-            val now = state()
-            val palette = skyPalette(now)
-            val g = skyGeometry(now, textBottom().toDouble())
-            val stops = Array(GRADIENT_STOPS + 1) { i -> (i.toFloat() / GRADIENT_STOPS) to palette.at(i.toDouble() / GRADIENT_STOPS).toColor() }
-            drawRect(Brush.verticalGradient(*stops, startY = 0f, endY = size.height * g.horizonY.toFloat()))
-            drawSun(palette, g)
-        },
-    )
+    Spacer(modifier.fillMaxSize().drawBehind { drawGradientSky(state(), textBottom().toDouble()) })
+}
+
+/** Still, and without rain, snow or a moon. The numbers and the sentences say those. */
+internal fun DrawScope.drawGradientSky(state: SkyState, textBottom: Double) {
+    val palette = skyPalette(state)
+    val g = skyGeometry(state, textBottom)
+    val stops = Array(GRADIENT_STOPS + 1) { i -> (i.toFloat() / GRADIENT_STOPS) to palette.at(i.toDouble() / GRADIENT_STOPS).toColor() }
+    drawRect(Brush.verticalGradient(*stops, startY = 0f, endY = size.height * g.horizonY.toFloat()))
+    drawSun(palette, g)
 }
 
 private fun DrawScope.drawSun(palette: SkyPalette, g: SkyGeometry) {
@@ -192,10 +216,11 @@ private fun DrawScope.drawSun(palette: SkyPalette, g: SkyGeometry) {
 fun Rgb.toColor(): Color = Color(toArgb())
 
 private const val GRADIENT_STOPS = 16
+private const val VISIBLE_STEPS = 8
 private const val FIRST_FRAME_SECONDS = 12.5f
 
 /** Two frames of a 60 Hz screen, and four of a 120 Hz one. */
-private const val FRAME_MILLIS = 33L
+internal const val FRAME_MILLIS = 33L
 
 /** Floats lose precision as they grow, so start again every hour. */
-private const val WRAP_SECONDS = 3600f
+internal const val WRAP_SECONDS = 3600f

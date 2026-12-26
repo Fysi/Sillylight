@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -53,6 +54,7 @@ import app.sillylight.ui.common.Waiting
 import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.error
 import app.sillylight.ui.shell.Navigator
+import app.sillylight.wallpaper.offerSkyWallpaper
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -72,7 +74,9 @@ fun EntryProviderScope<NavKey>.settingsEntries(container: AppContainer, navigato
         val model = viewModel { SettingsViewModel(container) }
         val settings by model.settings.collectAsStateWithLifecycle()
         val deletion by model.deletion.collectAsStateWithLifecycle()
-        SettingsScreen(settings, deletion, model::change, model::deleteMyData, navigator::openMenu, navigator::back)
+        val context = LocalContext.current
+        val onSkyWallpaper = remember(context) { context.offerSkyWallpaper() }
+        SettingsScreen(settings, deletion, model::change, model::deleteMyData, navigator::openMenu, navigator::back, onSkyWallpaper)
     }
     entry<SourcesKey> {
         val model = viewModel { SourcesViewModel(container) }
@@ -91,6 +95,7 @@ fun SettingsScreen(
     onDelete: () -> Unit,
     onOpen: (NavKey) -> Unit,
     onBack: () -> Unit,
+    onSkyWallpaper: (() -> Unit)?,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     Page(stringResource(R.string.settings), onBack = onBack) {
@@ -104,6 +109,7 @@ fun SettingsScreen(
                 onChange(settings.copy(wallpaperColours = it))
             }
         }
+        onSkyWallpaper?.let { open -> item { Way(stringResource(R.string.sky_wallpaper), stringResource(R.string.sky_wallpaper_about), open) } }
         item { Way(stringResource(R.string.sources)) { onOpen(SourcesKey) } }
         item { Way(stringResource(R.string.privacy)) { onOpen(PrivacyKey) } }
         item { Way(stringResource(R.string.about)) { onOpen(AboutKey) } }
@@ -236,8 +242,9 @@ private val SOFTWARE = listOf(
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) = Page(stringResource(R.string.privacy), onBack = onBack) {
     for (paragraph in listOf(
-        R.string.privacy_place, R.string.privacy_pin, R.string.privacy_postcode, R.string.privacy_moments,
-        R.string.privacy_delete, R.string.privacy_backup, R.string.privacy_tracking,
+        R.string.privacy_place, R.string.privacy_pin, R.string.privacy_postcode, R.string.privacy_squares, R.string.privacy_address,
+        R.string.privacy_moments, R.string.privacy_delete, R.string.privacy_backup, R.string.privacy_wallpaper,
+        R.string.privacy_tracking,
     )) item { Text(stringResource(paragraph)) }
 }
 

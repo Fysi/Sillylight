@@ -1,6 +1,9 @@
 package app.sillylight.ui.receipts
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -38,6 +41,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.days
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -114,6 +118,18 @@ class ReceiptsTest {
         assertTrue("$texts", texts.indexOf("TOTAL") > worst)
         val print = texts.single { "We got the reversed lines wrong." in it }
         assertTrue(print, "0.2 mm of rain or more" in print && "Example gauge, 3.2 km away" in print && "Each line is 8am to 8pm." in print)
+    }
+
+    @Test fun `where the radar is the judge it says why the chances are lower than on the forecast screen`() {
+        var here by mutableStateOf(receipts.here)
+        compose.setContent { Receipts(fresh(receipts.copy(here = here))) }
+        fun print() = compose.texts().single { "“Said” is the chance" in it }
+        assertFalse(print(), "forecast screen" in print())
+        here = here.map { it.copy(event = RainEvent(0.5, 12), measuredBy = MeasuredBy.Radar) }
+        compose.waitForIdle()
+        val said = "“Said” is the chance we had the evening before of 0.5 mm of rain or more. " +
+            "The forecast screen shows the chance of 0.2 mm, which is higher. "
+        assertTrue(print(), print().startsWith(said))
     }
 
     @Test fun `with no miss to tell there is no gap for one`() {

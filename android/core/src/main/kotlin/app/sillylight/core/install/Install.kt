@@ -30,6 +30,9 @@ class Install(private val api: ApiClient, file: File, private val io: CoroutineD
     private val oneAtATime = Mutex()
     private var secret: NewInstall? = null
 
+    /** A save that the server gets to after a deletion is refused, and would then make a new install. So they take turns. */
+    private val savingOrForgetting = Mutex()
+
     suspend fun watch(moment: NewMoment): Reply<Moment> = saving { api.watch(it, moment) }
 
     suspend fun report(report: NewReport): Reply<Unit> = saving { api.report(it, report) }
@@ -44,11 +47,11 @@ class Install(private val api: ApiClient, file: File, private val io: CoroutineD
     }
 
     /** Deletes everything the server has for this phone. The secret is kept if that fails, to be able to try again. */
-    suspend fun forget(): Reply<Unit> = existing(DONE) { token ->
-        api.forgetInstall(token).also { if (it is Reply.Ok) drop(token) }
+    suspend fun forget(): Reply<Unit> = savingOrForgetting.withLock {
+        existing(DONE) { token -> api.forgetInstall(token).also { if (it is Reply.Ok) drop(token) } }
     }
 
-    private suspend fun <T> saving(ask: suspend (String) -> Reply<T>): Reply<T> {
+    private suspend fun <T> saving(ask: suspend (String) -> Reply<T>): Reply<T> = savingOrForgetting.withLock {
         val first = when (val made = current(insteadOf = null)) {
             is Reply.Ok -> made.value.token
             is Reply.Failed -> return made
@@ -56,7 +59,7 @@ class Install(private val api: ApiClient, file: File, private val io: CoroutineD
         val reply = ask(first)
         if (!reply.wasRefusedWith(ProblemCode.Unauthorized)) return reply
         // Once only. If a brand new secret is refused as well, the fault is not the secret's.
-        return when (val made = current(insteadOf = first)) {
+        when (val made = current(insteadOf = first)) {
             is Reply.Ok -> ask(made.value.token)
             is Reply.Failed -> made
         }

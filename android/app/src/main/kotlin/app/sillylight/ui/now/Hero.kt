@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -72,19 +74,24 @@ import app.sillylight.ui.common.clock
 import app.sillylight.ui.common.day
 import app.sillylight.ui.common.words
 import app.sillylight.ui.place.rememberMyLocation
+import app.sillylight.ui.theme.primaryAt
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** White on the bare sky, which `SkyContrastTest` keeps readable at every hour. */
 @Composable
-fun Hero(state: NowState, hand: DayHand?, doors: NowDoors, modifier: Modifier = Modifier) {
+fun Hero(state: NowState, hand: DayHand?, isHazard: Boolean, doors: NowDoors, modifier: Modifier = Modifier) {
     OnSky(modifier) {
         PlaceAndSettings(state.place.name, doors)
         val forecast = state.forecast
+        val official = forecast.shown?.warnings?.url?.takeIf { isHazard }
         when {
-            !state.chosen -> Welcome(doors)
-            forecast is Screen.Shown -> SaidOrHour(forecast, hand, doors)
+            !state.chosen -> {
+                Welcome(doors)
+                official?.let { WarningsButton(it) }
+            }
+            forecast is Screen.Shown -> SaidOrHour(forecast, official, hand, doors)
             forecast is Screen.Loading -> {
                 val loading = stringResource(R.string.loading)
                 LoadingIndicator(Modifier.padding(vertical = 40.dp).size(72.dp).semantics { contentDescription = loading }, color = Color.White)
@@ -161,12 +168,12 @@ fun Welcome(doors: NowDoors) {
 
 /** The sentence, or the hour that the day has been dragged to. They take the same room, so the sky below stands still. */
 @Composable
-private fun SaidOrHour(forecast: Screen.Shown<Forecast>, hand: DayHand?, doors: NowDoors) {
+private fun SaidOrHour(forecast: Screen.Shown<Forecast>, official: String?, hand: DayHand?, doors: NowDoors) {
     val away by remember(hand) { derivedStateOf { hand != null && hand.stop > 0 } }
     val swap by animateFloatAsState(if (away) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "swap")
     Box(Modifier.padding(end = 12.dp)) {
         Box(Modifier.graphicsLayer { alpha = 1 - swap }.then(if (away) Modifier.clearAndSetSemantics {} else Modifier)) {
-            Said(forecast, doors, enabled = !away)
+            Said(forecast, official, doors, enabled = !away)
         }
         // Always there, because it decides how much room both get.
         if (hand != null) {
@@ -175,14 +182,14 @@ private fun SaidOrHour(forecast: Screen.Shown<Forecast>, hand: DayHand?, doors: 
     }
 }
 
+/** [official] is the page of the official warnings, when it has to be in sight. */
 @Composable
-private fun Said(shown: Screen.Shown<Forecast>, doors: NowDoors, enabled: Boolean) {
-    val forecast = shown.value
-    if (!shown.stillSaid) return Fitted(stringResource(R.string.now_too_old), small = true)
+private fun Said(shown: Screen.Shown<Forecast>, official: String?, doors: NowDoors, enabled: Boolean) {
+    val words = if (shown.stillSaid) shown.value.headline.words else stringResource(R.string.now_too_old)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        val words = forecast.headline.words
-        Fitted(words)
-        HowSure(shown, words, doors, enabled)
+        Fitted(words, small = !shown.stillSaid)
+        official?.let { WarningsButton(it, enabled) }
+        if (shown.stillSaid) HowSure(shown, words, doors, enabled)
     }
 }
 
@@ -324,7 +331,11 @@ private fun Fitted(text: String, modifier: Modifier = Modifier, small: Boolean =
 
 /** The same pale colours in light and dark, since the sky is the same too. */
 @Composable
-internal fun onSkyColours() = MaterialTheme.colorScheme.run { ButtonDefaults.buttonColors(containerColor = primaryFixed, contentColor = onPrimaryFixed) }
+internal fun onSkyColours(scheme: ColorScheme = MaterialTheme.colorScheme): ButtonColors {
+    val (pale, deep) = scheme.primaryAt(90.0) to scheme.primaryAt(10.0)
+    // Disabled ones are on their way out, and a change of colour would only be a flash.
+    return ButtonDefaults.buttonColors(pale, deep, disabledContainerColor = pale, disabledContentColor = deep)
+}
 
 /** Behind white words it can only make them easier to read. */
 private val SHADE = Color.Black.copy(alpha = 0.28f)

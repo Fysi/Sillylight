@@ -15,6 +15,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.sillylight.container
 import app.sillylight.core.api.Reply
+import app.sillylight.wallpaper.hasSkyWallpaper
+import app.sillylight.wallpaper.redrawSkyWallpaper
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -28,28 +30,41 @@ class ForecastWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        val hourly = PeriodicWorkRequestBuilder<WidgetWork>(1, TimeUnit.HOURS)
-            .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(HOURLY, ExistingPeriodicWorkPolicy.KEEP, hourly)
+        context.askEveryHour()
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        with(WorkManager.getInstance(context)) {
-            cancelUniqueWork(HOURLY)
-            cancelUniqueWork(NEXT_CHANGE)
-        }
+        WorkManager.getInstance(context).cancelUniqueWork(NEXT_CHANGE)
+        context.stopAskingUnlessShown()
     }
 }
 
-/** Runs about once an hour while there is a widget, and when what it shows stops being true. */
+/**
+ * Runs about once an hour while there is a widget or our sky is the wallpaper, and when what a widget shows stops being
+ * true.
+ */
 class WidgetWork(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         applicationContext.askForForecast()
         applicationContext.redrawWidgets()
+        redrawSkyWallpaper()
+        // Android does not say goodbye to a wallpaper that it gave up on after a crash.
+        applicationContext.stopAskingUnlessShown()
         // Without a new forecast the next hour tries again.
         return Result.success()
     }
+}
+
+internal fun Context.askEveryHour() {
+    val hourly = PeriodicWorkRequestBuilder<WidgetWork>(1, TimeUnit.HOURS)
+        .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).build()
+    WorkManager.getInstance(this).enqueueUniquePeriodicWork(HOURLY, ExistingPeriodicWorkPolicy.KEEP, hourly)
+}
+
+/** The widgets and the wallpaper share that work, so neither may stop it while the other is on the home screen. */
+internal fun Context.stopAskingUnlessShown() {
+    if (!hasWidgets() && !hasSkyWallpaper()) WorkManager.getInstance(this).cancelUniqueWork(HOURLY)
 }
 
 /** This may replace the very work that asked for the drawing, which has nothing left to do by then. */

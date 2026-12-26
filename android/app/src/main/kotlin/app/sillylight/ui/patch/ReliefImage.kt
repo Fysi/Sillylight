@@ -2,6 +2,8 @@ package app.sillylight.ui.patch
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -10,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import app.sillylight.core.api.StandingOn
 import app.sillylight.core.patch.Block
@@ -19,7 +22,9 @@ import app.sillylight.core.patch.ReliefPaint
 import app.sillylight.core.patch.Scan
 import app.sillylight.core.patch.Skylines
 import app.sillylight.core.patch.Spot
+import app.sillylight.core.sky.Rgb
 import app.sillylight.core.sky.SunPosition
+import app.sillylight.ui.theme.primaryAt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
@@ -32,7 +37,7 @@ import kotlinx.coroutines.withContext
 class ReliefImage(val pixels: ImageBitmap, val scan: Scan, val tilt: Float, val block: Block?, val top: Int, val fromOutside: Double)
 
 /** Paints pictures of one scan, one at a time and never on the main thread. */
-private class Painter(private val around: Surroundings, private val patch: PatchView?, private val paint: ReliefPaint) {
+private class Painter(private val around: Surroundings, private val patch: PatchView?, private val paint: ReliefPaint, private val base: Rgb) {
     private val terrain = around.terrain
     private val flat = Picture(terrain.width, terrain.height)
     private val relief by lazy {
@@ -50,7 +55,7 @@ private class Painter(private val around: Surroundings, private val patch: Patch
     fun paint(sun: SunPosition, rise: Float): ReliefImage {
         relief.draw(sun, flat)
         val tilt = rise.coerceIn(0f, 1f) * mostTilt
-        tilted?.let { block?.draw(flat, paint, tilt, it) }
+        tilted?.let { block?.draw(flat, base, tilt, it) }
         val picture = tilted ?: flat
         turn = (turn + 1) % bitmaps.size
         val bitmap: Bitmap = bitmaps[turn]
@@ -66,6 +71,13 @@ class PatchView(val middle: Spot, val sideM: Double, val skylines: Skylines?, va
 fun reliefPaint(): ReliefPaint = if (isSystemInDarkTheme()) ReliefPaint.Dark else ReliefPaint.Light
 
 /**
+ * The painted board that the model stands on. It has the wallpaper's hue, but how light it is stays the same: well
+ * away from the ground in the sun, which is lighter, and from the page around it.
+ */
+fun modelBase(scheme: ColorScheme, dark: Boolean): Rgb =
+    Rgb.srgb(scheme.primaryAt(if (dark) 45.0 else 32.0).toArgb() and 0xFFFFFF)
+
+/**
  * The scan under the [sun], painted again whenever that moves. A finger can move faster than a slow phone paints, so
  * it always goes on with the latest and leaves out what was in between.
  *
@@ -75,9 +87,10 @@ fun reliefPaint(): ReliefPaint = if (isSystemInDarkTheme()) ReliefPaint.Dark els
 @Composable
 fun rememberReliefImage(around: Surroundings, patch: PatchView?, sun: () -> SunPosition, rise: () -> Float): State<ReliefImage?> {
     val paint = reliefPaint()
+    val base = modelBase(MaterialTheme.colorScheme, isSystemInDarkTheme())
     val image = remember { mutableStateOf<ReliefImage?>(null) }
-    LaunchedEffect(around, patch, paint) {
-        val painter = Painter(around, patch, paint)
+    LaunchedEffect(around, patch, paint, base) {
+        val painter = Painter(around, patch, paint, base)
         snapshotFlow { sun() to rise() }.conflate().collect { (sun, rise) ->
             image.value = withContext(Dispatchers.Default) { painter.paint(sun, rise) }
         }

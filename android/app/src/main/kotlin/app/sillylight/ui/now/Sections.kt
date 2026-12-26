@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -51,6 +50,7 @@ import app.sillylight.ui.common.label
 import app.sillylight.ui.common.missing
 import app.sillylight.ui.common.oldest
 import app.sillylight.ui.common.words
+import app.sillylight.ui.theme.SLATE
 
 /** Everything under the ribbon, and only what there is. */
 @Composable
@@ -83,14 +83,14 @@ internal fun WarningsInForce(shown: Screen.Shown<Forecast>) {
     if (titles.isEmpty()) return
     Surface(
         Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.extraLarge,
-        color = seriousColour(), contentColor = Color.White,
+        color = SLATE, contentColor = Color.White,
     ) {
         Column(Modifier.padding(20.dp), Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_now_warning), contentDescription = null)
             val old = warnings.statusIn(shown) != WarningStatus.Active
             Text(stringResource(if (old) R.string.now_warnings_stale else R.string.now_warnings_active), style = MaterialTheme.typography.bodyLarge)
             for (title in titles) Text(title, style = MaterialTheme.typography.titleLargeEmphasized)
-            Button(opensWebsite(warnings.url), ButtonDefaults.shapes(), colors = onSkyColours()) { WarningsLink() }
+            WarningsButton(warnings.url)
         }
     }
 }
@@ -135,7 +135,7 @@ internal fun AnswerList(shown: Screen.Shown<Answers>) {
         Line(
             icon = when (answer.kind) {
                 AnswerKind.Washing -> R.drawable.ic_now_washing
-                AnswerKind.Windscreen -> R.drawable.ic_now_windscreen
+                AnswerKind.Windscreen -> R.drawable.ic_now_snowflake
                 AnswerKind.DriestHour -> R.drawable.ic_now_driest
                 AnswerKind.Unknown -> null
             },
@@ -172,7 +172,7 @@ private fun LookUp(shown: Screen.Shown<Sky>) {
         Seen(
             when (moment.kind) {
                 SkyMomentKind.Rainbow -> R.drawable.ic_now_rainbow
-                SkyMomentKind.FirstFrost -> R.drawable.ic_now_windscreen
+                SkyMomentKind.FirstFrost -> R.drawable.ic_now_snowflake
                 SkyMomentKind.Sunset -> R.drawable.ic_now_sunset
                 SkyMomentKind.Unknown -> null
             },

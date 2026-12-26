@@ -161,11 +161,12 @@ private fun WhenAndWhere(moment: Moment, state: MomentState, times: LocalTimes, 
 private fun Headline(sentence: String, count: IntRange? = null) {
     val huge = if (isLarge()) MaterialTheme.typography.displaySmallEmphasized else MaterialTheme.typography.displayLargeEmphasized
     val rest = MaterialTheme.typography.headlineSmall
+    val colour = MaterialTheme.colorScheme.primary
     Text(
         buildAnnotatedString {
             if (count == null) return@buildAnnotatedString append(sentence)
             if (count.first > 0) appendLine(sentence.take(count.first).trimEnd())
-            withStyle(SpanStyle(fontSize = huge.fontSize, fontWeight = huge.fontWeight, letterSpacing = huge.letterSpacing)) { append(sentence.substring(count)) }
+            withStyle(SpanStyle(colour, fontSize = huge.fontSize, fontWeight = huge.fontWeight, letterSpacing = huge.letterSpacing)) { append(sentence.substring(count)) }
             append(sentence.drop(count.last + 1))
         },
         Modifier.semantics { heading() },

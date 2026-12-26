@@ -1,5 +1,6 @@
 package app.sillylight.core.patch
 
+import app.sillylight.core.sky.Rgb
 import app.sillylight.core.sky.SunPosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -13,7 +14,7 @@ class BlockTest {
     }
     private val block = Block(terrain, garden.pin, 40.0, finer = 2)
 
-    private fun drawn(tilt: Float) = Picture(block.width, block.height).also { block.draw(flat, ReliefPaint.Light, tilt, it) }
+    private fun drawn(tilt: Float) = Picture(block.width, block.height).also { block.draw(flat, Rgb.srgb(0x3B4A6B), tilt, it) }
     private fun Picture.at(place: Pair<Float, Float>) = argb[place.second.toInt() * width + place.first.toInt()]
 
     @Test fun `without a tilt it is the plan`() {
@@ -61,7 +62,7 @@ class BlockTest {
     @Test fun `it stands on the bottom of the picture on any slope`() {
         for (slope in listOf(-12.0, 0.0, 12.0)) for (tilt in listOf(0.5f, 1f)) {
             val block = onASlope(slope)
-            val picture = Picture(block.width, block.height).also { block.draw(flat, ReliefPaint.Light, tilt, it) }
+            val picture = Picture(block.width, block.height).also { block.draw(flat, Rgb.srgb(0x3B4A6B), tilt, it) }
             val lowest = (0 until block.width).minOf { x -> (0 until block.height).last { picture.argb[it * block.width + x] ushr 24 > 0 } }
             val spare = (block.height - 1 - lowest) / block.scale
             assertTrue("$spare m at $slope and $tilt", spare <= 3.0 * 0.55 * (1 - tilt) + 0.6)
@@ -88,5 +89,15 @@ class BlockTest {
         val (x, y) = corner.place(Spot(1.0, 1.0), 0f)
         assertEquals(1.0 * corner.scale, x.toDouble(), 0.01)
         assertTrue(y < corner.height / 2)
+    }
+
+    @Test fun `the colour of the board touches nothing but the board`() {
+        fun on(base: Int) = Picture(block.width, block.height).also { block.draw(flat, Rgb.srgb(base), 1f, it) }.argb
+        val (blue, pink) = on(0x3B4A6B) to on(0x6B3B4A)
+        for (x in 0 until block.width) {
+            val rows = (0 until block.height).filter { blue[it * block.width + x] != pink[it * block.width + x] }
+            assertTrue("a strip along the front in column $x", rows.isNotEmpty() && rows.last() - rows.first() == rows.size - 1)
+            assertTrue("and nowhere above the front", rows.first() >= block.height / 2)
+        }
     }
 }
