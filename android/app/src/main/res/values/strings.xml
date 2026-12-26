@@ -114,6 +114,10 @@
     <string name="delete_done">Everything that is tied to this phone is deleted. Our backups forget it within 30 days.</string>
     <string name="delete_server_failed">Everything on this phone is deleted. We could not delete what is on our server, so please try again later.</string>
 
+    <string name="sky_wallpaper_about">Your home screen shows the sky over the place in this app, and your phone takes its colours from it.</string>
+    <!-- In Android's own list of live wallpapers. -->
+    <string name="sky_wallpaper_name">The sky over your place</string>
+
     <string name="sources">Sources and licences</string>
     <string name="sources_intro">Where the numbers now on this phone came from.</string>
     <string name="sources_none">There are none on this phone yet.</string>

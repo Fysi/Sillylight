@@ -47,5 +47,19 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/forecast_widget" />
         </receiver>
+
+        <!-- Only Android itself may hold BIND_WALLPAPER. -->
+        <service
+            android:name=".wallpaper.SkyWallpaper"
+            android:exported="true"
+            android:label="@string/sky_wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/sky_wallpaper" />
+        </service>
     </application>
 </manifest>

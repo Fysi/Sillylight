@@ -24,6 +24,7 @@ import app.sillylight.core.sky.skyGeometry
 import app.sillylight.core.sky.skyPalette
 import app.sillylight.core.sky.sunPosition
 import app.sillylight.ui.fixture
+import app.sillylight.wallpaper.HOME_SCREEN_TEXT
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -97,7 +98,7 @@ class SkyContrastTest {
     }
 
     /** On its side a phone has room for less, so the text may fill the screen and go on below it. */
-    @Test fun `white text reads over the shader on a wide screen`() = assertReads(HEIGHT, WIDTH, everyHours = 2, listOf(0.33, 0.9, 1.5))
+    @Test fun `white text reads over the shader on a wide screen`() = assertReads(HEIGHT, WIDTH, everyHours = 2, listOf(0.33, HOME_SCREEN_TEXT, 0.9, 1.5))
 
     @Test @Config(sdk = [31], qualifiers = "mdpi")
     fun `white text reads over the Android 12 gradient`() {
