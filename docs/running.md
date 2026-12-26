@@ -15,12 +15,14 @@ There are two Workers from one build. `sillylight-weather-api-staging` answers r
    ```sh
    npx wrangler d1 create sillylight-weather-staging --location weur
    npx wrangler kv namespace create sillylight-weather-cache-staging
-   npx wrangler r2 bucket create sillylight-weather-staging --location weur
+   npx wrangler r2 bucket create sillylight-weather-files-staging --location weur
    npx wrangler queues create sillylight-weather-jobs-staging
    npx wrangler queues create sillylight-weather-dead-staging
    ```
 
-4. Put the two ids that this printed in place of `not-created-yet`, in **both** `wrangler.api.jsonc` and `wrangler.jobs.jsonc`: the D1 `database_id` and the KV `id`. They are not secret, so commit them.
+   `--location` counts only the first time that a bucket name is used. A bucket made anywhere else, such as in the dashboard without a location, keeps that place even when it is deleted and made again. So `sillylight-weather-staging` is no longer usable as a bucket name.
+
+4. Both `wrangler.api.jsonc` and `wrangler.jobs.jsonc` already have the ids of staging. For another installation, put the two ids that this printed in **both**: the D1 `database_id` and the KV `id`. They are not secret, so commit them.
 5. Deploy, as below. If Cloudflare refuses because Analytics Engine is not turned on for the account, open the address in the message, turn it on and deploy again.
 6. Only with a commercial Open-Meteo plan: give both Workers its host and key. Wrangler asks for each value, so that it stays out of the shell history. The outlook fails while a Worker has only one of the two.
 

@@ -46,13 +46,13 @@
         {
           "binding": "DB",
           "database_name": "sillylight-weather-staging",
-          "database_id": "not-created-yet",
+          "database_id": "cc57cc8b-9a10-437e-b0d8-36bc4bca2184",
           "migrations_dir": "migrations"
         }
       ],
       // Its title must be sillylight-weather-cache-staging.
-      "kv_namespaces": [{ "binding": "CACHE", "id": "not-created-yet" }],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "sillylight-weather-staging" }],
+      "kv_namespaces": [{ "binding": "CACHE", "id": "99fe8ad96ac64274b2f07f7fa1277c69" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "sillylight-weather-files-staging" }],
       "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "sillylight-weather-staging" }]
     }
   }
