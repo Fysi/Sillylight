@@ -3,7 +3,7 @@ use crate::{
     app::spend,
     client::{CostlyRateLimited, Install, RateLimited, token_hash},
     extract::Json,
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, ServiceUnavailable, TooManyRequests},
 };
 use axum::{extract::State, http::StatusCode};
 use serde::Serialize;
@@ -20,7 +20,9 @@ pub(crate) struct NewInstall {
 #[utoipa::path(post, path = "/v1/installs", tag = "installs", responses(
     (status = 201, description = "A new token", body = NewInstall),
     (status = "4XX", description = "Over the limit", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke, or today's allowance is used up", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 503, response = ServiceUnavailable),
 ))]
 pub(crate) async fn create(
     State(app): State<App>,
@@ -36,6 +38,7 @@ pub(crate) async fn create(
 #[utoipa::path(delete, path = "/v1/installs/me", tag = "installs", security(("install" = [])), responses(
     (status = 204, description = "Gone"),
     (status = "4XX", description = "The token is missing or wrong", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke. Try again", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn forget_me(

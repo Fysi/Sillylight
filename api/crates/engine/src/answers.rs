@@ -6,6 +6,13 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sl_core::{Between, Input, NearForecast, Patch, Say, Sunshine};
 
+/// What an answer is about.
+///
+/// - `washing`: when to hang it out, in daylight today or tomorrow, and how long it takes to dry, or that it had
+///   better stay in.
+/// - `windscreen`: whether it will need scraping between 5 and 10 in the morning. About the glass only: it never says
+///   that a road is clear.
+/// - `driest_hour`: the hour with the least chance of rain in the next 12 waking hours.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

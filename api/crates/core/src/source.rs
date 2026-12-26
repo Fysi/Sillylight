@@ -4,15 +4,16 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
 /// Licences sorted by what they stop us mixing.
+///
+/// - `share_alike`: CC BY-SA. Anything built from it goes out on the same terms.
+/// - `weather_next`: Google's WeatherNext terms: never raw for a future time, and not everywhere.
+/// - `open`: credit is all it asks for.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LicenceClass {
-    /// CC BY-SA. Anything built from it goes out on the same terms.
     ShareAlike,
-    /// Google's WeatherNext terms: never raw for a future time, and not everywhere.
     WeatherNext,
-    /// Credit is all it asks for.
     Open,
 }
 

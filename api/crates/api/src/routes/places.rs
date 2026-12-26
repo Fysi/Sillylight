@@ -3,7 +3,7 @@ use crate::{
     client::RateLimited,
     dto::CellPoint,
     extract::Json,
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, ServiceUnavailable, TooManyRequests},
     routes::patches::Pin,
 };
 use axum::extract::State;
@@ -18,7 +18,7 @@ pub(crate) struct PlaceSearch {
     /// A postcode, part of one, or a place name.
     #[schema(min_length = 2, max_length = 60, example = "SE10 8XJ")]
     text: String,
-    /// Which region to look in.
+    /// Which region to look in: an `id` from `/v1/regions`.
     #[schema(example = "gb")]
     region: String,
 }
@@ -46,7 +46,9 @@ pub(crate) struct PlaceDto {
 #[utoipa::path(post, path = "/v1/places/search", tag = "places", request_body = PlaceSearch, responses(
     (status = 200, description = "Matches, possibly none", body = PlacesFound),
     (status = "4XX", description = "The request needs fixing, or is over the limit", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "The place finder is unavailable", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 503, response = ServiceUnavailable),
 ))]
 pub(crate) async fn search(
     State(app): State<App>,

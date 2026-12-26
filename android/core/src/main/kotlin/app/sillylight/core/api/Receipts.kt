@@ -17,6 +17,8 @@ data class Receipts(
     val timeZone: String,
     val mood: Mood,
     val score: Sentence? = null,
+    /** Firm calls on the same days that nobody could judge, which [score] leaves out. */
+    val undecidedCalls: Int,
     val worstMiss: Sentence? = null,
     /** The last fortnight here, newest first. */
     val here: List<Check>,

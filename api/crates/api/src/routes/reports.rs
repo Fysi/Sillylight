@@ -3,7 +3,7 @@ use crate::{
     client::{Install, RateLimited},
     dto::{CellPoint, Utc},
     extract::Json,
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, TooManyRequests},
 };
 use axum::{extract::State, http::StatusCode};
 use serde::Deserialize;
@@ -28,6 +28,7 @@ pub(crate) struct NewReport {
 #[utoipa::path(post, path = "/v1/reports", tag = "reports", request_body = NewReport, security(("install" = [])), responses(
     (status = 204, description = "Thank you"),
     (status = "4XX", description = "The request needs fixing, is over the limit, or the token is wrong", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Something broke", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn create(

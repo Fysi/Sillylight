@@ -302,6 +302,7 @@ def receipts():
         "mood": "witty",
         "score": say("Of the 8 days we can check, we called 6 the right way round. The other 2 are on this page.",
                      "6 of the 8 days we could check went the likelier way."),
+        "undecided_calls": 0,
         "worst_miss": say("On Saturday we said 15%. It rained on people who believed us.",
                           "On Saturday 19 December we gave rain a 15% chance, and it rained."),
         "here": here,

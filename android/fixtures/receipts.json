@@ -2,6 +2,7 @@
  "time_zone": "Europe/London",
  "mood": "witty",
  "score": {"text": "Of the 8 days we can check, we called 6 the right way round. The other 2 are on this page.", "plain": "6 of the 8 days we could check went the likelier way."},
+ "undecided_calls": 0,
  "worst_miss": {"text": "On Saturday we said 15%. It rained on people who believed us.", "plain": "On Saturday 19 December we gave rain a 15% chance, and it rained."},
  "here": [
   {"date": "2026-12-24", "window": {"from": "2026-12-24T08:00:00Z", "to": "2026-12-24T20:00:00Z"}, "event": {"min_mm": 0.2, "period_h": 12}, "issued_at": "2026-12-23T18:00:00Z", "replayed": false, "said_pct": 30, "happened": null, "pending": true, "measured_by": null},

@@ -74,6 +74,10 @@ impl Preview {
     pub const NO_DATA: u16 = u16::MAX;
 }
 
+/// Where the pin is.
+///
+/// - `ground`: on the ground, also when a roof or a tree is above it. This is the default.
+/// - `roof`: on top of whatever the scan saw there, such as a roof terrace.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

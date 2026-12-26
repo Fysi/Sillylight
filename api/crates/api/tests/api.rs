@@ -225,6 +225,51 @@ async fn what_the_caller_can_fix_comes_with_its_fix() {
 }
 
 #[tokio::test]
+async fn a_missing_field_is_named() {
+    let api = Api::new();
+    let token = api.install().await;
+    let mut endless = afternoon();
+    endless["window"].as_object_mut().unwrap().remove("to");
+    for (reply, status, name) in [
+        (api.get("/v1/forecast?lat=42.5").await, 400, "lon"),
+        (api.post("/v1/places/search", json!({"text": "Greenwich"})).await, 422, "region"),
+        (api.post("/v1/patches/preview", json!({"pin": {"lat": 42.5}})).await, 422, "lon"),
+        (api.call("POST", "/v1/moments", Some(&token), Some(endless)).await, 422, "to"),
+    ] {
+        let said = (reply.status.as_u16(), reply.json["detail"].as_str().unwrap());
+        assert_eq!(said, (status, format!("`{name}` is missing").as_str()));
+    }
+}
+
+/// It can be a pin or a postcode, and clients log problems. Some of these imitate serde's own words, so that nobody
+/// takes those apart to find a name.
+#[tokio::test]
+async fn an_unknown_field_or_value_is_not_repeated() {
+    let api = Api::new();
+    for sent in ["SE108XJ", "missing field `SE108XJ`", "x: missing field `SE108XJ`", "`, expected `SE108XJ`"]
+    {
+        let in_url: String = sent.bytes().map(|byte| format!("%{byte:02X}")).collect();
+        let forecast = async |more: &str| api.get(&format!("/v1/forecast?{HERE}&{more}")).await;
+        let search = json!({"region": "xx", "text": "Greenwich", sent: 1});
+        let nested = json!({"pin": {"lat": 42.5, "lon": -35.5, sent: 1}});
+        let roof = json!({"pin": {"lat": 42.5, "lon": -35.5}, "standing_on": sent});
+        for (reply, instead) in [
+            (forecast(&format!("{in_url}=1")).await, "`lat`, `lon`, `voice`, `locale`"),
+            (forecast(&format!("voice={in_url}")).await, "`witty`, `plain`"),
+            (api.post("/v1/places/search", search).await, "`text`, `region`"),
+            (api.post("/v1/patches/preview", nested).await, "`lat`, `lon`"),
+            (api.post("/v1/patches", roof).await, "`ground`, `roof`"),
+            (api.post("/v1/patches", json!({"pin": sent})).await, "documented fields"),
+            (api.post("/v1/patches", json!({"pin": {"lat": sent, "lon": 0}})).await, "documented fields"),
+        ] {
+            let detail = reply.json["detail"].as_str().unwrap();
+            assert!(reply.status.is_client_error() && detail.contains(instead), "{instead}: {detail}");
+            assert!(!reply.json.to_string().contains("SE10"), "{detail}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn the_outlook_can_fail_without_taking_the_answers_with_it() {
     let api = Api::made_of(Testland::default(), TestOutlook { down: true }, Limits::default());
     assert_eq!(api.get(&format!("/v1/outlook?{HERE}")).await.status, StatusCode::BAD_GATEWAY);
@@ -556,6 +601,11 @@ async fn tidying_keeps_installs_that_are_used() {
     assert_eq!((status(&used).await, status(&idle).await), (StatusCode::OK, StatusCode::UNAUTHORIZED));
 }
 
+/// What a reference in the document points to, or the thing itself.
+fn resolved<'a>(doc: &'a Value, item: &'a Value) -> &'a Value {
+    item["$ref"].as_str().map_or(item, |target| doc.pointer(target.trim_start_matches('#')).unwrap())
+}
+
 #[test]
 fn every_operation_is_described_and_every_response_too() {
     let doc: Value = serde_json::from_str(&sl_api::openapi_json()).unwrap();
@@ -565,10 +615,69 @@ fn every_operation_is_described_and_every_response_too() {
             seen += 1;
             assert!(operation["summary"].is_string(), "{method} {path}");
             for (status, response) in operation["responses"].as_object().unwrap() {
-                let text = response["description"].as_str().unwrap_or_default();
+                let text = resolved(&doc, response)["description"].as_str().unwrap_or_default();
                 assert!(!text.is_empty(), "{method} {path} {status}");
             }
         }
     }
     assert_eq!(seen, 20);
+}
+
+/// utoipa drops the comments on the values of an enum, so their meanings have to be in the comment on the enum.
+#[test]
+fn every_enum_value_and_every_number_has_a_meaning() {
+    let doc: Value = serde_json::from_str(&sl_api::openapi_json()).unwrap();
+    let has_text = |schema: &Value| schema["description"].is_string();
+    for (name, schema) in doc["components"]["schemas"].as_object().unwrap() {
+        let text = schema["description"].as_str().unwrap_or_default();
+        for value in schema["enum"].as_array().into_iter().flatten() {
+            assert!(text.contains(&format!("- `{}`: ", value.as_str().unwrap())), "{name} {value}");
+        }
+        let variants = || schema["oneOf"].as_array().into_iter().flatten();
+        assert!(variants().all(has_text), "{name}");
+        for (field, schema) in
+            variants().chain([schema]).filter_map(|s| s["properties"].as_object()).flatten()
+        {
+            let kind = format!("{} {}", schema["type"], schema["oneOf"]);
+            let is_number = ["integer", "number", "schemas/Range"].iter().any(|number| kind.contains(number));
+            // On something that can be null, the comment is beside the reference.
+            let mut halves = schema["oneOf"].as_array().into_iter().flatten().chain([schema]);
+            assert!(!is_number || halves.any(has_text), "{name}.{field}");
+        }
+    }
+}
+
+/// Both ways: the document promises `Retry-After` where the service sends it, and nowhere else.
+#[tokio::test]
+async fn a_wait_is_documented_where_it_happens() {
+    let limits = Limits { patches_per_day: 0.0, installs_per_day: 0.0, ..Limits::default() };
+    let region = Testland { scan: Some(TestScan::default()), ..Testland::default() };
+    let api = Api::made_of(region, TestOutlook { down: false }, limits);
+    let doc = api.get("/openapi.json").await.json;
+    let mut over_budget = Vec::new();
+    for (path, item) in doc["paths"].as_object().unwrap() {
+        for (method, operation) in item.as_object().unwrap() {
+            let is_promised = |status: &str| {
+                let response = resolved(&doc, &operation["responses"][status]);
+                response["headers"]["Retry-After"]["description"].is_string()
+            };
+            let is_sent = async |hits_left, status| {
+                api.world.state().hits_left = hits_left;
+                let reply = api.call(&method.to_uppercase(), path, None, Some(pin())).await;
+                reply.status == status && reply.headers.contains_key(header::RETRY_AFTER)
+            };
+            let slowed_down = is_sent(Some(0), StatusCode::TOO_MANY_REQUESTS).await;
+            assert_eq!(is_promised("429"), slowed_down, "{method} {path}");
+            if is_sent(None, StatusCode::SERVICE_UNAVAILABLE).await {
+                assert!(is_promised("503"), "{method} {path}");
+                over_budget.push(path.as_str());
+            }
+        }
+    }
+    assert_eq!(over_budget, ["/v1/installs", "/v1/patches", "/v1/patches/preview"]);
+    // The made-up country never makes these two wait.
+    for (method, path) in [("get", "/v1/outlook"), ("post", "/v1/places/search")] {
+        let response = resolved(&doc, &doc["paths"][path][method]["responses"]["503"]);
+        assert!(response["headers"]["Retry-After"].is_object(), "{path}");
+    }
 }

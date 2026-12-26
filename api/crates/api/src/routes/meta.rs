@@ -14,13 +14,16 @@ pub(crate) struct Health {
     failures: Vec<FailureCount>,
 }
 
+/// How the service is.
+///
+/// - `ok`: everything is arriving on time.
+/// - `degraded`: something is late or keeps failing. The service still answers, with the age of what it has.
+/// - `down`: the database does not answer.
 #[derive(Clone, Copy, PartialEq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum HealthStatus {
     Ok,
-    /// Something is late or keeps failing. The service still answers, with the age of what it has.
     Degraded,
-    /// The database does not answer.
     Down,
 }
 
@@ -30,6 +33,7 @@ pub(crate) struct InputAge {
     name: String,
     /// Absent if it has never arrived.
     updated_at: Option<Utc>,
+    /// It is late when it is older than this many seconds.
     max_age_secs: i64,
     late: bool,
 }
@@ -39,7 +43,9 @@ pub(crate) struct FailureCount {
     /// `outlook.failures_in_a_row`, or `jobs.dead_hours`: the hours of the last day in which a job was given up.
     #[schema(example = "jobs.dead_hours")]
     name: &'static str,
+    /// How often it happened, or in how many hours.
     count: u32,
+    /// More than this is too many.
     max_count: u32,
     too_many: bool,
 }
@@ -123,9 +129,13 @@ pub(crate) struct RegionDto {
 #[derive(Serialize, ToSchema)]
 #[schema(as = Bounds)]
 pub(crate) struct BoundsDto {
+    /// Degrees north.
     south: f64,
+    /// Degrees east. Negative is west.
     west: f64,
+    /// Degrees north.
     north: f64,
+    /// Degrees east. Negative is west.
     east: f64,
 }
 

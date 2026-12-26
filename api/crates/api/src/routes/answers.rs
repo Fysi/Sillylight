@@ -4,7 +4,7 @@ use crate::{
     dto::{Asked, CellPoint, Here, Sentence, Utc, Voice, Window},
     extract::{Json, Query},
     gather::{near_forecast, optional},
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, TooManyRequests},
     routes::patches::PatchDto,
 };
 use axum::extract::State;
@@ -53,6 +53,7 @@ pub(crate) struct AnswersRequest {
     patch: PatchDto,
     #[serde(default)]
     voice: Voice,
+    /// Language for sentences. Defaults to the region's own.
     #[schema(example = "en-GB")]
     locale: Option<String>,
 }
@@ -61,6 +62,7 @@ pub(crate) struct AnswersRequest {
 #[utoipa::path(get, path = "/v1/answers", tag = "answers", params(Here), responses(
     (status = 200, description = "The answers", body = Answers),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "No forecast is available", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn answers(
@@ -76,6 +78,7 @@ pub(crate) async fn answers(
 #[utoipa::path(post, path = "/v1/answers", tag = "answers", request_body = AnswersRequest, responses(
     (status = 200, description = "The answers", body = Answers),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "No forecast is available", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn answers_with_patch(

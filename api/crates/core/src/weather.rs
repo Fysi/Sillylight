@@ -37,6 +37,16 @@ pub struct Spread {
 }
 
 /// What a chance is a chance of.
+///
+/// - `rain`: 0.2 mm or more in the window. Snow counts, as the water in it.
+/// - `heavy_rain`: 10 mm or more in an hour, or 30 mm in a day.
+/// - `snow`: any that can be measured, also when none of it settles.
+/// - `thunder`: lightning nearby.
+/// - `ice`: the ground freezes. Whether it is wet there is not known, so it counts as wet.
+/// - `fog`: visibility under 200 m.
+///
+/// The chance of `rain` is for the whole window. The others are for the worst hour in it, or for the day when it is a
+/// day's rain, so the chance for the whole window is at least that.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -50,6 +60,26 @@ pub enum ChanceOf {
 }
 
 /// Something a feature may need. Responses list the ones that are missing.
+///
+/// - `temperature`: the temperature of the air.
+/// - `feels_like`: how warm it feels.
+/// - `rain`: the chance of rain.
+/// - `snow`: the chance of snow.
+/// - `lightning`: the chance of lightning nearby.
+/// - `wind`: the wind speed.
+/// - `gusts`: the strongest gusts.
+/// - `wind_direction`: where the wind comes from.
+/// - `humidity`: the humidity of the air.
+/// - `cloud`: how much of the sky is covered, or how much of it by low cloud.
+/// - `visibility`: how far one can see.
+/// - `pressure`: the air pressure.
+/// - `uv`: the UV index.
+/// - `radiation`: how strong the sunshine is.
+/// - `radar`: a fresh frame of the rain radar.
+/// - `warnings`: the official warnings. Not listed yet: `warnings.status` in the forecast says it.
+/// - `outlook`: the forecast for two weeks. Not listed yet.
+/// - `versions`: the different ways an ensemble says it could go.
+/// - `patch`: the scan of your own spot. Not listed yet.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -71,7 +101,6 @@ pub enum Input {
     Radar,
     Warnings,
     Outlook,
-    /// The different ways an ensemble says it could go.
     Versions,
     Patch,
 }
@@ -214,15 +243,19 @@ pub struct Warnings {
     pub sources: Vec<Source>,
 }
 
+/// What the last look at the official warnings found.
+///
+/// - `not_configured`: nobody looks, because this server has no key for them yet. It does not mean that there are none.
+/// - `clear`: none for this place.
+/// - `active`: at least one for this place.
+/// - `stale`: the last check failed or is too old to rely on.
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WarningStatus {
-    /// Nobody has given this server a key yet.
     NotConfigured,
     Clear,
     Active,
-    /// The last check failed or is too old to rely on.
     Stale,
 }
 

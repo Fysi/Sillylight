@@ -4,7 +4,7 @@ use crate::{
     dto::{Here, Sentence, Utc, Window, pct, round},
     extract::{Json, Query},
     gather::{near_forecast, optional},
-    problem::{Problem, ProblemBody},
+    problem::{Problem, ProblemBody, TooManyRequests},
 };
 use axum::extract::State;
 use serde::Serialize;
@@ -41,7 +41,9 @@ pub(crate) struct SunDto {
     bearing_deg: f64,
     /// Degrees above the horizon. Negative when it is down.
     altitude_deg: f64,
+    /// Today's sunrise. Null when the sun stays up or down all day.
     rises: Option<Utc>,
+    /// Today's sunset. Null when the sun stays up or down all day.
     sets: Option<Utc>,
 }
 
@@ -49,11 +51,17 @@ pub(crate) struct SunDto {
 #[derive(Serialize, ToSchema)]
 #[schema(as = LiveSky)]
 pub(crate) struct LiveDto {
+    /// Percent of the sky that is covered.
     cloud_pct: Option<f64>,
+    /// Millimetres an hour, from the radar when there is a fresh frame, or else from the forecast.
     rain_mm_h: Option<f64>,
+    /// Percent chance of any snow that can be measured.
     snow_pct: Option<u8>,
+    /// Metres per second, 10 m above the ground.
     wind_ms: Option<f64>,
+    /// Where the wind comes from, degrees clockwise from north.
     wind_from_deg: Option<f64>,
+    /// How far one can see, metres.
     visibility_m: Option<f64>,
 }
 
@@ -95,6 +103,7 @@ impl From<Live> for LiveDto {
 #[utoipa::path(get, path = "/v1/sky", tag = "sky", params(Here), responses(
     (status = 200, description = "The sky", body = SkyDto),
     (status = "4XX", description = "The request needs fixing, is over the limit, or no region covers the place", body = ProblemBody, content_type = "application/problem+json"),
+    (status = 429, response = TooManyRequests),
     (status = "5XX", description = "Nothing is known about the sky", body = ProblemBody, content_type = "application/problem+json"),
 ))]
 pub(crate) async fn sky(
