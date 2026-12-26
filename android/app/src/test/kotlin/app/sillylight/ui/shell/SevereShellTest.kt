@@ -1,5 +1,7 @@
 package app.sillylight.ui.shell
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.captureToImage
@@ -14,6 +16,7 @@ import app.sillylight.MainActivity
 import app.sillylight.app
 import app.sillylight.container
 import app.sillylight.ui.PHONE
+import app.sillylight.ui.TABLET
 import app.sillylight.ui.photograph
 import app.sillylight.ui.theme.severeColorScheme
 import kotlinx.coroutines.runBlocking
@@ -43,16 +46,21 @@ class SevereShellTest {
     }
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
-    /** In the corner of the bar, where nothing is written. */
+    /** In the corner of the bar or the rail, where nothing is written. */
     private fun bar(): Int {
         val look = compose.onNode(isRoot()).captureToImage().asAndroidBitmap()
         return look.getPixel(4, look.height - 4)
     }
 
-    @Test fun `the bar under severe weather goes with it, and the other tabs keep the wallpaper`() {
+    @Test fun `the bar under severe weather goes with it, and the other tabs keep the wallpaper`() =
+        goesWithIt("shell-severe") { surfaceContainer }
+
+    @Test @Config(qualifiers = TABLET) fun `so does the rail beside it`() = goesWithIt("shell-severe-tablet") { surface }
+
+    private fun goesWithIt(picture: String, colour: ColorScheme.() -> Color) {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Read the official warnings").fetchSemanticsNodes().isNotEmpty() }
-        compose.photograph("shell-severe")
-        val fixed = severeColorScheme(dark = false, contrast = 0.0).surfaceContainer.toArgb()
+        compose.photograph(picture)
+        val fixed = severeColorScheme(dark = false, contrast = 0.0).colour().toArgb()
         assertEquals(fixed, bar())
         compose.onNode(hasText("Receipts") and isSelectable()).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("The last fortnight here").fetchSemanticsNodes().isNotEmpty() }
