@@ -50,7 +50,7 @@ fun Copy<Forecast>.forWidget(now: Instant, plainWords: Boolean): WidgetSays? {
     )
 }
 
-private val LONGEST_SHOWN = 3.hours
+internal val LONGEST_SHOWN = 3.hours
 
 /** As `Screen.Stale.isOld` has it. */
 private val OLD = 1.hours

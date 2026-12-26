@@ -2,6 +2,8 @@ package app.sillylight.work
 
 import android.content.Context
 import app.sillylight.core.api.ApiError
+import app.sillylight.core.api.CellPoint
+import app.sillylight.core.api.Forecast
 import app.sillylight.core.api.Moment
 import app.sillylight.core.api.Moments
 import app.sillylight.core.api.NewMoment
@@ -12,14 +14,20 @@ import app.sillylight.core.install.MomentLabel
 import app.sillylight.core.install.MomentLabels
 import app.sillylight.core.install.asked
 import app.sillylight.core.load.Loader
+import app.sillylight.core.load.Loader.Companion.FRESH_FOR
 import app.sillylight.core.load.Screen
 import app.sillylight.core.moments.Followed
 import app.sillylight.core.moments.Following
 import app.sillylight.core.moments.KEPT_AFTER
+import app.sillylight.core.moments.LIVE_LOOK
 import app.sillylight.core.moments.SHORTEST_WAIT
+import app.sillylight.core.moments.forLive
+import app.sillylight.core.moments.liveMoment
+import app.sillylight.core.moments.nextLive
 import app.sillylight.core.moments.nextLook
 import app.sillylight.core.moments.shouldAskAgain
 import app.sillylight.core.moments.toTell
+import app.sillylight.core.store.Copy
 import app.sillylight.core.store.FileCache
 import app.sillylight.core.store.Kept
 import app.sillylight.core.store.Settings
@@ -50,6 +58,7 @@ class MomentWatch(
     context: Context,
     private val clock: Clock,
     private val install: Install,
+    private val forecast: (CellPoint) -> Question<Forecast>,
     private val replies: FileCache,
     private val loader: Loader,
     private val labels: MomentLabels,
@@ -104,7 +113,12 @@ class MomentWatch(
         }
     }
 
-    suspend fun stop(id: String): Reply<Unit> = install.stopWatching(id).also { if (it is Reply.Ok) theListChanged() }
+    suspend fun stop(id: String): Reply<Unit> = install.stopWatching(id).also {
+        if (it is Reply.Ok) {
+            stopLive(id) // Even if the new list does not come.
+            theListChanged()
+        }
+    }
 
     private suspend fun theListChanged() {
         oneAtATime.withLock {
@@ -131,18 +145,42 @@ class MomentWatch(
                 is Reply.Failed -> {
                     val asked = (reply.error as? ApiError.Refused)?.retryAfter ?: SHORTEST_WAIT
                     timetable.lookAt(clock.now() + maxOf(asked, TRY_AGAIN_AFTER))
+                    showLive(copyOfList())
                 }
             }
         }
     }
 
     /** News that came in the night. The list is the last one that the phone got. */
-    suspend fun tellInTheMorning() = oneAtATime.withLock {
-        val copy = withContext(Dispatchers.IO) { replies.load(question.key, question.serializer, clock.now()) }
-        copy?.let { tell(it.value.moments) }
+    suspend fun tellInTheMorning() = oneAtATime.withLock { tell(copyOfList()) }
+
+    /** Asks for the hours of the moment that is on, puts them on the lock screen, and plans the next time. */
+    suspend fun lookLive() {
+        val before = changes
+        val now = clock.now()
+        val hours = liveMoment(copyOfList(), following.value, now)?.takeIf { notifications.mayShowLive() }?.let { forecast(it.cell) }
+        val copy = hours?.copy()
+        val isNew = copy != null && now - copy.at < FRESH_FOR && now <= copy.value.validUntil
+        val reply = if (isNew) null else hours?.ask()
+        oneAtATime.withLock {
+            if (changes != before) return
+            if (reply is Reply.Ok) withContext(Dispatchers.IO) { replies.save(hours!!.key, reply.text, clock.now()) }
+            val asked = ((reply as? Reply.Failed)?.error as? ApiError.Refused)?.retryAfter ?: SHORTEST_WAIT
+            showLive(copyOfList(), notBefore = clock.now() + if (reply is Reply.Ok) SHORTEST_WAIT else maxOf(asked, LIVE_LOOK))
+        }
     }
 
-    suspend fun answeredAboutNews() = oneAtATime.withLock { change { it.copy(answeredAboutNews = true) } }
+    /** They sent it away. A moment that is no longer in the list has nothing to remember. */
+    suspend fun stopLive(id: String) = oneAtATime.withLock {
+        val moments = copyOfList()
+        if (moments.any { it.id == id }) change { it.with(id, (it.moments[id] ?: Followed()).copy(liveStopped = true)) }
+        showLive(moments)
+    }
+
+    suspend fun answeredAboutNews() = oneAtATime.withLock {
+        change { it.copy(answeredAboutNews = true) }
+        showLive(copyOfList())
+    }
 
     suspend fun forget() = oneAtATime.withLock {
         changes++
@@ -157,6 +195,7 @@ class MomentWatch(
         gone.forEach(notifications::remove)
         change { it.copy(moments = it.moments - gone) }
         tell(moments)
+        showLive(moments)
         // Last, because with nothing left to watch this stops the very work that is running it.
         timetable.lookAt(nextLook(moments, clock.now()))
     }
@@ -165,7 +204,7 @@ class MomentWatch(
         notifications.remove(moment.id)
         change { all ->
             val before = all.moments[moment.id] ?: Followed()
-            all.with(moment.id, Followed(maxOf(before.shown, moment.notices.size), moment.versions ?: before.seen))
+            all.with(moment.id, before.copy(shown = maxOf(before.shown, moment.notices.size), seen = moment.versions ?: before.seen))
         }
     }
 
@@ -184,6 +223,24 @@ class MomentWatch(
         }
         timetable.tellAt(news.laterAt)
     }
+
+    /** With the hours that the phone has. If they are too old, there is nothing on the lock screen until new ones come. */
+    private suspend fun showLive(moments: List<Moment>, notBefore: Instant = clock.now()) {
+        if (!HAS_LIVE_UPDATES) return
+        val now = clock.now()
+        val moment = liveMoment(moments, following.value, now)
+        val copy = moment?.let { forecast(it.cell).copy() }
+        val says = copy?.takeIf { notifications.mayShowLive() }?.forLive(moment.window, now, settings.value.value.plainWords)
+        if (says == null) notifications.removeLive() else notifications.showLive(moment, labels.all.first()[moment.asked]?.name, says)
+        timetable.liveAt(
+            if (moment == null) nextLive(moments, following.value, now)
+            else maxOf(notBefore, copy?.let { minOf(it.at + LIVE_LOOK, it.value.validUntil) } ?: now),
+        )
+    }
+
+    private suspend fun copyOfList(): List<Moment> = question.copy()?.value?.moments.orEmpty()
+
+    private suspend fun <T : Any> Question<T>.copy(): Copy<T>? = withContext(Dispatchers.IO) { replies.load(key, serializer, clock.now()) }
 
     private fun Following.with(id: String, followed: Followed) = copy(moments = moments + (id to followed))
 

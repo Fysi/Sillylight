@@ -4,4 +4,11 @@
     <string name="notify_channel_about">When the forecast settles, when it changes its mind, and our final answer. At most three for each moment.</string>
     <!-- On a locked phone, in place of what they call it -->
     <string name="notify_private_title">Something you are watching</string>
+
+    <!-- While a moment is on, on the lock screen -->
+    <string name="notify_live_channel">A moment while it is on</string>
+    <string name="notify_live_channel_about">Its forecast on the lock screen, from an hour before until it ends. It never makes a sound.</string>
+    <!-- A clock time, like "Forecast from 6am" -->
+    <string name="notify_live_made">Forecast from %1$s</string>
+    <string name="notify_live_stop">Stop showing</string>
 </resources>

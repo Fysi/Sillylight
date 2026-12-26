@@ -108,7 +108,7 @@ A new country is one `region-xx` crate, and a locale crate if nobody here speaks
 
 Wind shelter and parking advice are out: the evidence is too weak and the cost of being wrong is too high.
 
-**Moments.** Pick a time and place, or take a suggestion such as the next bank holiday. Each version of that day from the ensemble is drawn as its own small sky, sorted from grim to glorious. As runs arrive the skies start to match. The headline is the count, "13 of 18 stay dry". At most three notifications.
+**Moments.** Pick a time and place, or take a suggestion such as the next bank holiday. Each version of that day from the ensemble is drawn as its own small sky, sorted from grim to glorious. As runs arrive the skies start to match. The headline is the count, "13 of 18 stay dry". At most three notifications. On Android 16 and later a moment also has a Live Update, which makes no sound and does not count as one of the three: from an hour before it begins until it ends, the lock screen shows its hours, coloured by the chance of rain, our sentence, and when the forecast was made. It counts down to nothing, and once sent away it does not come back.
 
 **Answers.** Washing line, windscreen, driest hour to go out. Windscreen is a comparison, never a clearance.
 

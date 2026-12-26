@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.sillylight.R
+import app.sillylight.work.HAS_LIVE_UPDATES
 import app.sillylight.work.makeMomentsChannel
 import app.sillylight.work.mayNotifyAboutMoments
 
@@ -67,6 +68,7 @@ fun News(asking: Boolean, onAnswered: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_moments_notifications), contentDescription = null)
                 Text(stringResource(R.string.moments_news), style = MaterialTheme.typography.titleLargeEmphasized)
                 Text(stringResource(R.string.moments_news_about), style = MaterialTheme.typography.bodyLarge)
+                if (HAS_LIVE_UPDATES) Text(stringResource(R.string.moments_news_live), style = MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ ask.launch(Manifest.permission.POST_NOTIFICATIONS) }, ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.moments_news_yes))
