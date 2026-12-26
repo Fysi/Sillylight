@@ -182,6 +182,30 @@ def killed_and_opened_again():
     picture("13-again")
 
 
+def wear_the_sky():
+    """Only the system can set a wallpaper, and its buttons differ between versions of Android."""
+    shell(
+        "am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER"
+        f" --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT {APP}/app.sillylight.wallpaper.SkyWallpaper"
+    )
+    time.sleep(5)
+    picture("14-wallpaper-preview")
+    buttons = ("home and lock screens", "home screen and lock screen", "set wallpaper", "next", "apply", "set")
+    for _ in range(6):
+        if "SkyWallpaper" in shell("dumpsys wallpaper"):
+            break
+        seen = {text.lower(): text for text, _ in screen()}
+        button = next((seen[words] for words in buttons if words in seen), None)
+        if button:
+            tap(button, exactly=True)
+        time.sleep(3)
+    else:
+        raise Lost("the system did not set it")
+    shell("settings put global animator_duration_scale 1; input keyevent HOME")
+    picture("15-home-screen")
+    print(shell("dumpsys activity service com.android.systemui/.SystemUIService | grep mMainWallpaperColor | head -1"), flush=True)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     shell(f"pm clear {APP}; settings put global animator_duration_scale 1")
@@ -189,7 +213,7 @@ def main():
     start()
     lost = []
     # Each goes on even if the one before lost its way, so that one run tells everything.
-    for part in (arrive, drag_the_day, make_a_patch, watch_a_moment, read_the_receipts, dark_and_large, on_its_side, killed_and_opened_again):
+    for part in (arrive, drag_the_day, make_a_patch, watch_a_moment, read_the_receipts, dark_and_large, on_its_side, killed_and_opened_again, wear_the_sky):
         try:
             part()
             print(f"ok    {part.__name__}", flush=True)

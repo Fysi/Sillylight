@@ -159,19 +159,18 @@ internal fun loadSkyShader(context: Context): RuntimeShader? =
         null
     }
 
-/** Still, and without rain, snow or a moon. The numbers and the sentences say those. */
 @Composable
 private fun GradientSky(state: () -> SkyState, textBottom: () -> Float, modifier: Modifier) {
-    Spacer(
-        modifier.fillMaxSize().drawBehind {
-            val now = state()
-            val palette = skyPalette(now)
-            val g = skyGeometry(now, textBottom().toDouble())
-            val stops = Array(GRADIENT_STOPS + 1) { i -> (i.toFloat() / GRADIENT_STOPS) to palette.at(i.toDouble() / GRADIENT_STOPS).toColor() }
-            drawRect(Brush.verticalGradient(*stops, startY = 0f, endY = size.height * g.horizonY.toFloat()))
-            drawSun(palette, g)
-        },
-    )
+    Spacer(modifier.fillMaxSize().drawBehind { drawGradientSky(state(), textBottom().toDouble()) })
+}
+
+/** Still, and without rain, snow or a moon. The numbers and the sentences say those. */
+internal fun DrawScope.drawGradientSky(state: SkyState, textBottom: Double) {
+    val palette = skyPalette(state)
+    val g = skyGeometry(state, textBottom)
+    val stops = Array(GRADIENT_STOPS + 1) { i -> (i.toFloat() / GRADIENT_STOPS) to palette.at(i.toDouble() / GRADIENT_STOPS).toColor() }
+    drawRect(Brush.verticalGradient(*stops, startY = 0f, endY = size.height * g.horizonY.toFloat()))
+    drawSun(palette, g)
 }
 
 private fun DrawScope.drawSun(palette: SkyPalette, g: SkyGeometry) {
@@ -195,7 +194,7 @@ private const val GRADIENT_STOPS = 16
 private const val FIRST_FRAME_SECONDS = 12.5f
 
 /** Two frames of a 60 Hz screen, and four of a 120 Hz one. */
-private const val FRAME_MILLIS = 33L
+internal const val FRAME_MILLIS = 33L
 
 /** Floats lose precision as they grow, so start again every hour. */
-private const val WRAP_SECONDS = 3600f
+internal const val WRAP_SECONDS = 3600f

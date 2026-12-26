@@ -55,10 +55,13 @@ class ShaderTest {
     }
 
     companion object {
+        fun render(shader: RuntimeShader, width: Int, height: Int): Bitmap =
+            render(width, height) { it.drawPaint(Paint().apply { this.shader = shader }) }
+
         /** Through the graphics chip's path, because a plain bitmap refuses runtime shaders. */
-        fun render(shader: RuntimeShader, width: Int, height: Int): Bitmap {
+        fun render(width: Int, height: Int, draw: (Canvas) -> Unit): Bitmap {
             val node = RenderNode("sky").apply { setPosition(0, 0, width, height) }
-            node.beginRecording().drawPaint(Paint().apply { this.shader = shader })
+            draw(node.beginRecording())
             node.endRecording()
             val usage = HardwareBuffer.USAGE_GPU_COLOR_OUTPUT or HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
             ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 1, usage).use { reader ->

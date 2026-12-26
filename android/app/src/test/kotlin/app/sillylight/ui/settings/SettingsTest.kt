@@ -1,6 +1,9 @@
 package app.sillylight.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -65,7 +68,8 @@ class SettingsTest {
         deletion: Deletion = Deletion.NotAsked,
         onChange: (Settings) -> Unit = {},
         onDelete: () -> Unit = {},
-    ) = Dressed { SettingsScreen(settings, deletion, onChange, onDelete, onOpen = {}, onBack = {}) }
+        onSkyWallpaper: (() -> Unit)? = {},
+    ) = Dressed { SettingsScreen(settings, deletion, onChange, onDelete, onOpen = {}, onBack = {}, onSkyWallpaper) }
 
     private fun picture(name: String, content: @Composable () -> Unit) {
         compose.setContent(content)
@@ -102,6 +106,16 @@ class SettingsTest {
         assertEquals(listOf(Settings(plainWords = true)), changes)
         compose.onNodeWithText("Colours from your wallpaper").performClick()
         assertEquals(Settings(wallpaperColours = false), changes.last())
+    }
+
+    @Test fun `the sky is offered as wallpaper where there are live ones`() {
+        var opened = 0
+        var offer by mutableStateOf<(() -> Unit)?>({ opened++ })
+        compose.setContent { Page(onSkyWallpaper = offer) }
+        compose.onNodeWithText("The real sky as your wallpaper").performClick()
+        assertEquals(1, opened)
+        offer = null
+        compose.onNodeWithText("The real sky as your wallpaper").assertDoesNotExist()
     }
 
     @Test fun `deleting asks first`() {
