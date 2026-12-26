@@ -11,7 +11,7 @@ const WARNINGS_FRESH_S: i64 = 10 * MINUTE;
 ///
 /// Hazard wins over everything: any title left in `warnings.active`, however old the check is, any hazard limit
 /// met, or an input missing that is needed to rule a hazard out. Plain comes next: the user asked, or the warnings
-/// check is stale. With no warnings source connected, jokes need every hazard number to be well below its limit.
+/// check is stale. With no warnings source connected, jokes need the next 12 hours to be well short of every limit.
 pub fn mood(scene: Scene<'_>, near: Option<&NearForecast>, warnings: &Warnings, plain: bool) -> Mood {
     let Some(near) = near else { return Mood::Hazard };
     let found = dangers(scene, near);

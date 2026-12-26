@@ -17,11 +17,19 @@ const LEAN: f64 = 0.8;
 /// Rain this recent is still on the glass. Our judgement.
 const WET_FOR_H: usize = 3;
 const LIKELY_PCT: u8 = 50;
+/// Above this nobody asks. A clear sky cools glass by some 5 °C, so the chance is below 5%. That is the lowest we say,
+/// and it would read as a 1 in 20 chance of ice in a heatwave.
+const TOO_WARM_C: f64 = 8.0;
 
 pub fn windscreen(scene: Scene<'_>, inputs: Inputs<'_>) -> Answer {
     let slots = ahead(scene, inputs.near);
     let rain = Rain::new(inputs.near, &slots);
     let morning = next_morning(scene, &slots);
+    // How fast glass cools is a guess until people have told us about their windscreens.
+    let (kind, label) = (AnswerKind::Windscreen, Label::RuleOfThumb);
+    if slots.iter().take(morning.end).all(is_too_warm) {
+        return Answer { kind, label, say: None, window: None, missing: Vec::new(), used_patch: false };
+    }
     let worst = |sky_view| {
         let chances =
             morning.clone().filter_map(|hour| Some(icy_glass(&slots, &rain, hour, sky_view).ok()?.0));
@@ -36,14 +44,18 @@ pub fn windscreen(scene: Scene<'_>, inputs: Inputs<'_>) -> Answer {
         _ => Say::WindscreenMaybe { morning, chance },
     });
     Answer {
-        kind: AnswerKind::Windscreen,
-        // How fast glass cools is a guess until people have told us about their windscreens.
-        label: Label::RuleOfThumb,
+        kind,
+        label,
         window: say.is_some().then(|| rain.between(&morning)),
         say,
         missing: missing.into_iter().collect(),
         used_patch: own != open,
     }
+}
+
+/// Even if it gets as cold as the forecast's 10th percentile.
+fn is_too_warm(slot: &Slot<'_>) -> bool {
+    slot.read(|h| h.temp_c.map(|s| s.p10), Input::Temperature).is_ok_and(|cold| cold > TOO_WARM_C)
 }
 
 /// The hours of this morning that are left, or tomorrow's.

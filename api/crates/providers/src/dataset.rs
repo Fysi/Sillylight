@@ -69,8 +69,11 @@ impl Product {
         Cell::containing(LatLon { lat: snap(lat), lon: snap(lon) })
     }
 
-    /// Places a day that nobody had asked about before. Someone who walks the map cannot use up what the places
-    /// already in use need: 100 outlooks are a third of a day's allowance. Our judgement.
+    /// Places a day that nobody had asked about before. It slows down someone who walks the map: 100 new outlooks are
+    /// a third of a day's allowance. It does not stop one who keeps coming back to them, because then they need as much
+    /// as any place in use, and we cannot tell the two apart. With 30 other places in use that takes the whole
+    /// allowance. What is stored is then served older, for three days at most, and new places are refused. Our
+    /// judgement.
     pub const fn new_places_a_day(self) -> f64 {
         match self {
             Self::Outlook => 100.0,

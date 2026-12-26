@@ -35,7 +35,8 @@ pub(crate) struct Answers {
 pub(crate) struct AnswerDto {
     kind: AnswerKind,
     label: Label,
-    /// Null when an input it needs is missing, or when saying it would reassure someone during a hazard.
+    /// Null when an input it needs is in `missing`. With nothing in `missing` there is nothing to say: it would
+    /// reassure someone during a hazard, or the night is too warm to ask about ice.
     line: Option<Sentence>,
     /// The time it is about. Null whenever `line` is.
     window: Option<Window>,

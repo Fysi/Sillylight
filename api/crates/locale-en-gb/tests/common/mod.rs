@@ -58,7 +58,7 @@ macro_rules! kinds {
 kinds! {
     Dry RainLikely RainPossible Showers WetAllDay RainEasing HeavyRain Snow Thunder StrongWind Fog Ice Heat Cold
     WarningInForce NoForecast Temperatures TrackRecord Disagreement OldForecast Uncalibrated Missing
-    WarningsUnchecked WashingOut WashingSlow WashingIndoors WindscreenMaybe WindscreenIcy DriestHour NoDryHour
+    WarningsUnchecked NoWarningsSource WashingOut WashingSlow WashingIndoors WindscreenMaybe WindscreenIcy DriestHour NoDryHour
     RainbowNow RainbowUnlikely SunsetGood SunsetFair SunsetGrey FirstFrost MomentTooFar MomentCount
     MomentSettled MomentFlipped MomentTossUp MomentFinal MomentChance MomentCollecting Score TooEarlyToScore WorstMiss NoMisses
     SunToday NoSunOn SunReturns SunLeaves SunNeverLeaves NoDirectSun BestSeat ScanHasGaps Overhead
@@ -108,6 +108,7 @@ pub fn one_of_each(m: &Material) -> Vec<Say> {
         Say::Uncalibrated,
         Say::Missing { input },
         Say::WarningsUnchecked,
+        Say::NoWarningsSource { issuer: "Met Office".into() },
         Say::WashingOut { hang: b, dry_in_h: x },
         Say::WashingSlow { hang: b, dry_in_h: x },
         Say::WashingIndoors,

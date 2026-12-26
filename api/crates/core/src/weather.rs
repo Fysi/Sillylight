@@ -205,6 +205,8 @@ pub struct Warnings {
     pub checked_at: Option<UnixTime>,
     /// The official page. Always shown.
     pub url: String,
+    /// The name of whoever issues them, without an article, such as "Met Office".
+    pub issuer: String,
     /// Official titles, word for word. When the check goes stale, those from the last good one stay until
     /// `active_until`: silence is not an all-clear.
     pub active: Vec<String>,

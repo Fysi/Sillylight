@@ -62,9 +62,20 @@ Three states, chosen for the whole screen:
 
 | State | When | Effect |
 |---|---|---|
-| `Witty` | Warnings are fresh and clear. If no warnings source is connected yet, only when every hazard number is well below its limit | Fact first, one joke |
-| `Plain` | The user asked for it, a warnings check is stale, or there is no warnings source and the day is not clearly calm | Same facts, no jokes |
+| `Witty` | Warnings are fresh and clear. If no warnings source is connected yet, only when nothing in the next 12 hours comes close to its hazard limit | Fact first, one joke |
+| `Plain` | The user asked for it, a warnings check is stale, or there is no warnings source and something in the next 12 hours comes close | Same facts, no jokes |
 | `Hazard` | Any warning, any hazard limit met in the next 24 hours, or an input needed to rule one out is missing | Plain, and every line that `Say::reassures` lists is dropped |
+
+Close is half as likely as a limit that is met: 1 in 20 where the limit counts from 1 in 10, 15% for ice. Any fog, less than 1,000 m, is close too, because the forecast says little about how thick it gets. So is a 1 in 10 chance that it feels like 26°C, because a heatwave hurts people below our limit of 30. Otherwise the margin is as wide as the forecast is unsure. A day's rain is one number for the whole 24 hours. After 12 hours, not meeting the limit is enough: a 20% chance that the ground freezes at 4am does not stop a joke about the washing at 1pm.
+
+Before, the margin was fixed amounts, such as 38 mph where the limit is 45, for all 24 hours. That silenced jokes on days that were windy but short of the limit. The share of the time, on the forecast of 25 December 2026 for four windy days, every three hours:
+
+| | `Hazard` | `Plain`, before and now | `Witty`, before and now |
+|---|---|---|---|
+| 1,114 sites all over the UK | 46% | 32%, 11% | 22%, 43% |
+| The 30 largest towns | 20% | 39%, 12% | 41%, 68% |
+
+Before, wind alone was behind 59% of the `Plain` ones, wind together with a wet day 15%, and ice alone 1%. Now 7% of the `Witty` ones have an hour in the next 24 where gusts of 38 mph or more are likelier than not. Before, none had.
 
 `official_first` says when the way to the official warnings goes above everything, the headline included: a warning is in force, something severe is in the next 24 hours, or too much is missing to rule that out. Severe is a 1 in 10 chance of gusts of 60 mph, of 20 mm of rain in an hour or 50 in a day, of fog under 50 m, or of a day that feels like 35°C or −15°C; or a 50% chance of snow or 30% of lightning. Ice alone never is. These limits are our own. On four windy December days, places below 300 m were at `Hazard` 47% of the time and at `official_first` 3%. On any other `Hazard` the link stands right under the headline.
 
@@ -128,7 +139,7 @@ Wind shelter and parking advice are out: the evidence is too weak and the cost o
 
 **Moments.** Pick a time and place, or take a suggestion such as the next bank holiday. Each version of that day from the ensemble is drawn as its own small sky, sorted from grim to glorious. As runs arrive the skies start to match. The headline is the count, "13 of 18 stay dry". At most three notifications. On Android 16 and later a moment also has a Live Update, which makes no sound and does not count as one of the three: from an hour before it begins until it ends, the lock screen shows its hours, coloured by the chance of rain, our sentence, and when the forecast was made. It counts down to nothing, and once sent away it does not come back.
 
-**Answers.** Washing line, windscreen, driest hour to go out. Windscreen is a comparison, never a clearance.
+**Answers.** Washing line, windscreen, driest hour to go out. Windscreen is a comparison, never a clearance. It is left out when even the 10th percentile of the temperature stays above 8°C until the end of the morning, because no chance is given as less than 5% and that would be ice in a heatwave. An answer that is left out has no `line` and nothing in `missing`. One that lacks an input names it there, and the app shows that.
 
 **Sky.** Live sky, rainbow, sunset, first frost. Rainbow only while the app is open, with the radar time shown.
 
@@ -152,6 +163,7 @@ Left out of the first version: frizz, petrichor, garden evening, settling snow, 
 | LiDAR busy | The patch stays pending, with a retry time |
 | Postcode service down | Names still work, because the list is in the binary. A postcode search says to try again later |
 | Warnings check stale | Plain voice, and say the check failed. A warning from the last good check stays until its end time and keeps the voice at `Hazard` |
+| No warnings source yet | Not a failure. Say that we do not have the official warnings and who does; the region gives the name. Jokes need a margin, see Voice |
 | Nobody knows the caller's country | Treated as one Google's terms exclude: no WeatherNext 3 |
 
 Nothing is ever filled in with a plausible number.
@@ -165,14 +177,20 @@ A dry day under a warning still gets a first line: that there is a warning. Sent
 - Workers invocation logs and traces are off. One structured line per request: id, route template, status, duration.
 - A stored moment is a cell, a time window and a type. The user's own label stays on the phone. Deleted 7 days after it passes.
 - One-tap reports tune things privately, never feed public scores and are deleted after 180 days. An install that owns nothing is deleted 30 days after it was made.
-- `DELETE /v1/installs/me` removes everything. Backups keep it for up to 30 days, and the privacy notice says so. The list of rounded places and hours to fetch forecasts for can keep an entry for two days longer. It never says who asked.
+- `DELETE /v1/installs/me` deletes the install with its moments and reports. Backups keep them for up to 30 days, and the privacy notice says so. What everybody's forecasts share is not part of an install, so it stays a while. None of it says who asked:
+  - The list of rounded places and hours to fetch versions for keeps an entry for up to three days after its last use.
+  - A stored hour of the UK ensemble names the rounded places that were watched then. It goes one to two days after that hour.
+  - The outlook and the stand-in forecast are kept by squares of 0.25 and 0.1 degrees, for three days at most.
+  - The 5 km squares of England's laser scan that somebody asked for stay until their 40 GB are full. Then the ones that nobody has used for longest go. A note that a square has no scan is never deleted.
 - On Android, pins and patches are excluded from cloud backup and device transfer.
 
 A test records every outbound request and log line for a known pin and postcode, and fails if either appears.
 
 ## Limits
 
-An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches and new installs a day in total, moments and reports per install. Waiting for a laser scan to arrive costs nothing.
+An open API can use up shared quotas, so these are checked in D1 before the work starts, not after: weighted Open-Meteo calls a day, new cells a day, patches, new installs and new moments a day in total, moments and reports per install. Waiting for a laser scan to arrive costs nothing.
+
+The limit on new cells slows down someone who walks the map, and does not stop one who comes back every day. Their squares then need refreshing like all others, and with 30 squares that other people use that takes the whole allowance. New squares get a 503 for the rest of the day. Known ones are served from an older run: up to 37 hours old instead of 25 in a simulation of six days. No copy is kept for more than three days.
 
 Patches need no token, so nothing links one to a phone. A rate limit per address covers them instead, with a lower limit for whatever uses up something shared: patches, new installs and new moments.
 

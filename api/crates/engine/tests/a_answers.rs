@@ -5,7 +5,7 @@ mod a_shared;
 
 use a_shared::{Edit, at, calm, change, exactly, hourly, scene, window};
 use sl_core::{
-    Between, Chance, Input, NearForecast, Patch, Say, Sunshine, SunshineHour,
+    Between, Chance, Input, NearForecast, Patch, Say, Spread, Sunshine, SunshineHour,
     scan::{PatchPoint, StandingOn, Survey},
     time::HOUR,
 };
@@ -256,9 +256,42 @@ fn a_high_sun_keeps_the_glass_as_warm_as_the_air() {
 }
 
 #[test]
-fn a_mild_night_still_gets_its_number() {
-    let answer = windscreen(&calm(at(EVENING)), None);
-    assert_eq!(answer.say, Some(maybe(5)), "there is no all-clear");
+fn a_night_too_warm_for_ice_is_not_asked_about() {
+    let night = |p10: f32| {
+        let mut near = calm(at(EVENING));
+        change(&mut near, 0..24, |h| h.temp_c = Some(Spread { p10, ..exactly(12.0).unwrap() }));
+        near
+    };
+    assert_eq!(windscreen(&night(8.0), None).say, Some(maybe(5)), "there is no all-clear");
+    let mut warm = night(8.1);
+    let answer = windscreen(&warm, Some(&patch(&[0.25, 0.5])));
+    assert_eq!((answer.say, answer.window, answer.used_patch), (None, None, false));
+    assert_eq!(answer.missing, [], "nothing is missing: that would be shown");
+    change(&mut warm, 0..24, |h| (h.wind_ms, h.rain) = (None, None));
+    assert_eq!(windscreen(&warm, None).missing, [], "nor is what it did not need");
+
+    change(&mut warm, 5..6, |h| h.temp_c = exactly(7.0));
+    assert_eq!(windscreen(&warm, None).missing, [Input::Wind], "it is cold enough at 2am");
+    let mut unknown = night(12.0);
+    change(&mut unknown, 8..9, |h| h.temp_c = None);
+    assert_eq!(
+        windscreen(&unknown, None).missing,
+        [Input::Temperature],
+        "nobody knows how warm it is at 5am"
+    );
+}
+
+#[test]
+fn a_cold_car_park_in_april_gets_its_answer() {
+    let evening = "2026-04-14T20:00:00Z";
+    let mut near = calm(at(evening));
+    change(&mut near, 0..24, |h| {
+        (h.temp_c, h.humidity, h.wind_ms) = (exactly(5.0), exactly(0.8), exactly(1.0));
+        (h.cloud, h.low_cloud) = (exactly(0.0), exactly(0.0));
+    });
+    // By the same Python version the glass is at 0.77 °C at 5am, and 29% likely to freeze.
+    let say = Say::WindscreenMaybe { morning: at("2026-04-15T04:00:00Z"), chance: pct(30) };
+    assert_eq!(ask(evening, &near, None, None).remove(1).say, Some(say));
 }
 
 #[test]
@@ -296,7 +329,7 @@ fn a_guess_that_it_rained_before_now_is_named() {
     let cold = ask(3.0);
     assert!(matches!(cold.say, Some(Say::WindscreenIcy { .. })));
     assert_eq!(cold.missing, [Input::Rain]);
-    assert_eq!(ask(12.0).missing, [], "it makes no difference");
+    assert_eq!(ask(8.0).missing, [], "it makes no difference");
 }
 
 #[test]

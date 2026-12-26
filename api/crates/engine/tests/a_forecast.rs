@@ -637,7 +637,7 @@ fn what_makes_it_worth_less_stands_beside_it() {
         Say::Uncalibrated,
         Say::WarningsUnchecked,
     ];
-    let brief = brief_at(NOON, &near, &warnings(WarningStatus::NotConfigured, None));
+    let brief = brief_at(NOON, &near, &warnings(WarningStatus::Stale, None));
     assert_eq!(brief.beside[..5], expected);
 
     near.oldest_at = at(NOON).plus(-12 * HOUR);
@@ -647,6 +647,20 @@ fn what_makes_it_worth_less_stands_beside_it() {
     near.issued_at = at(NOON).plus(-6 * HOUR - 1);
     let brief = brief_at(NOON, &near, &no_warnings(at(NOON)));
     assert!(brief.beside.contains(&Say::OldForecast { hours: 12 }), "nothing new came for 6 hours");
+}
+
+#[test]
+fn having_no_warnings_source_is_not_a_check_that_failed() {
+    let nobody_to_ask = Say::NoWarningsSource { issuer: "Testland Weather".into() };
+    let said = |status, checked_at| {
+        let brief = brief_at(NOON, &calm(at(NOON)), &warnings(status, checked_at));
+        (brief.beside.contains(&nobody_to_ask), brief.beside.contains(&Say::WarningsUnchecked))
+    };
+    assert_eq!(said(WarningStatus::NotConfigured, None), (true, false));
+    for checked_at in [None, Some(at(NOON))] {
+        assert_eq!(said(WarningStatus::Stale, checked_at), (false, true), "{checked_at:?}");
+    }
+    assert_eq!(said(WarningStatus::Clear, Some(at(NOON))), (false, false));
 }
 
 #[test]

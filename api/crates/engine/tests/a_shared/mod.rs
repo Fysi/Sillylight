@@ -96,6 +96,7 @@ pub fn warnings(status: WarningStatus, checked_at: Option<UnixTime>) -> Warnings
         status,
         checked_at,
         url: "https://example.org/warnings".into(),
+        issuer: "Testland Weather".into(),
         active: Vec::new(),
         active_until: None,
         sources: Vec::new(),

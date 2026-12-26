@@ -181,6 +181,9 @@ Uncalibrated
 WarningsUnchecked
   We could not check for official weather warnings, so please look for yourself.
 
+NoWarningsSource
+  We do not have the official Met Office weather warnings, so please check those as well.
+
 WashingOut
   Washing hung out from 10:20am to 1:05pm today should dry in about 3 hours.
     + The weather has offered to help, which is suspicious.
