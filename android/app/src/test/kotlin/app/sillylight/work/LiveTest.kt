@@ -272,6 +272,16 @@ class LiveTest {
         assertNext(Fixtures.NOW + 30.minutes)
     }
 
+    @Test fun `sent away while the list on the phone cannot be read, it does not come back with the next one`() {
+        live(barbecue)
+        container.replies.clear()
+        send(shown.deleteIntent)
+        until("the end of it") { onShow == null }
+        runBlocking { container.watch.look() }
+        look()
+        assertNull(onShow)
+    }
+
     @Test fun `stopping to watch takes it away, even if the new list does not come`() {
         live(barbecue)
         app.fixtures.instead["GET /v1/moments"] = "broken"

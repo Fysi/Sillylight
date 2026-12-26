@@ -170,11 +170,10 @@ class MomentWatch(
         }
     }
 
-    /** They sent it away. A moment that is no longer in the list has nothing to remember. */
+    /** They sent it away. That is kept even if the list cannot be read now, and `follow` forgets it with the moment. */
     suspend fun stopLive(id: String) = oneAtATime.withLock {
-        val moments = copyOfList()
-        if (moments.any { it.id == id }) change { it.with(id, (it.moments[id] ?: Followed()).copy(liveStopped = true)) }
-        showLive(moments)
+        change { it.with(id, (it.moments[id] ?: Followed()).copy(liveStopped = true)) }
+        showLive(copyOfList())
     }
 
     suspend fun answeredAboutNews() = oneAtATime.withLock {
