@@ -68,14 +68,14 @@ Three states, chosen for the whole screen:
 
 Close is half as likely as a limit that is met: 1 in 20 where the limit counts from 1 in 10, 15% for ice. Any fog, less than 1,000 m, is close too, because the forecast says little about how thick it gets. So is a 1 in 10 chance that it feels like 26°C, because a heatwave hurts people below our limit of 30. Otherwise the margin is as wide as the forecast is unsure. A day's rain is one number for the whole 24 hours. After 12 hours, not meeting the limit is enough: a 20% chance that the ground freezes at 4am does not stop a joke about the washing at 1pm.
 
-Before, the margin was fixed amounts, such as 38 mph where the limit is 45, for all 24 hours. That silenced jokes on days that were only breezy. The share of the time, on the forecast of 25 December 2026 for four windy days, every three hours:
+Before, the margin was fixed amounts, such as 38 mph where the limit is 45, for all 24 hours. That silenced jokes on days that were windy but short of the limit. The share of the time, on the forecast of 25 December 2026 for four windy days, every three hours:
 
 | | `Hazard` | `Plain`, before and now | `Witty`, before and now |
 |---|---|---|---|
 | 1,114 sites all over the UK | 46% | 32%, 11% | 22%, 43% |
 | The 30 largest towns | 20% | 39%, 12% | 41%, 68% |
 
-Wind alone was behind 59% of the `Plain` ones, wind together with a wet day 15%, and ice alone 1%.
+Before, wind alone was behind 59% of the `Plain` ones, wind together with a wet day 15%, and ice alone 1%. Now 7% of the `Witty` ones have an hour in the next 24 where gusts of 38 mph or more are likelier than not. Before, none had.
 
 `official_first` says when the way to the official warnings goes above everything, the headline included: a warning is in force, something severe is in the next 24 hours, or too much is missing to rule that out. Severe is a 1 in 10 chance of gusts of 60 mph, of 20 mm of rain in an hour or 50 in a day, of fog under 50 m, or of a day that feels like 35°C or −15°C; or a 50% chance of snow or 30% of lightning. Ice alone never is. These limits are our own. On four windy December days, places below 300 m were at `Hazard` 47% of the time and at `official_first` 3%. On any other `Hazard` the link stands right under the headline.
 

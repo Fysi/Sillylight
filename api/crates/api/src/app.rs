@@ -26,8 +26,10 @@ pub struct Limits {
     /// New ones. Each is looked at up to 8 times a day, in the queue that also brings the forecast, and a look reads
     /// every place that is watched in the same hours. With 1,000 on one whole day that is 69 reads from R2 and, measured
     /// in wasm, 0.6 s of CPU time. So all of them need 1.3 hours of it a day, where the queue's two workers have 48,
-    /// and 20 cents. With 2,000, the 25 looks of one job would reach the 30 s that a job may use. The 1,000 people a day
-    /// of `docs/running.md` can add one each.
+    /// and 20 cents. The 1,000 people a day of `docs/running.md` can add one each.
+    ///
+    /// It slows growth and is no ceiling: moments made on different days can be for the same bank holiday. With 2,000
+    /// places on one day, the 25 looks of a job would reach the 30 s that it may use.
     pub moments_per_day: f64,
 }
 
