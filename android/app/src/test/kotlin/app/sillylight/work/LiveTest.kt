@@ -272,6 +272,15 @@ class LiveTest {
         assertNext(Fixtures.NOW + 30.minutes)
     }
 
+    @Test fun `without a connection the dot still moves on, and the joke goes when it is old`() {
+        live(barbecue)
+        app.fixtures.brokenWith = 503
+        val key = container.api.forecast(barbecue.cell).key
+        container.replies.save(key, app.fixtures.reply("forecast"), Fixtures.NOW - 70.minutes)
+        WorkManagerTestInitHelper.getTestDriver(app)!!.setInitialDelayMet(work!!.id)
+        until("the new drawing") { shown.text == "Dry until about 5pm, then rain." }
+    }
+
     @Test fun `sent away while the list on the phone cannot be read, it does not come back with the next one`() {
         live(barbecue)
         container.replies.clear()

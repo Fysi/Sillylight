@@ -42,8 +42,12 @@ internal class Timetable(private val context: Context, private val clock: Clock)
     /** Null when nothing is waiting. It needs no connection, because the phone already has the news. */
     fun tellAt(at: Instant?) = once<TellWorker>(TELL, at, Constraints.NONE)
 
-    /** Null when no moment will be on. The worker that is running calls this last, because it may stop it. */
-    fun liveAt(at: Instant?) = once<LiveWorker>(LIVE, at, Constraints(requiredNetworkType = NetworkType.CONNECTED))
+    /**
+     * Null when no moment will be on. The worker that is running calls this last, because it may stop it. One that is on
+     * show is drawn again without a connection too, or its dot would stand still while the hours pass.
+     */
+    fun liveAt(at: Instant?, onlyConnected: Boolean) =
+        once<LiveWorker>(LIVE, at, if (onlyConnected) Constraints(requiredNetworkType = NetworkType.CONNECTED) else Constraints.NONE)
 
     private inline fun <reified W : CoroutineWorker> once(name: String, at: Instant?, constraints: Constraints) {
         if (at == null) {
@@ -57,7 +61,7 @@ internal class Timetable(private val context: Context, private val clock: Clock)
     fun clear() {
         lookAt(null)
         tellAt(null)
-        liveAt(null)
+        liveAt(null, onlyConnected = true)
         work.pruneWork()
     }
 

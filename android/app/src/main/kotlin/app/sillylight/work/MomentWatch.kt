@@ -234,6 +234,7 @@ class MomentWatch(
         timetable.liveAt(
             if (moment == null) nextLive(moments, following.value, now)
             else maxOf(notBefore, copy?.let { minOf(it.at + LIVE_LOOK, it.value.validUntil) } ?: now),
+            onlyConnected = says == null,
         )
     }
 
