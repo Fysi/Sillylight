@@ -27,7 +27,14 @@ data class DayStrip(
     val wettest: OutlookPart? = null,
 ) {
     /** Part of a strip. Null means not known. */
-    data class Slot(val from: Instant, val to: Instant, val rainPct: Int?, val cloud: Double?)
+    data class Slot(val from: Instant, val to: Instant, val rainPct: Int?, val cloud: Double?, val snowPct: Int? = null)
+
+    /** When rain is likeliest, or snow if that is all there is to say. Null when it never is likely. */
+    val likeliest: Slot?
+        get() {
+            fun Slot.chance() = (if (rains) rainPct else snowPct) ?: 0
+            return slots.maxByOrNull { it.chance() }?.takeIf { it.chance() >= 30 }
+        }
 }
 
 /** What is left of today, and the days after it that the forecast has numbers for. */
@@ -38,7 +45,7 @@ fun Forecast.strips(now: Instant): List<DayStrip> = daysFrom(now)
         val snow = day.snowPct?.takeIf(::isNews)
         DayStrip(
             day.date, day.from, day.to, day.lowC, day.highC, day.rainPct,
-            hours.map { DayStrip.Slot(it.at, it.at + 1.hours, it.rainPct, it.cloudPct?.p50?.div(100.0)) },
+            hours.map { DayStrip.Slot(it.at, it.at + 1.hours, it.rainPct, it.cloudPct?.p50?.div(100.0), it.snowPct) },
             snow, rains = snow == null || day.rainPct != null && (4 * snow < 3 * day.rainPct || hours.any { it.mayRain }),
         )
     }
