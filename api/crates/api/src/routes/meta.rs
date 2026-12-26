@@ -47,7 +47,8 @@ pub(crate) struct FailureCount {
 /// The pauses between them double from a minute, so a sixth failure in a row comes after half an hour at the earliest.
 const MAX_OUTLOOK_FAILURES: u32 = 5;
 /// What is not done is planned again, at the latest three hours later, so a job that can never work dies in at least 8
-/// hours of a day. An outage of the Met Office kills jobs too, and shows in the inputs once it has lasted this long.
+/// hours of a day. Only the daily tidying does not. An outage of the Met Office kills jobs too, and shows in the inputs
+/// once it has lasted this long.
 const MAX_DEAD_HOURS: u32 = 6;
 
 /// Whether everything that feeds the forecasts is arriving. For uptime monitors.

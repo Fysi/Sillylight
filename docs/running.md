@@ -110,7 +110,7 @@ It watches five inputs, each with the age it may reach:
 It also counts two kinds of failure, which are fine up to a limit:
 
 - `outlook.failures_in_a_row`, 5: requests to Open-Meteo. The pause after each one is twice as long as the last, so a sixth takes at least half an hour. One answer sets it back to 0, and so does a day in which nobody asks. Being told to wait because of a limit does not count.
-- `jobs.dead_hours`, 6: hours of the last day in which a job was given up, however many. Whatever is not done is planned again, at the latest three hours later. So a job that can never work reaches 7 within a day, and an outage of a few hours does not.
+- `jobs.dead_hours`, 6: hours of the last day in which a job was given up, however many. Nearly everything that is not done is planned again, at the latest three hours later. So a job that can never work reaches 7 within a day, and an outage of a few hours does not. The daily `tidy`, which deletes old moments, reports and installs, is planned once a day and never gets there.
 
 | It says | What it means | What people see | What to do |
 |---|---|---|---|
@@ -118,7 +118,7 @@ It also counts two kinds of failure, which are fine up to a limit:
 | `degraded`, all five inputs late | The cron or the queue stands still | The last forecast with its age, for up to 12 hours. Then the rough one | Is delivery paused? A spending limit reached? Tail the jobs Worker for ten minutes: `fault` with `plan.*` or `cron` is ours |
 | `degraded`, only the radar late | The Met Office is not publishing radar | No "raining now" | Wait. It heals by itself |
 | `degraded`, only the stations late | Their files are late or changed | Receipts wait for a day. Then the radar speaks for the place, or nothing does | Tail the jobs Worker for `gb.truth`. `unreadable` means that the file format changed |
-| `degraded`, one or more of the forecast's late | Its files are late or changed. If the others are on time, only half of each run is loaded | The last values with their age, for up to 12 hours. Then the forecast without gusts, or without temperature or rain the rough one | Tail for `gb.spot`. `status` or `no answer` heals by itself. `unreadable` for some hours means that the file format changed |
+| `degraded`, one or more of the forecast's late | Its files are late or changed. If the others are on time, only half of each run is loaded | The last values with their age, for up to 12 hours. Then, without temperature or rain, the rough one. Without gusts, no jokes and the official warnings on top, because nobody can rule out a storm | Tail for `gb.spot`. `status` or `no answer` heals by itself. `unreadable` for some hours means that the file format changed |
 | `degraded`, too many `outlook.failures_in_a_row` | Open-Meteo is down, or answers in a way that we cannot use | The last outlook with its age, or none at a new place | Tail both Workers for `outlook`. `status 5..`, `no answer` or `could not connect` heals by itself. `unreadable`, `implausible` or another status means that the answer changed |
 | `degraded`, too many `jobs.dead_hours` | One kind of job fails again and again | Depends on the job | The query above says which kind. Tail the jobs Worker for its name to see why |
 | `updated_at` is null | It has never arrived | The rough forecast | Normal for the first minutes |
@@ -130,7 +130,7 @@ npx wrangler d1 execute DB --remote --env staging --config wrangler.jobs.jsonc \
   --command "DELETE FROM states WHERE key LIKE 'jobs.dead_hour.%'"
 ```
 
-It does **not** watch the other parameters, the laser scan or a job that is given up now and then. Look at the query above and at the `fault` lines once a week.
+It does **not** watch the other parameters, the laser scan, the daily `tidy` or a job that is given up now and then. Look at the query above and at the `fault` lines once a week.
 
 ## Is it getting slower?
 
