@@ -3,7 +3,8 @@ the outlook goes on for two weeks. Receipts say how our forecasts turned out. Pa
 garden, worked out from laser scans. Moments watch a time that matters to you. `/v1/regions` lists where all this
 works.
 
-There is no address yet: it comes with the first deploy.
+For trying it out: `https://sillylight-weather-api-staging.theashtons.workers.dev`. This is a staging server. It can
+change or be empty without notice, and its address will not last.
 
 **Chances** are percentages from 5 to 95 in steps of 5. Nothing is ever certain or impossible, and finer steps would
 claim more than a forecast knows. A 5 can mean next to nothing.

@@ -18,7 +18,7 @@ plugins {
  *     -PsillylightApi=fixtures                no server: the invented replies in android/fixtures (debug builds only)
  */
 val apiUrl = providers.gradleProperty("sillylightApi")
-    .getOrElse("https://sillylight-weather-staging.invalid") // Until staging exists. `.invalid` never belongs to anyone.
+    .getOrElse("https://sillylight-weather-api-staging.theashtons.workers.dev")
 
 android {
     namespace = "app.sillylight"

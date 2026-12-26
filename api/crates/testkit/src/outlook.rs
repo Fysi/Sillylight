@@ -11,9 +11,12 @@ pub fn weathernext_source() -> Source {
 }
 
 /// Two weeks of mild, mostly dry days and twelve ensemble members, nine of them dry. Nothing is fetched.
+#[derive(Default)]
 pub struct TestOutlook {
     /// Answers with an error, as when nothing was ever stored and the source is down.
     pub down: bool,
+    /// Somebody else is fetching the raw model for the same place.
+    pub near_busy: bool,
 }
 
 #[async_trait]
@@ -58,6 +61,9 @@ impl OutlookSource for TestOutlook {
     async fn near(&self, _: &Ports, _: Cell, now: UnixTime) -> Result<NearForecast> {
         if self.down {
             return Err(Error::upstream("test", sl_core::Fault::Timeout));
+        }
+        if self.near_busy {
+            return Err(Error::Busy { retry_after_secs: 3 });
         }
         Ok(NearForecast { calibrated: false, ..mild_forecast(now) })
     }

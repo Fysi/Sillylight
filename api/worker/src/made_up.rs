@@ -24,7 +24,7 @@ pub fn add(parts: &mut Parts) {
     parts.regions.push(Box::new(Testland { scan, ..Testland::default() }));
     parts.regions.push(Box::new(Probe));
     parts.books.push(Box::new(TestlandWords));
-    parts.outlook = Box::new(TestOutlook { down: false });
+    parts.outlook = Box::new(TestOutlook::default());
 }
 
 pub async fn probe<B>(app: &App, request: Request<B>) -> Response<Body>

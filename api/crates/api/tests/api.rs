@@ -32,7 +32,7 @@ impl Api {
     }
 
     fn with(region: Testland) -> Self {
-        Self::made_of(region, TestOutlook { down: false }, Limits::default())
+        Self::made_of(region, TestOutlook::default(), Limits::default())
     }
 
     fn made_of(region: Testland, outlook: TestOutlook, limits: Limits) -> Self {
@@ -154,7 +154,11 @@ async fn jobs_that_die_hour_after_hour_are_unhealthy() {
 
 #[tokio::test]
 async fn an_outlook_that_keeps_failing_is_unhealthy() {
-    let api = Api::made_of(Testland::default(), TestOutlook { down: true }, Limits::default());
+    let api = Api::made_of(
+        Testland::default(),
+        TestOutlook { down: true, ..TestOutlook::default() },
+        Limits::default(),
+    );
     let health = api.get("/healthz").await;
     assert_eq!(health.json["failures"][0], failures("outlook.failures_in_a_row", 6, 5, true));
     assert_eq!(
@@ -271,7 +275,11 @@ async fn an_unknown_field_or_value_is_not_repeated() {
 
 #[tokio::test]
 async fn the_outlook_can_fail_without_taking_the_answers_with_it() {
-    let api = Api::made_of(Testland::default(), TestOutlook { down: true }, Limits::default());
+    let api = Api::made_of(
+        Testland::default(),
+        TestOutlook { down: true, ..TestOutlook::default() },
+        Limits::default(),
+    );
     assert_eq!(api.get(&format!("/v1/outlook?{HERE}")).await.status, StatusCode::BAD_GATEWAY);
     assert_eq!(api.get(&format!("/v1/answers?{HERE}")).await.status, StatusCode::OK);
     assert_eq!(api.world.state().faults[0].0, "outlook");
@@ -285,9 +293,26 @@ async fn a_raw_model_stands_in_for_the_forecast_and_says_so() {
         assert_eq!((reply.status, &reply.json["calibrated"]), (StatusCode::OK, &json!(false)), "{path}");
     }
     let region = Testland { forecast_down: true, ..Testland::default() };
-    let api = Api::made_of(region, TestOutlook { down: true }, Limits::default());
+    let api = Api::made_of(region, TestOutlook { down: true, ..TestOutlook::default() }, Limits::default());
     let nothing = api.get(&format!("/v1/forecast?{HERE}")).await;
     assert!(nothing.status.is_server_error(), "no forecast is an error, never an empty one");
+}
+
+/// A screen asks for several things at once, and at a new place only the first of them fetches the raw model.
+#[tokio::test]
+async fn waiting_for_the_stand_in_says_how_long() {
+    let region = Testland { forecast_down: true, ..Testland::default() };
+    let outlook = TestOutlook { near_busy: true, ..TestOutlook::default() };
+    let api = Api::made_of(region, outlook, Limits::default());
+    for path in ["forecast", "answers"] {
+        let reply = api.get(&format!("/v1/{path}?{HERE}")).await;
+        assert_eq!(
+            (reply.status, &reply.json["code"]),
+            (StatusCode::SERVICE_UNAVAILABLE, &json!("try_again")),
+            "{path}"
+        );
+        assert_eq!(reply.headers[header::RETRY_AFTER], "3");
+    }
 }
 
 /// Testland is dry for the next six hours, so its own headline would be a comfort.
@@ -355,7 +380,7 @@ async fn a_busy_client_is_slowed_down() {
 #[tokio::test]
 async fn moments_belong_to_one_install() {
     let limits = Limits { moments_per_install: 1, ..Limits::default() };
-    let api = Api::made_of(Testland::default(), TestOutlook { down: false }, limits);
+    let api = Api::made_of(Testland::default(), TestOutlook::default(), limits);
     let (mine, theirs) = (api.install().await, api.install().await);
     let made = api.watch(&mine).await;
     assert_eq!(made.status, StatusCode::CREATED, "{}", made.json);
@@ -392,7 +417,7 @@ async fn moments_belong_to_one_install() {
 #[tokio::test]
 async fn new_moments_share_a_daily_allowance() {
     let limits = Limits { moments_per_install: 1, moments_per_day: 1.0, ..Limits::default() };
-    let api = Api::made_of(Testland::default(), TestOutlook { down: false }, limits);
+    let api = Api::made_of(Testland::default(), TestOutlook::default(), limits);
     let (mine, theirs) = (api.install().await, api.install().await);
     assert_eq!(api.watch(&mine).await.status, StatusCode::CREATED);
     assert_eq!(api.watch(&mine).await.status, StatusCode::OK, "it is already watched");
@@ -459,7 +484,7 @@ async fn a_notice_keeps_its_own_facts() {
 #[tokio::test]
 async fn reports_have_a_daily_limit_that_dies_with_the_install() {
     let limits = Limits { reports_per_install_per_day: 2, ..Limits::default() };
-    let api = Api::made_of(Testland::default(), TestOutlook { down: false }, limits);
+    let api = Api::made_of(Testland::default(), TestOutlook::default(), limits);
     let token = api.install().await;
     let body =
         json!({"cell": {"lat": 42.5, "lon": -35.5}, "kind": "washing_dried", "at": "2026-12-25T11:50:00Z"});
@@ -544,7 +569,7 @@ async fn waiting_for_a_scan_costs_nothing() {
     let scan = TestScan { not_ready_for: 5.into() };
     let limits = Limits { patches_per_day: 1.0, ..Limits::default() };
     let region = Testland { scan: Some(scan), ..Testland::default() };
-    let api = Api::made_of(region, TestOutlook { down: false }, limits);
+    let api = Api::made_of(region, TestOutlook::default(), limits);
     for _ in 0..5 {
         let reply = api.post("/v1/patches", pin()).await;
         assert_eq!((reply.status, &reply.json["status"]), (StatusCode::ACCEPTED, &json!("preparing")));
@@ -652,7 +677,7 @@ fn every_enum_value_and_every_number_has_a_meaning() {
 async fn a_wait_is_documented_where_it_happens() {
     let limits = Limits { patches_per_day: 0.0, installs_per_day: 0.0, ..Limits::default() };
     let region = Testland { scan: Some(TestScan::default()), ..Testland::default() };
-    let api = Api::made_of(region, TestOutlook { down: false }, limits);
+    let api = Api::made_of(region, TestOutlook::default(), limits);
     let doc = api.get("/openapi.json").await.json;
     let mut over_budget = Vec::new();
     for (path, item) in doc["paths"].as_object().unwrap() {

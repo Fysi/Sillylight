@@ -1,7 +1,7 @@
 //! Fetching for handlers and jobs, with one part failing at a time.
 
 use crate::{App, dto::Asked};
-use sl_core::{Cell, Mood, NearForecast, Region, Result, UnixTime, Warnings};
+use sl_core::{Cell, Error, Mood, NearForecast, Region, Result, UnixTime, Warnings};
 use sl_engine::voice;
 
 /// Something the response can do without. The failure is counted and the response says what is missing.
@@ -22,7 +22,11 @@ pub(crate) async fn near_forecast(
     };
     app.ports.telemetry.fault("forecast", &error);
     let raw = app.outlook.near(&app.ports, cell, now).await;
-    // The first error says more: the raw model is only the stand-in.
+    // The first error says more, because the raw model is only the stand-in. But it cannot say how soon there will be one.
+    let error = match raw {
+        Err(Error::Busy { retry_after_secs }) => Error::Busy { retry_after_secs },
+        _ => error,
+    };
     optional(app, "forecast.raw", raw).ok_or(error)
 }
 

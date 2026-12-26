@@ -11,7 +11,7 @@ A UK weather API and Android app that says how sure it is, marks its own homewor
 - **Moments.** Pick an afternoon that matters. From two weeks out you see 133 versions of it, side by side, from three forecast models. As the day gets closer they start to agree.
 - **Receipts.** What we said the evening before, against what a rain gauge or the radar measured. The worst miss is at the top.
 
-**State:** the API and the app are built and tested, and nothing is deployed yet. There are no official weather warnings in it until it has a Met Office key, and it says so.
+**State:** the API runs on a staging server, `https://sillylight-weather-api-staging.theashtons.workers.dev`, and the app uses it. Neither is released. There are no official weather warnings in it until it has a Met Office key, and it says so.
 
 ## Run it
 
