@@ -167,9 +167,11 @@ private fun Beginnings(place: Place?, onLookAround: (Pin, Float?) -> Unit, onSea
             Text(stringResource(R.string.patch_no_button), Modifier.padding(8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
         } else {
             val look = {
-                looking = true
-                located = null
-                locate()
+                if (!looking) { // A double tap.
+                    looking = true
+                    located = null
+                    locate()
+                }
             }
             val words = stringResource(R.string.patch_locate)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) Big(words, R.drawable.ic_patch_locate, onClick = look)

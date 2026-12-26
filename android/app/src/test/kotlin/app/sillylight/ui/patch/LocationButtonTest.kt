@@ -112,6 +112,15 @@ class LocationButtonTest {
         assertEquals(listOf("$OBSERVATORY 6.0"), heard)
     }
 
+    @Test fun `two quick taps look once`() {
+        open()
+        compose.waitForIdle()
+        shadowOf(app).grantPermissions(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION)
+        compose.runOnUiThread { repeat(2) { android.app.onPermissionResult(true) } }
+        compose.waitForIdle()
+        assertEquals(1, shadowOf(manager).getLocationRequests(LocationManager.GPS_PROVIDER).size)
+    }
+
     @Test fun `refused, with no settings to send anybody to`() {
         open()
         answer(allowed = false)
