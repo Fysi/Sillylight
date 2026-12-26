@@ -39,7 +39,7 @@ Rules the engine enforces:
 
 1. A `ShareAlike` value and a `WeatherNext` value are never combined into one number. They may sit side by side, each with its own credit.
 2. BPF is already calibrated. It is never blended or smoothed, only capped and rounded for display.
-3. WeatherNext 3 appears only in the outlook, only when at least two other systems cover the period, and with at most a third of the weight. The outlook is day parts, whole-degree ranges and chances in 5% steps. No response gives a weight or a value for one model at a future time. The code is public, so a reader can work out that every system counts the same. The rounding and the small share are what keep a WeatherNext 3 value from being read back out.
+3. WeatherNext 3 appears only in the outlook, only when at least two other systems cover the period, and with at most a third of the weight. The outlook is day parts, whole-degree ranges and chances in 5% steps. No response gives a weight or a value for one model at a future time. The code is public, so a reader can work out that every system counts the same. The rounding and the small share are what keep a WeatherNext 3 value from being read back out. That only holds for one blend. Anybody can get the open runs, so a second average with the same WeatherNext 3 run would narrow it down. So a square keeps the open runs that a WeatherNext 3 run was first blended with until its next run comes. Twice a day that leaves the blend one open run behind, for about four and a half hours. If no new WeatherNext 3 run comes, the blend goes once it is more than a day behind. Answers without WeatherNext 3 always have the newest open runs.
 4. Raw WeatherNext 3 values are kept apart, tagged by run, and can be purged. `WN3_ENABLED=false` removes it from everything.
 5. WeatherNext 3 is left out for requests from the countries Google's terms exclude.
 6. Every data response carries `sources[]`: provider, licence, licence URL, credit line and whether we changed the data.
@@ -126,7 +126,7 @@ A new country is one `region-xx` crate, and a locale crate if nobody here speaks
 
 **Forecast.** One sentence on what will happen, how sure we are and how wide the timing is, with the record for similar calls one tap away. The hourly table is lower down. If the home screen could be mistaken for the Met Office app, it has failed.
 
-**Receipts.** Forecasts issued the evening before, against what fell. The first fortnight is replayed from archived forecasts, labelled as such and kept separate from live scores. Worst recent miss first. Counts only below 30 independent days. Always name the source and its distance.
+**Receipts.** Forecasts issued the evening before, against what fell. The first fortnight is replayed from archived forecasts, labelled as such and kept separate from live scores. Worst recent miss first. Counts only below 30 independent days. Always name the source and its distance. The forecast's chances of rain are of 0.2 mm, so name the amount when a receipt's is not. Beside the score, say how many firm calls nobody could judge.
 
 **Patch.** The exact pin goes to the server in a request body, is used to answer that request and is not kept. The phone sends it again for each new try. The server returns the finished patch and forgets it. The phone stores it and sends it back when it wants patch-aware answers. A patch is an area about 5 m across, not a point, because moving 2 m can change the answer completely. It gives:
 - a relief picture and a height grid, so the phone can draw moving shade

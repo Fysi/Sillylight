@@ -2,7 +2,7 @@
 #![allow(dead_code, reason = "each test file uses its own part")]
 
 use sl_core::{
-    Between, Chance, Input, LocalClock, Mood, Phrasebook, Say, UnixTime, say::Context, time::HOUR,
+    Between, Chance, Input, LocalClock, Mood, Phrasebook, RainEvent, Say, UnixTime, say::Context, time::HOUR,
 };
 use sl_locale_en_gb::EnGb;
 
@@ -84,6 +84,9 @@ pub struct Material {
 
 pub fn one_of_each(m: &Material) -> Vec<Say> {
     let Material { t, b, c, d, n, of, x, y, low, high, pct, yes, input } = *m;
+    let rain = RainEvent { min_mm_e2: pct.into(), period_h: 12 };
+    // A place has receipts for 15 days at most.
+    let undecided = n % 16;
     vec![
         Say::Dry { until: t },
         Say::RainLikely { starts: b, chance: c },
@@ -130,9 +133,9 @@ pub fn one_of_each(m: &Material) -> Vec<Say> {
         Say::MomentFinal { dry: c },
         Say::MomentChance { dry: c },
         Say::MomentCollecting,
-        Say::Score { right: n, of },
-        Say::TooEarlyToScore { right: n, of },
-        Say::WorstMiss { day: t, chance: c, rained: yes, replayed: n % 2 == 1 },
+        Say::Score { right: n, of, undecided },
+        Say::TooEarlyToScore { right: n, of, undecided },
+        Say::WorstMiss { day: t, chance: c, event: rain, rained: yes, replayed: n % 2 == 1 },
         Say::NoMisses { days: n },
         Say::SunToday { window: b },
         Say::NoSunOn { day: t },

@@ -1,7 +1,11 @@
 use crate::fake::{Fake, INVENTED, Kind, RECORDED, greenwich, open_meteo};
 use sl_core::{
-    Cell, Fault, Job, LicenceClass, Outlook, OutlookSource, UnixTime,
-    time::{DAY, HOUR},
+    Cell, Fault, Job, LicenceClass, Outlook, OutlookPart, OutlookSource, UnixTime,
+    time::{DAY, HOUR, MINUTE},
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::atomic::{AtomicU32, Ordering::Relaxed},
 };
 
 async fn ask(fake: &Fake, weathernext: bool, country: Option<&str>) -> Outlook {
@@ -91,6 +95,130 @@ async fn a_late_run_of_it_is_left_out() {
     let fake = Fake::at(RECORDED);
     fake.service().late.insert("google_weathernext3_ensemble_mean", 30);
     assert!(!ask(&fake, true, Some("GB")).await.includes_weathernext);
+}
+
+/// Makes every answer about temperature and rain another one than the last, as real runs are.
+fn every_open_run_differs(fake: &Fake) {
+    let (means, rain) = (AtomicU32::new(0), AtomicU32::new(0));
+    let warmer = |name: &str| name.starts_with("temperature_2m_") && !name.contains("spread");
+    fake.edit(Kind::Means, move |body| {
+        let nth = f64::from(means.fetch_add(1, Relaxed));
+        add(body, warmer, |celsius| celsius + 2.0 * nth);
+    });
+    fake.edit(Kind::Rain, move |body| {
+        let nth = f64::from(rain.fetch_add(1, Relaxed));
+        add(body, |name| name.starts_with("precipitation"), |mm| mm + 0.2 * nth);
+    });
+}
+
+fn add(body: &mut serde_json::Value, which: fn(&str) -> bool, change: impl Fn(f64) -> f64) {
+    for (_, column) in body["hourly"].as_object_mut().unwrap().iter_mut().filter(|(name, _)| which(name)) {
+        for value in column.as_array_mut().unwrap() {
+            *value = value.as_f64().map(&change).into();
+        }
+    }
+}
+
+/// Lets two days pass in steps of half an hour, with a refresh in each. Shows what callers in the UK and in Japan get.
+async fn watch_two_days(fake: &Fake, mut look: impl FnMut(Outlook, Outlook)) {
+    for _ in 0..2 * 48 {
+        let _ = open_meteo(true).refresh(&fake.ports(), greenwich(), fake.now()).await;
+        look(ask(fake, true, Some("GB")).await, ask(fake, true, Some("JP")).await);
+        fake.advance(30 * MINUTE);
+    }
+}
+
+/// Anybody can get the open runs. So a second average beside the same run of WeatherNext 3 would narrow down what
+/// that run says, and a third one more.
+#[tokio::test]
+async fn each_run_of_it_is_blended_with_one_set_of_open_runs() {
+    let (fake, open_only) = (Fake::at(RECORDED), Fake::at(RECORDED));
+    every_open_run_differs(&fake);
+    every_open_run_differs(&open_only);
+    let day = RECORDED.day_floor().plus(5 * DAY);
+    // What was published about that day, by how many runs of WeatherNext 3 there had been.
+    let mut published: BTreeMap<usize, Vec<(UnixTime, OutlookPart)>> = BTreeMap::new();
+    let mut open = Vec::new();
+    watch_two_days(&fake, |with, without| {
+        assert!(with.includes_weathernext && !without.includes_weathernext);
+        // Above 30 hours the engine calls an outlook old and compares nothing with it.
+        assert!(fake.now().since(with.issued_at) <= 28 * HOUR);
+        let about_the_day = with.parts.into_iter().filter(|p| p.window.from >= day).take(4);
+        let blends = published.entry(fake.service().count(Kind::WeatherNext)).or_insert_with(|| {
+            assert_eq!(
+                with.issued_at, without.issued_at,
+                "a new run is blended with the newest of the others"
+            );
+            Vec::new()
+        });
+        for blend in about_the_day.map(|part| (with.issued_at, part)) {
+            if !blends.contains(&blend) {
+                blends.push(blend);
+            }
+        }
+        open.push(without);
+    })
+    .await;
+    let runs = [Kind::WeatherNext, Kind::Means, Kind::Rain].map(|kind| fake.service().count(kind));
+    assert_eq!(
+        (published.len(), runs),
+        (9, [9, 5, 5]),
+        "one now, then four a day of it and two of the others"
+    );
+    for (nth, blends) in &published {
+        assert_eq!(blends.len(), 4, "run {nth}: one blend for each part of the day, and not {blends:?}");
+    }
+
+    // Whoever may not have it gets each open run as soon as it is there.
+    let mut seen = open.into_iter();
+    for _ in 0..2 * 48 {
+        let _ = open_meteo(false).refresh(&open_only.ports(), greenwich(), open_only.now()).await;
+        assert_eq!(seen.next().unwrap(), ask(&open_only, false, None).await);
+        open_only.advance(30 * MINUTE);
+    }
+}
+
+/// The others go on when no new run of it comes. Once those it was blended with are more than a day behind, it goes.
+#[tokio::test]
+async fn a_stuck_run_of_it_does_not_hold_the_others_back() {
+    let fake = Fake::at(RECORDED);
+    ask(&fake, true, Some("GB")).await;
+    // Its run from noon comes at 21:40, and theirs an hour and a half later.
+    fake.advance(10 * HOUR);
+    open_meteo(true).refresh(&fake.ports(), greenwich(), fake.now()).await.unwrap();
+    fake.fail(Kind::WeatherNext, Fault::Timeout);
+    let mut lags = BTreeSet::new();
+    watch_two_days(&fake, |with, without| {
+        lags.insert((without.issued_at.since(with.issued_at) / HOUR, with.includes_weathernext));
+        assert!(with.includes_weathernext || with == without);
+    })
+    .await;
+    assert_eq!(lags, [(0, false), (0, true), (12, true), (24, true)].into());
+}
+
+/// Temperatures come later than the rest. They are blended when they are there, and the rain stays as it was.
+#[tokio::test]
+async fn what_was_missing_beside_it_is_added_later() {
+    let fake = Fake::at(RECORDED);
+    fake.fail(Kind::Means, Fault::Timeout);
+    let first = ask(&fake, true, Some("GB")).await;
+    assert_eq!((first.parts[5].low_c, first.parts[5].systems), (None, 4));
+    fake.heal();
+    fake.advance(2 * MINUTE);
+    open_meteo(true).refresh(&fake.ports(), greenwich(), fake.now()).await.unwrap();
+    let whole = ask(&fake, true, Some("GB")).await;
+    assert_eq!((whole.parts[5].low_c, whole.parts[5].systems), (Some(8), 4));
+    assert_eq!(whole.parts[5].rain, first.parts[5].rain);
+    assert_eq!(fake.service().count(Kind::WeatherNext), 1);
+}
+
+/// The next answer would blend the same run with other tables.
+#[tokio::test]
+async fn it_is_left_out_when_it_cannot_be_stored() {
+    let fake = Fake::at(RECORDED);
+    let ports = fake.read_only_ports();
+    let outlook = open_meteo(true).outlook(&ports, greenwich(), Some("GB"), fake.now()).await.unwrap();
+    assert!(!outlook.includes_weathernext && outlook.parts[5].systems == 3);
 }
 
 /// The invented values can be told from everything else, so any copy of one outside its own rows is a leak.

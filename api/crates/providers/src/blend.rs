@@ -6,6 +6,8 @@
 //!   number. It is dropped before the systems are counted.
 //! - What comes out can only be read rounded. The other models are public and so is this file, so the small share
 //!   and the rounding are what keep Google's number from being worked out.
+//! - A square gets one blend for each run of it, see [`crate::outlook::pair`]. A second average beside the same number
+//!   would leave less room for it than the first.
 
 use crate::model::Model;
 use sl_core::{Chance, LicenceClass, Probability, RainEvent};

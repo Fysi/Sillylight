@@ -344,6 +344,10 @@ Score
     + The sky has never once been wrong, which is irritating.
     + It is going on the fridge either way.
     + In our defence, the clouds never show their working.
+  We got 8 of our 10 firm calls right, and 3 more could not be judged.
+    + as above
+  We got 10 firm calls right, and 1 more could not be judged.
+    + as above
   We have not checked any firm calls here yet.
 
 TooEarlyToScore
@@ -351,6 +355,10 @@ TooEarlyToScore
     + Ask again when there is enough to be embarrassed about.
     + A small sample makes a poor boast.
     + We are trying not to read anything into it.
+  Too early to score us: so far we have got 3 of our 4 firm calls right, and 2 more could not be judged.
+    + as above
+  Too early to score us: so far we have got 1 firm call right, and 1 more could not be judged.
+    + as above
   Too early to score us: no firm calls have been checked yet.
     + as above
 
@@ -359,7 +367,19 @@ WorstMiss
     + We have no excuse, only this sentence.
     + The cloud in question has not returned our calls.
     + We put it first so that we have to look at it.
+  Our worst miss: on Thursday we gave rain a 90% chance, and it stayed dry.
+    + as above
+  Our worst miss: on Thursday we gave 0.5mm of rain a 10% chance, and it rained.
+    + as above
+  Our worst miss: on Thursday we gave 0.5mm of rain a 90% chance, and it stayed dry.
+    + as above
+  The worst miss, replayed from the archive: on 31 October the forecast gave rain a 10% chance, and it rained.
+    + as above
   The worst miss, replayed from the archive: on 31 October the forecast gave rain a 90% chance, and it stayed dry.
+    + as above
+  The worst miss, replayed from the archive: on 31 October the forecast gave 0.5mm of rain a 10% chance, and it rained.
+    + as above
+  The worst miss, replayed from the archive: on 31 October the forecast gave 0.5mm of rain a 90% chance, and it stayed dry.
     + as above
 
 NoMisses

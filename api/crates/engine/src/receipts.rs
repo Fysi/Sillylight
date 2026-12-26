@@ -10,6 +10,8 @@ pub struct Marks {
     /// Shown first, never hidden. [`Say::NoMisses`] when there was none in a fortnight that was scored.
     pub worst_miss: Option<Say>,
     pub score: Option<Say>,
+    /// Firm calls that nobody could judge, over the days that `score` is about.
+    pub undecided_calls: u32,
     /// The last fortnight at this place, newest first.
     pub fortnight: Vec<Check>,
     /// How chances turned out across the whole region, live and replayed kept apart.
@@ -56,6 +58,7 @@ pub fn marks(scene: Scene<'_>, receipts: &Receipts) -> Marks {
     Marks {
         worst_miss: worst_miss(&fortnight),
         score: score(&receipts.here),
+        undecided_calls: undecided(&receipts.here),
         region: reliability(&receipts.region),
         fortnight,
     }
@@ -86,23 +89,32 @@ fn missed_by(check: &Check) -> Option<(u8, Say)> {
     let rained = outcome(check)?;
     let chance = Chance::from(check.said);
     let by = if rained { 100 - chance.percent() } else { chance.percent() };
-    Some((by, Say::WorstMiss { day: check.window.from, chance, rained, replayed: check.replayed }))
+    let (day, event, replayed) = (check.window.from, check.event, check.replayed);
+    Some((by, Say::WorstMiss { day, chance, event, rained, replayed }))
 }
 
-/// Firm calls that came good, from our own live forecasts only. Where the radar is the judge, it is wrong itself on about
-/// 6 days in 100.
+/// Our own live forecasts that made a firm call, once nothing more is waited for. `None` when nobody could judge it.
+fn firm_calls(checks: &[Check]) -> impl Iterator<Item = (Chance, Option<bool>)> {
+    let ours = checks.iter().filter(|check| !check.replayed && !check.pending);
+    ours.map(|check| (Chance::from(check.said), check.happened)).filter(|(said, _)| said.is_firm())
+}
+
+/// The radar cannot tell on days with a little rain. Those are the hard ones, so the score has to say how many it is
+/// without.
+fn undecided(checks: &[Check]) -> u32 {
+    count(firm_calls(checks).filter(|(_, happened)| happened.is_none()).count())
+}
+
+/// Firm calls that came good. Where the radar is the judge, it is wrong itself on about 6 days in 100.
 fn score(checks: &[Check]) -> Option<Say> {
-    let live = checks.iter().filter(|check| !check.replayed);
-    let firm = live.filter_map(|check| {
-        let said = Chance::from(check.said);
-        outcome(check).filter(|_| said.is_firm()).map(|rained| rained == (said.percent() > 50))
-    });
-    let (right, of) = firm.fold((0, 0), |(right, of), good| (right + u32::from(good), of + 1));
+    let judged = firm_calls(checks).filter_map(|(said, happened)| Some(happened? == (said.percent() > 50)));
+    let (right, of) = judged.fold((0, 0), |(right, of), good| (right + u32::from(good), of + 1));
+    let undecided = undecided(checks);
     let is_early = live_days(checks) < TOO_EARLY_DAYS;
     match of {
         0 => None,
-        _ if is_early => Some(Say::TooEarlyToScore { right, of }),
-        _ => Some(Say::Score { right, of }),
+        _ if is_early => Some(Say::TooEarlyToScore { right, of, undecided }),
+        _ => Some(Say::Score { right, of, undecided }),
     }
 }
 

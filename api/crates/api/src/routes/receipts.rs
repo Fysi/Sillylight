@@ -17,9 +17,14 @@ use utoipa::ToSchema;
 pub(crate) struct ReceiptsDto {
     time_zone: String,
     mood: Mood,
-    /// Show this first. Null until something has been scored.
+    /// Show this first. Null until something has been scored. It names the amount of rain when the chance was not of
+    /// 0.2 mm, as every `rain_pct` in the forecast is.
     worst_miss: Option<Sentence>,
+    /// How many of our own firm calls came good, on the days in `here`. A call is firm at 80% or more and at 20% or
+    /// less. Null until one has been judged.
     score: Option<Sentence>,
+    /// Firm calls on the same days that nobody could judge, so that `score` had to leave them out.
+    undecided_calls: u32,
     /// The last fortnight here, newest first.
     here: Vec<CheckDto>,
     /// The whole region, which has enough days to mean something. Live and replayed are kept apart.
@@ -35,6 +40,8 @@ pub(crate) struct CheckDto {
     window: Window,
     issued_at: Utc,
     event: RainEventDto,
+    /// The chance we gave of `event`. Every `rain_pct` in the forecast is of 0.2 mm, so do not compare them with this one
+    /// when `event.min_mm` is something else.
     #[schema(minimum = 5, maximum = 95)]
     said_pct: u8,
     /// Null while `pending`, and when the measurements were not good enough to tell. Never count those either way.
@@ -47,7 +54,8 @@ pub(crate) struct CheckDto {
     replayed: bool,
 }
 
-/// What counts as rain in this check. It depends on who measured it: a gauge notices less than the radar can.
+/// What counts as rain, and so what the chance beside it is of: at least `min_mm` within `period_h` hours. It depends on
+/// who measured: a gauge notices smaller amounts than the radar does.
 #[derive(Serialize, ToSchema)]
 #[schema(as = RainEvent)]
 pub(crate) struct RainEventDto {
@@ -89,7 +97,7 @@ pub(crate) struct ReliabilityDto {
 #[derive(Serialize, ToSchema)]
 #[schema(as = Bin)]
 pub(crate) struct BinDto {
-    /// The average chance we gave in this bin.
+    /// The average of the chances we gave in this bin. They were of `event`.
     said_pct: f64,
     happened: u32,
     of: u32,
@@ -155,6 +163,7 @@ pub(crate) async fn receipts(
         mood: speaker.mood(),
         worst_miss: marks.worst_miss.and_then(|say| speaker.line(&say)),
         score: marks.score.and_then(|say| speaker.line(&say)),
+        undecided_calls: marks.undecided_calls,
         here: marks.fortnight.into_iter().map(CheckDto::from).collect(),
         region: marks.region.into_iter().map(ReliabilityDto::from).collect(),
         sources: receipts.sources,

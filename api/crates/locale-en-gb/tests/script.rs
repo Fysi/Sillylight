@@ -5,7 +5,7 @@ mod common;
 
 use common::{INPUTS, KINDS, London, kind, pct, span, utc, witty_at};
 use sl_core::{
-    Mood, Phrasebook, Say, UnixTime,
+    Mood, Phrasebook, RainEvent, Say, UnixTime,
     say::{Context, speak},
     time::DAY,
 };
@@ -34,6 +34,12 @@ fn examples() -> Vec<Say> {
     let hour = span("2026-11-10T14:00:00Z", "2026-11-10T15:00:00Z");
     let lit = span("2026-11-10T10:20:00Z", "2026-11-10T13:05:00Z");
     let covers = span("2026-11-14T12:00:00Z", "2026-11-14T18:00:00Z");
+    // A gauge judges the usual amount of rain, and the radar another.
+    let (gauge, radar) = (RainEvent::over(12), RainEvent { min_mm_e2: 50, period_h: 12 });
+    let miss = |percent, rained, event, replayed| {
+        let day = utc(if replayed { "2026-10-31T12:00:00Z" } else { "2026-11-05T12:00:00Z" });
+        Say::WorstMiss { day, chance: pct(percent), event, rained, replayed }
+    };
     let mut says = vec![
         Say::Dry { until: today },
         Say::Dry { until: utc("2026-11-11T00:00:00Z") },
@@ -94,12 +100,22 @@ fn examples() -> Vec<Say> {
         Say::MomentFinal { dry: pct(80) },
         Say::MomentChance { dry: pct(70) },
         Say::MomentCollecting,
-        Say::Score { right: 37, of: 41 },
-        Say::Score { right: 0, of: 0 },
-        Say::TooEarlyToScore { right: 3, of: 4 },
-        Say::TooEarlyToScore { right: 0, of: 0 },
-        Say::WorstMiss { day: utc("2026-11-05T12:00:00Z"), chance: pct(10), rained: true, replayed: false },
-        Say::WorstMiss { day: utc("2026-10-31T12:00:00Z"), chance: pct(90), rained: false, replayed: true },
+        Say::Score { right: 37, of: 41, undecided: 0 },
+        Say::Score { right: 8, of: 10, undecided: 3 },
+        Say::Score { right: 10, of: 10, undecided: 1 },
+        Say::Score { right: 0, of: 0, undecided: 0 },
+        Say::TooEarlyToScore { right: 3, of: 4, undecided: 0 },
+        Say::TooEarlyToScore { right: 3, of: 4, undecided: 2 },
+        Say::TooEarlyToScore { right: 1, of: 1, undecided: 1 },
+        Say::TooEarlyToScore { right: 0, of: 0, undecided: 0 },
+        miss(10, true, gauge, false),
+        miss(90, false, gauge, false),
+        miss(10, true, radar, false),
+        miss(90, false, radar, false),
+        miss(10, true, gauge, true),
+        miss(90, false, gauge, true),
+        miss(10, true, radar, true),
+        miss(90, false, radar, true),
         Say::NoMisses { days: 14 },
         Say::NoMisses { days: 0 },
         Say::SunToday { window: lit },
@@ -210,7 +226,7 @@ fn temperatures_near_ice_or_heat_are_not_funny() {
 fn nothing_to_count_is_not_funny() {
     for say in [
         Say::TrackRecord { chance: pct(70), happened: 0, of: 0 },
-        Say::Score { right: 0, of: 0 },
+        Say::Score { right: 0, of: 0, undecided: 0 },
         Say::NoMisses { days: 0 },
         Say::MomentCount { dry: 0, of: 0, covers: span("2026-11-14T12:00:00Z", "2026-11-14T18:00:00Z") },
     ] {

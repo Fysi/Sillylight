@@ -25,6 +25,10 @@ pub(crate) struct Table {
     first: UnixTime,
     step_secs: i64,
     series: Vec<Series>,
+    /// The only tables that WeatherNext 3 may be blended with, stored in the same row so that no answer can see one
+    /// without the other. Empty for everybody else. See `outlook::pair`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub beside: BTreeMap<Dataset, Table>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -82,6 +86,7 @@ impl Table {
             first,
             step_secs: dataset.step_secs(),
             series,
+            beside: BTreeMap::new(),
         })
     }
 

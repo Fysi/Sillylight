@@ -4,7 +4,7 @@
 mod common;
 
 use common::{INPUTS, pct, plain, span, utc};
-use sl_core::{Input, Say};
+use sl_core::{Input, RainEvent, Say};
 
 const NOW: &str = "2026-11-10T09:00:00Z";
 
@@ -89,11 +89,24 @@ fn scores() {
         (0, 1, "We got our only firm call wrong."),
         (0, 0, "We have not checked any firm calls here yet."),
     ] {
-        assert_eq!(say(Say::Score { right, of }), words);
+        assert_eq!(say(Say::Score { right, of, undecided: 0 }), words);
     }
-    let early = |right, of| say(Say::TooEarlyToScore { right, of });
+    let early = |right, of| say(Say::TooEarlyToScore { right, of, undecided: 0 });
     assert_eq!(early(3, 4), "Too early to score us: so far we have got 3 of our 4 firm calls right.");
     assert_eq!(early(0, 0), "Too early to score us: no firm calls have been checked yet.");
+    // "Our only firm call" and "all of ours" would not be true when there were more.
+    for (right, of, undecided, words) in [
+        (8, 10, 3, "We got 8 of our 10 firm calls right, and 3 more could not be judged."),
+        (10, 10, 1, "We got 10 firm calls right, and 1 more could not be judged."),
+        (0, 2, 1, "We got 2 firm calls wrong, and 1 more could not be judged."),
+        (1, 1, 2, "We got 1 firm call right, and 2 more could not be judged."),
+    ] {
+        assert_eq!(say(Say::Score { right, of, undecided }), words);
+    }
+    assert_eq!(
+        say(Say::TooEarlyToScore { right: 3, of: 4, undecided: 2 }),
+        "Too early to score us: so far we have got 3 of our 4 firm calls right, and 2 more could not be judged."
+    );
     let clean = |days| say(Say::NoMisses { days });
     assert_eq!(clean(14), "No misses in the 14 days we have checked.");
     assert_eq!(clean(1), "No misses in the one day we have checked.");
@@ -241,11 +254,26 @@ fn a_chance_goes_with_its_own_words() {
 #[test]
 fn a_miss_says_what_was_said_and_what_happened() {
     let day = utc("2026-11-05T12:00:00Z");
-    let miss = |chance, rained| say(Say::WorstMiss { day, chance: pct(chance), rained, replayed: false });
+    let event = RainEvent::over(12);
+    let miss =
+        |chance, rained| say(Say::WorstMiss { day, chance: pct(chance), event, rained, replayed: false });
     assert_eq!(miss(10, true), "Our worst miss: on Thursday we gave rain a 10% chance, and it rained.");
     assert_eq!(miss(85, false), "Our worst miss: on Thursday we gave rain an 85% chance, and it stayed dry.");
     assert_eq!(
-        say(Say::WorstMiss { day, chance: pct(10), rained: true, replayed: true }),
+        say(Say::WorstMiss { day, chance: pct(10), event, rained: true, replayed: true }),
         "The worst miss, replayed from the archive: on Thursday the forecast gave rain a 10% chance, and it rained."
     );
+}
+
+/// The forecast's own chance is of 0.2 mm, so anybody would take a chance without an amount for that one.
+#[test]
+fn a_miss_about_another_amount_of_rain_names_it() {
+    let day = utc("2026-11-05T12:00:00Z");
+    let event = RainEvent { min_mm_e2: 50, period_h: 12 };
+    let miss = |rained, replayed| say(Say::WorstMiss { day, chance: pct(10), event, rained, replayed });
+    assert_eq!(
+        miss(true, false),
+        "Our worst miss: on Thursday we gave 0.5mm of rain a 10% chance, and it rained."
+    );
+    assert!(miss(false, true).ends_with("the forecast gave 0.5mm of rain a 10% chance, and it stayed dry."));
 }

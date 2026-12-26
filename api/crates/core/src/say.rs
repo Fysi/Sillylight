@@ -3,7 +3,7 @@
 //! Adding a fact here makes every locale fail to compile until it has words for it.
 
 use crate::{
-    Between, Chance, Input, UnixTime,
+    Between, Chance, Input, RainEvent, UnixTime,
     time::{Civil, DAY},
 };
 use serde::{Deserialize, Serialize};
@@ -233,15 +233,20 @@ pub enum Say {
     Score {
         right: u32,
         of: u32,
+        /// More firm calls that nobody could judge. `of` does not have them.
+        undecided: u32,
     },
     TooEarlyToScore {
         right: u32,
         of: u32,
+        undecided: u32,
     },
     /// The worst recent miss. Shown first, never hidden.
     WorstMiss {
         day: UnixTime,
+        /// Of `event`, which depends on who judged it. The chances in the forecast are of 0.2 mm.
         chance: Chance,
+        event: RainEvent,
         rained: bool,
         /// From an archived forecast scored afterwards, not from one that we showed anybody.
         replayed: bool,
@@ -409,7 +414,7 @@ mod tests {
             Say::DriestHour { window: Between::new(at, at.plus(3600)), chance },
             Say::WashingIndoors,
             Say::SunsetFair { at },
-            Say::Score { right: 8, of: 10 },
+            Say::Score { right: 8, of: 10, undecided: 0 },
         ];
         let funny_days = |says: &[Say]| {
             let is_joke = |d: i64, say| line(4, Mood::Witty, 20_000 + d, say).unwrap().text != "plain";
