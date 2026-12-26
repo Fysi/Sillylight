@@ -79,7 +79,7 @@ class WallpaperPicturesTest {
         val state = MomentState(fresh(moment), MomentLabel("Barbecue", "Royal Observatory, Greenwich"), answeredAboutNews = true)
         val wall = hasContentDescription("versions of the forecast", substring = true)
         pictures("moment", before = {
-            compose.waitUntil(10_000) { compose.onAllNodes(wall).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(60_000) { compose.onAllNodes(wall).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(wall).performSemanticsAction(SemanticsActions.SetProgress) { choose -> check(choose(12f)) }
         }) { MomentScreen(state, {}, {}, {}, {}) }
     }

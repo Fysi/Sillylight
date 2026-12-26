@@ -47,8 +47,8 @@ class ForecastWidgetReceiver : GlanceAppWidgetReceiver() {
 class WidgetWork(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         applicationContext.askForForecast()
+        redrawSkyWallpaper() // First: drawing the widgets arranges the next work, which replaces this one.
         applicationContext.redrawWidgets()
-        redrawSkyWallpaper()
         // Android does not say goodbye to a wallpaper that it gave up on after a crash.
         applicationContext.stopAskingUnlessShown()
         // Without a new forecast the next hour tries again.

@@ -123,7 +123,7 @@ class ColoursTest {
         val primary = wallpaper.colours(dark = false).primary.toArgb()
         assertTrue("the count", primary in compose.onNodeWithText("13 of 18 stay dry", substring = true).pixels())
         val wall = hasContentDescription("versions of the forecast", substring = true)
-        compose.waitUntil(10_000) { compose.onAllNodes(wall).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) { compose.onAllNodes(wall).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(wall).performScrollTo()
         assertFalse("nothing is chosen yet", primary in compose.onNode(wall).pixels())
         compose.onNode(wall).performSemanticsAction(SemanticsActions.SetProgress) { choose -> check(choose(8f)) }

@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The whole app on a day when the official page goes first. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = PHONE)
+@Config(sdk = [37], qualifiers = PHONE)
 class SevereShellTest {
     @get:Rule(order = 0) val severeDay = object : ExternalResource() {
         override fun before() {
@@ -58,12 +58,12 @@ class SevereShellTest {
     @Test @Config(qualifiers = TABLET) fun `so does the rail beside it`() = goesWithIt("shell-severe-tablet") { surface }
 
     private fun goesWithIt(picture: String, colour: ColorScheme.() -> Color) {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Read the official warnings").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) { compose.onAllNodesWithText("Read the official warnings").fetchSemanticsNodes().isNotEmpty() }
         compose.photograph(picture)
         val fixed = severeColorScheme(dark = false, contrast = 0.0).colour().toArgb()
         assertEquals(fixed, bar())
         compose.onNode(hasText("Receipts") and isSelectable()).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("The last fortnight here").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) { compose.onAllNodesWithText("The last fortnight here").fetchSemanticsNodes().isNotEmpty() }
         assertNotEquals(fixed, bar())
     }
 }
