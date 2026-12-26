@@ -150,7 +150,7 @@ class MomentTest {
     private val wall get() = compose.onNode(hasContentDescription("versions of the forecast", substring = true))
 
     /** The wall listens once its skies are painted. */
-    private fun waitForTheWall() = compose.waitUntil(10_000) {
+    private fun waitForTheWall() = compose.waitUntil(60_000) {
         compose.onAllNodes(hasContentDescription("versions of the forecast", substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 

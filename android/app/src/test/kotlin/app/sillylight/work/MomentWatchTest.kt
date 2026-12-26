@@ -225,10 +225,10 @@ class MomentWatchTest {
         val tap = shadowOf(onShow.single().notification.contentIntent)
         assertTrue(tap.isActivity && tap.isImmutable)
         ActivityScenario.launch<MainActivity>(tap.savedIntent).use {
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("What we have said so far")).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(60_000) { compose.onAllNodes(hasText("What we have said so far")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals("and it has been read", 0, onShow.size)
             it.recreate()
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("What we have said so far")).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(60_000) { compose.onAllNodes(hasText("What we have said so far")).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 

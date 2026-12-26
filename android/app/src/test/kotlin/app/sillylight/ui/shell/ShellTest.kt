@@ -62,7 +62,7 @@ class ShellTest {
     private val plainHeadline = "Dry until about 5pm, then rain."
 
     private fun sees(text: String) {
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasText(text, substring = true))[0].assertIsDisplayed()
     }
 

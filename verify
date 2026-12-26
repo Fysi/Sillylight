@@ -22,6 +22,7 @@ run() { # label, command...: one line when it passes, the end of the output when
     echo "ok    $label $((SECONDS - start))s"
   else
     echo "ERROR $label $((SECONDS - start))s: $*"
+    grep -E ' FAILED$' <<<"$out" # Gradle names a failed test when it fails, long before the end.
     tail -n "${VERIFY_LINES:-60}" <<<"$out"
     failed+=" $label"
   fi

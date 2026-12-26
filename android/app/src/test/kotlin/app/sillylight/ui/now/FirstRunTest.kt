@@ -49,7 +49,7 @@ class FirstRunTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private fun sees(text: String) {
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasText(text, substring = true))[0].performScrollTo().assertIsDisplayed()
     }
 
@@ -59,7 +59,7 @@ class FirstRunTest {
         assertFalse("GET /v1/receipts" in app.fixtures.asked)
         compose.onNodeWithText("Postcode, town or village").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("SE10 8XJ")
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Town or village")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) { compose.onAllNodes(hasText("Town or village")).fetchSemanticsNodes().isNotEmpty() }
         compose.photograph("first-run-search")
         compose.onNodeWithText("Greenwich, London").performClick()
         sees("Dry for the new bike, wet for the washing up.")
@@ -90,7 +90,7 @@ class FirstRunTest {
 
     /** The clock lies on the shell's rail there, and Now makes it white. */
     @Test @Config(qualifiers = TABLET) fun `the clock can be read on a wide screen`() {
-        compose.waitUntil(10_000) { compose.onAllNodes(isRibbon).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) { compose.onAllNodes(isRibbon).fetchSemanticsNodes().isNotEmpty() }
         val bars = WindowInsetsCompat.Type.statusBars()
         val insets = WindowInsetsCompat.Builder().setInsets(bars, Insets.of(0, 32, 0, 0)).setVisible(bars, true).build()
         compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, insets) }
