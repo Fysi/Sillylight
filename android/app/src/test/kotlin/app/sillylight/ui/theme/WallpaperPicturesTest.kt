@@ -72,7 +72,7 @@ class WallpaperPicturesTest {
     private fun receipts() = pictures("receipts") {
         ReceiptsScreen(ReceiptsState(fresh(fixture(Receipts.serializer(), "receipts"))), {}, { _, _ -> }, {})
     }
-    private fun settings() = pictures("settings") { SettingsScreen(Settings(), Deletion.NotAsked, {}, {}, {}, {}) }
+    private fun settings() = pictures("settings") { SettingsScreen(Settings(), Deletion.NotAsked, {}, {}, {}, {}, onSkyWallpaper = {}) }
     private fun patch() = Greenwich.march().let { made -> pictures("patch") { PatchScreen(made, OBSERVATORY, PatchDoors()) } }
     private fun moment() {
         val moment = fixture(Moments.serializer(), "moments").moments[0]
