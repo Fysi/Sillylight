@@ -11,12 +11,13 @@ import { CLOCK, DAY, HOUR, NOW, outside, store } from "./greenwich";
 import { type Env, type QueueEntry, changed, here } from "./harness";
 import { seen } from "./internet";
 
-type Most = { r2: number; d1: number; kv: number; out: number; bytes: number };
+type Most = { r2: number; d1: number; kv: number; out: number; queue?: number; bytes: number };
 
 /**
  * The most that one request may use when everything it needs is stored: calls to R2, D1 statements, calls to KV,
  * requests to other services, and bytes in the body before Cloudflare compresses it. The calls are what was measured
- * on 25 December 2026, so one more fails. The size leaves room for new words, and the measured one stands beside it.
+ * on 25 December 2026, so one more fails. None of these puts a job in the queue. The size leaves room for new words,
+ * and the measured one stands beside it.
  *
  * If a test here fails, first ask whether the route needs what it now uses. If so, change the number.
  */
@@ -99,6 +100,7 @@ async function ask(route: string, body = BODIES[route]?.()) {
     d1: count("DB.prepare"),
     kv: count("CACHE."),
     out: seen.length - before,
+    queue: count("JOBS."),
     bytes: Buffer.byteLength(text),
   };
   return { answer: JSON.parse(text), used };
@@ -128,7 +130,7 @@ test.each(Object.entries(MOST))("%s stays cheap", async (route, most) => {
   await ask(route); // Whatever can be kept for the next request is kept now.
   const { answer, used } = await ask(route);
   expect(IS_COMPLETE[route]!(answer), "a complete answer").toBe(true);
-  const dearer = Object.entries(used).filter(([what, n]) => n > most[what as keyof Most]);
+  const dearer = Object.entries(used).filter(([what, n]) => n > (most[what as keyof Most] ?? 0));
   expect(Object.fromEntries(dearer), `more than the most, which is ${JSON.stringify(most)}`).toEqual({});
 });
 
