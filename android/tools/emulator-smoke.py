@@ -105,7 +105,10 @@ def arrive():
 
 
 def drag_the_day():
+    scroll_to("Not now")
     tap("Not now")
+    for _ in range(4):  # Back to the top.
+        shell("input swipe 500 900 500 1700 200")
     left, top, right, _ = find("The hours ahead.")
     y = top + 100
     shell(f"input motionevent DOWN {left + 60} {y}")
@@ -143,7 +146,10 @@ def watch_a_moment():
     picture("09-moment")
     tap("Tell me")
     find("send you notifications")
-    tap("Allow", exactly=True)
+    until = time.time() + 30
+    while not (button := [text for text, _ in screen() if text in ("Allow", "ALLOW")]) and time.time() < until:
+        time.sleep(1)
+    tap(button[0] if button else "Allow", exactly=True)  # Which of the two depends on the phone.
     scroll_to("Stop watching")
     if "granted=true" not in shell(f"dumpsys package {APP} | grep POST_NOTIFICATIONS"):
         raise Lost("it may not notify, although we said yes")

@@ -33,15 +33,15 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          # Not google_apis: without a graphics chip the display service of Android 17 crashes in it, over and over.
-          tools=$ANDROID_HOME/cmdline-tools/latest/bin image='system-images;android-37.2;default;x86_64'
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin image='system-images;android-37.2;google_apis;x86_64'
           { yes || true; } | "$tools/sdkmanager" --install emulator platform-tools "$image" >/dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device medium_phone
           echo 'disk.dataPartition.size=8G' >>"$ANDROID_AVD_HOME/phone.avd/config.ini" # Android 17 leaves no room for an app in the usual size.
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+          # Android 17 cannot read a picture back without these two, and its display service crashes. The image asks for only one.
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 6144 -cores 4 >emulator.log 2>&1 &
+            -gpu swiftshader_indirect -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator -memory 6144 -cores 4 >emulator.log 2>&1 &
           timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
           # And its services have stayed up for half a minute.
