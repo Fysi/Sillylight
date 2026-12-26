@@ -15,11 +15,15 @@ pub enum Job {
 
 /// Rows that `/healthz` watches. The part that writes a row names it here.
 pub const VITALS: &[Vital] = &[
-    // Written whenever newer files arrive, normally every hour. Requests stop using values after 12 hours.
+    // Written whenever newer files arrive, normally every hour. Requests stop using values after 12 hours. Every
+    // parameter is loaded on its own, and without gusts nobody can rule out a storm.
     Vital { state_key: spot::TEMPERATURE_ROW, max_age_secs: 6 * HOUR },
     Vital { state_key: spot::RAIN_ROW, max_age_secs: 6 * HOUR },
+    Vital { state_key: spot::GUST_ROW, max_age_secs: 6 * HOUR },
     // A new frame comes every quarter of an hour.
     Vital { state_key: truth::RADAR_ROW, max_age_secs: HOUR },
+    // An hour comes out about an hour after its end, so just before the next one it is a little over two hours old.
+    Vital { state_key: truth::STATIONS_ROW, max_age_secs: 6 * HOUR },
 ];
 
 /// One part failing to plan does not stop the others.

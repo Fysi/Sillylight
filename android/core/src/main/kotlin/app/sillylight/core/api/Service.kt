@@ -26,7 +26,7 @@ enum class ProblemCode {
 }
 
 @Serializable
-data class Health(val status: HealthStatus, val inputs: List<InputAge>)
+data class Health(val status: HealthStatus, val inputs: List<InputAge>, val failures: List<FailureCount>)
 
 @Serializable(with = HealthStatus.Wire::class)
 enum class HealthStatus {
@@ -37,3 +37,6 @@ enum class HealthStatus {
 
 @Serializable
 data class InputAge(val name: String, val updatedAt: Instant? = null, val maxAgeSecs: Long, val late: Boolean)
+
+@Serializable
+data class FailureCount(val name: String, val count: Int, val maxCount: Int, val tooMany: Boolean)

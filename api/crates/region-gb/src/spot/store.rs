@@ -15,6 +15,7 @@ const SITES: &str = "gb/spot/sites/";
 /// Rows that must keep changing for the forecast to be alive.
 pub const TEMPERATURE_ROW: &str = "gb.spot.series.temperature_at_screen_level";
 pub const RAIN_ROW: &str = "gb.spot.series.precipitation_accumulation-PT01H";
+pub const GUST_ROW: &str = "gb.spot.series.wind_gust_at_10m_max-PT01H";
 
 /// What a parameter's row says. It repeats the object's header, which saves each request a read.
 #[derive(Serialize, Deserialize)]

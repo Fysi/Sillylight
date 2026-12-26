@@ -185,6 +185,32 @@ async fn a_short_break_is_one_failure_however_many_notice() {
     ask(&fake, greenwich()).await.unwrap();
 }
 
+/// The pauses are 1, 2, 4, 8 and 16 minutes, so the sixth failure comes after 31.
+#[tokio::test]
+async fn failures_in_a_row_are_counted_until_it_works_or_nobody_asks() {
+    let fake = Fake::at(RECORDED);
+    for kind in [Kind::Means, Kind::Rain, Kind::WeatherNext] {
+        fake.fail(kind, Fault::Network);
+    }
+    let source = open_meteo(true);
+    let count = async || source.failures_in_a_row(&fake.ports(), fake.now()).await.unwrap();
+    assert_eq!(count().await, 0);
+    for minute in 0..32 {
+        assert!(ask(&fake, greenwich()).await.is_err());
+        let expected = [0, 1, 3, 7, 15, 31].iter().filter(|failed_at| **failed_at <= minute).count();
+        assert_eq!(count().await, u32::try_from(expected).unwrap(), "{minute}");
+        fake.advance(MINUTE);
+    }
+    fake.advance(DAY);
+    assert_eq!(count().await, 0, "what failed a day ago says nothing about now");
+    assert!(ask(&fake, greenwich()).await.is_err());
+    assert_eq!(count().await, 7);
+    fake.heal();
+    fake.advance(HOUR);
+    ask(&fake, greenwich()).await.unwrap();
+    assert_eq!(count().await, 0);
+}
+
 /// Workers KV has a daily limit of its own. Without a pause, every caller would pay for the same forecast again.
 #[tokio::test]
 async fn when_nothing_can_be_stored_not_everybody_pays() {

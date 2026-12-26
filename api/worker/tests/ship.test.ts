@@ -1,7 +1,7 @@
 /** The build that is deployed, in both Workers. The other tests use one with a made-up country in it. */
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestHarness } from "wrangler";
 import "./internet";
@@ -35,8 +35,21 @@ test("its cron runs and its jobs are done", async () => {
   expect(JSON.stringify(server.getLogs())).not.toMatch(/"panic|storage failed|internal error/);
 });
 
-test("it fits", () => {
-  const wasm = readFileSync(join(here, "build/ship/index_bg.wasm"));
-  // Cloudflare's limit is 10 MB compressed on the paid plan, and 3 MB on the free one.
-  expect(gzipSync(wasm).length).toBeLessThan(3_000_000);
+test("it stays small", () => {
+  // It was 4.4 MB on 25 December 2026. Cloudflare takes 64 MiB, and no longer looks at the compressed size.
+  expect(statSync(join(here, "build/ship/index_bg.wasm")).size).toBeLessThan(6_000_000);
+});
+
+test("it starts quickly", () => {
+  const wrangler = (...args: string[]) =>
+    execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", ...args, "-c", "wrangler.api.jsonc", "--env", "staging"], {
+      cwd: here,
+      encoding: "utf8",
+      env: { ...process.env, WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false" },
+    });
+  // The profiler does not build Rust Workers, so it gets the bundle that a deploy would send.
+  wrangler("deploy", "--dry-run", "--outfile", "build/startup.bundle");
+  const said = wrangler("check", "startup", "--worker", "build/startup.bundle", "--outfile", "build/startup.cpuprofile");
+  // Cloudflare refuses a Worker that needs a second. It was 19 to 49 ms in 20 runs on a busy machine.
+  expect(Number(/Active: ([\d.]+) ms/.exec(said)?.[1]), said).toBeLessThan(300);
 });

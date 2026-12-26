@@ -34,6 +34,10 @@ pub trait OutlookSource: Send + Sync {
 
     async fn refresh(&self, ports: &Ports, cell: Cell, now: UnixTime) -> Result<()>;
 
+    /// How often the part that fares worst has failed in a row, for `/healthz`. What failed more than a day ago does
+    /// not count, because nobody may have asked since.
+    async fn failures_in_a_row(&self, ports: &Ports, now: UnixTime) -> Result<u32>;
+
     /// Deletes every stored WeatherNext 3 value and every stored blend that has one in it.
     async fn purge_weathernext(&self, ports: &Ports) -> Result<()>;
 

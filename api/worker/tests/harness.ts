@@ -11,18 +11,35 @@ export type Env = {
   JOBS: Queue;
 };
 
-/** The jobs Worker as it is deployed, but it gives up on a crashed job at once instead of over five minutes. */
-function impatientJobs(): string {
-  const { rawConfig } = experimental_readRawConfig({ config: join(here, "wrangler.jobs.jsonc") });
-  for (const consumer of rawConfig.env!.staging!.queues!.consumers!) {
-    consumer.retry_delay = 0;
-    consumer.max_retries = 1;
-  }
-  const path = join(here, "build/wrangler.impatient.json");
+/** What workerd offers on a Worker and its types leave out. */
+export type QueueEntry = {
+  queue(
+    name: string,
+    messages: { id: string; timestamp: Date; attempts: number; body: unknown }[],
+  ): Promise<{ outcome: string; explicitAcks: string[]; retryMessages: { msgId: string; delaySeconds?: number }[] }>;
+};
+
+type RawConfig = ReturnType<typeof experimental_readRawConfig>["rawConfig"];
+
+/** Writes a changed copy of a Wrangler configuration into `build`, with paths from there, and says where it is. */
+export function changed(config: string, name: string, change: (raw: RawConfig) => void): string {
+  const { rawConfig } = experimental_readRawConfig({ config: join(here, config) });
+  change(rawConfig);
+  const path = join(here, `build/wrangler.${name}.json`);
   mkdirSync(join(here, "build"), { recursive: true });
-  writeFileSync(path, JSON.stringify({ ...rawConfig, main: "test/index.js" }));
+  writeFileSync(path, JSON.stringify(rawConfig));
   return path;
 }
+
+/** The jobs Worker as it is deployed, but it gives up on a crashed job at once instead of over five minutes. */
+const impatientJobs = () =>
+  changed("wrangler.jobs.jsonc", "impatient", (raw) => {
+    raw.main = "test/index.js";
+    for (const consumer of raw.env!.staging!.queues!.consumers!) {
+      consumer.retry_delay = 0;
+      consumer.max_retries = 1;
+    }
+  });
 
 /** Both Workers in workerd, built by `npm test` with the made-up country in them. */
 export const server = createTestHarness({

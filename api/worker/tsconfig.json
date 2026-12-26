@@ -10,5 +10,6 @@
     "skipLibCheck": true,
     "types": ["@cloudflare/workers-types", "node"]
   },
-  "include": ["tests", "scripts", "vitest.config.ts"]
+  "include": ["tests", "scripts", "vitest.config.ts"],
+  "exclude": ["tests/counting.js"]
 }

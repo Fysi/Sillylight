@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import "./internet";
-import { api, eventually, jobs, logged, records, rows, run, server, start } from "./harness";
+import { type QueueEntry, api, eventually, jobs, logged, records, rows, run, server, start } from "./harness";
 
 beforeAll(start);
 beforeEach(() => void logged());
@@ -10,14 +10,6 @@ afterAll(() => server.close());
 const QUEUE = "sillylight-weather-jobs-staging";
 const DEAD = "sillylight-weather-dead-staging";
 const probe = (job: unknown) => ({ kind: "region", region: "probe", job });
-
-/** What workerd offers on a Worker and its types leave out. */
-type QueueEntry = {
-  queue(
-    name: string,
-    messages: { id: string; timestamp: Date; attempts: number; body: unknown }[],
-  ): Promise<{ outcome: string; explicitAcks: string[]; retryMessages: { msgId: string; delaySeconds?: number }[] }>;
-};
 
 /** Hands messages to the jobs Worker as Cloudflare does, and gives back what it told the queue about each. */
 async function deliver(queue: string, messages: { body: unknown; attempts?: number }[]) {

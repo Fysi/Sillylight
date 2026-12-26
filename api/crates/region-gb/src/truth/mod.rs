@@ -14,6 +14,7 @@ mod receipts;
 mod score;
 
 pub use frost::record as frost;
+pub use hours::NEWEST_ROW as STATIONS_ROW;
 pub use radar::{ROW as RADAR_ROW, look as radar};
 pub use receipts::receipts;
 

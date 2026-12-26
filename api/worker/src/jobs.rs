@@ -4,19 +4,14 @@ use crate::{
     parts,
     platform::{Jobs, Logs},
 };
-use sl_api::App;
 use sl_core::{
     Error, Job, Result,
     jobs::{Disposition, disposition},
-    time::DAY,
 };
 use worker::{Env, MessageBatch, MessageExt, QueueRetryOptionsBuilder, RawMessage};
 
 /// Messages that failed for good arrive on the queue that starts with this.
 const DEAD_QUEUE: &str = "sillylight-weather-dead";
-/// One row per dead job, for as long as it may take somebody to look.
-const DEAD_ROWS: &str = "jobs.dead.";
-const KEEP_DEAD_SECS: i64 = 30 * DAY;
 
 /// Settles each message on its own, so that a bad one never repeats the good ones.
 pub async fn consume(batch: &MessageBatch<()>, env: &Env) {
@@ -27,7 +22,7 @@ pub async fn consume(batch: &MessageBatch<()>, env: &Env) {
         let label = job.as_ref().map_or_else(|_| "unreadable".to_owned(), label);
         let started = app.ports.clock.millis();
         let outcome = match job {
-            _ if dead => bury(&app, &message.id(), &label).await,
+            _ if dead => sl_api::jobs::bury(&app, &message.id(), &label).await,
             Ok(job) => sl_api::jobs::run(&app, job).await,
             Err(error) => Err(error),
         };
@@ -63,15 +58,6 @@ async fn again(env: &Env, message: &RawMessage, delay_secs: u32) -> bool {
 fn read(message: &RawMessage) -> Result<Job> {
     let text = message.body().as_string();
     text.and_then(|text| serde_json::from_str(&text).ok()).ok_or(Error::InvalidInput("unreadable job"))
-}
-
-/// Leaves a row for a person and a number for an alert.
-async fn bury(app: &App, message_id: &str, label: &str) -> Result<()> {
-    let (db, now) = (&app.ports.db, app.now());
-    db.set_state(&format!("{DEAD_ROWS}{message_id}"), label, now).await?;
-    app.ports.telemetry.event("jobs.dead", &[("jobs", 1)]);
-    db.forget_states(DEAD_ROWS, now.plus(-KEEP_DEAD_SECS)).await?;
-    Ok(())
 }
 
 /// Says what kind of job it was and nothing about its place.
