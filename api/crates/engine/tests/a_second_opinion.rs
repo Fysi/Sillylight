@@ -107,6 +107,8 @@ fn is_silent_about_the_past_and_when_either_is_old() {
     assert!(said(&old, &other).is_some());
 
     let aged = |secs: i64| Outlook { issued_at: at(NOW).plus(-secs), ..other.clone() };
-    assert!(said(&fresh, &aged(24 * HOUR)).is_some());
-    assert_eq!(said(&fresh, &aged(24 * HOUR + 1)), None);
+    // As old as the open runs beside WeatherNext 3 get on an ordinary day.
+    assert!(said(&fresh, &aged(28 * HOUR)).is_some());
+    assert!(said(&fresh, &aged(30 * HOUR)).is_some());
+    assert_eq!(said(&fresh, &aged(30 * HOUR + 1)), None);
 }

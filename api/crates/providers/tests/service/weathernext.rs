@@ -141,6 +141,8 @@ async fn each_run_of_it_is_blended_with_one_set_of_open_runs() {
     let mut open = Vec::new();
     watch_two_days(&fake, |with, without| {
         assert!(with.includes_weathernext && !without.includes_weathernext);
+        // Above 30 hours the engine calls an outlook old and compares nothing with it.
+        assert!(fake.now().since(with.issued_at) <= 28 * HOUR);
         let about_the_day = with.parts.into_iter().filter(|p| p.window.from >= day).take(4);
         let blends = published.entry(fake.service().count(Kind::WeatherNext)).or_insert_with(|| {
             assert_eq!(

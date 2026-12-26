@@ -65,8 +65,9 @@ pub struct Day {
 const OLD_ISSUE_S: i64 = 6 * HOUR;
 /// Some of its inputs come only every 6 hours and take a few more to arrive.
 const OLD_INPUT_S: i64 = 12 * HOUR;
-/// The global models run at least twice a day.
-const OLD_OUTLOOK_S: i64 = 24 * HOUR;
+/// The global models run at least twice a day. Beside WeatherNext 3 an open run stays in use until it is up to 28 hours
+/// old, see rule 3 in `docs/design.md`.
+const OLD_OUTLOOK_S: i64 = 30 * HOUR;
 
 /// `mood` is what [`crate::voice::mood`] said for the same inputs.
 pub fn brief(
