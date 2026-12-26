@@ -80,6 +80,7 @@
     <!-- Asking for notifications -->
     <string name="moments_news">Shall we tell you?</string>
     <string name="moments_news_about">At most three notifications for each moment: when the forecast settles, if it changes its mind, and our final answer. None at night, unless it cannot wait.</string>
+    <string name="moments_news_live">From an hour before until it ends, its forecast also stays on your lock screen, without a sound. The darker an hour on its bar, the likelier rain.</string>
     <string name="moments_news_yes">Tell me</string>
     <string name="moments_news_no">Not now</string>
     <string name="moments_news_off">Notifications are off, so look here for news.</string>

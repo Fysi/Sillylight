@@ -31,6 +31,8 @@ data class Followed(
     val shown: Int = 0,
     /** The wall as it was when they last looked, so that they can watch it change. */
     val seen: Versions? = null,
+    /** They sent it away from the lock screen, and it must not come back. */
+    val liveStopped: Boolean = false,
 )
 
 /** The [number]th notice of a moment, counted from 0. */

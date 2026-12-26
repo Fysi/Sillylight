@@ -185,6 +185,42 @@ def killed_and_opened_again():
     picture("13-again")
 
 
+def a_moment_on_the_lock_screen():
+    """Saves one that is on today, from 10am. The invented clock starts at 9:12, so it is less than an hour away."""
+    tap("Moments")
+    scroll_to("Another day")
+    tap("Another day")
+    find("What is it?")
+    tap("What is it?")
+    shell("input text Barbecue")
+    shell("input keyevent BACK")  # The keyboard.
+    scroll_to("Change the day")
+    tap("Change the day")
+    tap("Today")
+    tap("Done")
+    find("Fri 25 Dec")
+    scroll_to("Watch it")
+    tap("Watch it")
+    find("13 of 18")
+    until = time.time() + 60
+    while "PROMOTED_ONGOING" not in shell(f"dumpsys notification | grep 'NotificationRecord.*{APP}' -A 12"):
+        if time.time() > until:
+            print(shell(f"dumpsys notification | grep '{APP}' | head -20"), flush=True)
+            raise Lost("Android did not promote it")
+        time.sleep(2)
+    shell("cmd statusbar expand-notifications")
+    find("Stop showing")
+    find("Forecast from 6am")
+    picture("14-live-shade")
+    shell("cmd statusbar collapse")
+    shell("input keyevent SLEEP")
+    time.sleep(3)
+    shell("input keyevent WAKEUP")
+    find("Forecast from 6am")
+    picture("15-live-locked")
+    shell("wm dismiss-keyguard")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     shell(f"pm clear {APP}; settings put global animator_duration_scale 1")
@@ -192,7 +228,7 @@ def main():
     start()
     lost = []
     # Each goes on even if the one before lost its way, so that one run tells everything.
-    for part in (arrive, drag_the_day, make_a_patch, watch_a_moment, read_the_receipts, dark_and_large, on_its_side, killed_and_opened_again):
+    for part in (arrive, drag_the_day, make_a_patch, watch_a_moment, read_the_receipts, dark_and_large, on_its_side, killed_and_opened_again, a_moment_on_the_lock_screen):
         try:
             part()
             print(f"ok    {part.__name__}", flush=True)

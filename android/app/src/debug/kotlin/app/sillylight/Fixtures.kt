@@ -1,11 +1,17 @@
 package app.sillylight
 
 import android.content.res.AssetManager
+import app.sillylight.core.api.ApiJson
+import app.sillylight.core.api.Moment
+import app.sillylight.core.api.Moments
+import app.sillylight.core.api.NewMoment
+import app.sillylight.core.api.Window
 import app.sillylight.core.api.httpClient
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,6 +19,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 
 /**
  * The invented replies in `android/fixtures`, behind the real client, so that everything but the network runs as usual.
@@ -27,6 +34,8 @@ class Fixtures(private val assets: AssetManager) {
 
     /** Like "GET /v1/forecast", oldest first. */
     val asked: MutableList<String> = CopyOnWriteArrayList()
+
+    private val saved = CopyOnWriteArrayList<Moment>()
 
     fun reply(name: String): String = assets.open("$name.json").use { it.readBytes().decodeToString() }
 
@@ -56,8 +65,8 @@ class Fixtures(private val assets: AssetManager) {
             "GET /v1/receipts" -> "receipts"
             "GET /v1/regions" -> "regions"
             "GET /v1/moments/suggestions" -> "suggestions"
-            "GET /v1/moments" -> "moments"
-            "POST /v1/moments" -> "moment"
+            "GET /v1/moments" -> return response(request, 200, list())
+            "POST /v1/moments" -> return response(request, 200, save(request))
             "POST /v1/installs" -> "install"
             "POST /v1/places/search" -> "places"
             "POST /v1/patches/preview" -> "preview"
@@ -66,6 +75,24 @@ class Fixtures(private val assets: AssetManager) {
             else -> return response(request, 204, "")
         }
         return response(request, 200, reply(name))
+    }
+
+    /** The place and hours that somebody asked for, with the versions of the invented day. */
+    private fun save(request: Request): String {
+        val asked = ApiJson.decodeFromString(NewMoment.serializer(), Buffer().also { request.body!!.writeTo(it) }.readUtf8())
+        val invented = ApiJson.decodeFromString(Moment.serializer(), reply("moment"))
+        val from = asked.window.from
+        val moment = invented.copy(
+            id = "saved-${saved.size + 1}", cell = asked.cell, window = asked.window,
+            versions = invented.versions?.copy(covers = Window(from, from + 12.hours)),
+        )
+        saved.add(0, moment)
+        return ApiJson.encodeToString(Moment.serializer(), moment)
+    }
+
+    private fun list(): String {
+        val invented = ApiJson.decodeFromString(Moments.serializer(), reply("moments"))
+        return ApiJson.encodeToString(Moments.serializer(), Moments(saved + invented.moments))
     }
 
     private fun response(request: Request, status: Int, body: String) = Response.Builder()

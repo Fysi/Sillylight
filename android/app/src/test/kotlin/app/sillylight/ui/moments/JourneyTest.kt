@@ -16,12 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import app.sillylight.MainActivity
 import app.sillylight.app
-import app.sillylight.core.api.ApiJson
-import app.sillylight.core.api.Moments
-import app.sillylight.core.api.Window
 import app.sillylight.ui.PHONE
-import app.sillylight.ui.fixture
-import kotlin.time.Instant
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -75,11 +70,6 @@ class JourneyTest {
     }
 
     @Test fun `a day of their own, watched, looked at and dropped again`() {
-        // The server answers a new moment with the hours that were asked for.
-        val own = fixture(Moments.serializer(), "moments").moments[0]
-            .copy(window = Window(Instant.parse("2026-12-26T10:00:00Z"), Instant.parse("2026-12-26T18:00:00Z")))
-        app.fixtures.instead["GET /v1/moments"] = ApiJson.encodeToString(Moments.serializer(), Moments(listOf(own)))
-
         compose.onNode(hasText("Moments") and isSelectable()).performClick()
         sees("Another day")
         compose.onNodeWithText("Another day").performScrollTo().performClick()

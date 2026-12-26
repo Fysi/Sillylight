@@ -378,6 +378,7 @@ class MomentTest {
         compose.setContent { Screen(state(watched).copy(answeredAboutNews = answered), onAnsweredAboutNews = { answered = true }) }
         val texts = compose.texts()
         texts.has("At most three notifications for each moment")
+        texts.has("its forecast also stays on your lock screen")
         assertTrue("in sight under the wall: $texts", texts.indexOf("Shall we tell you?") < texts.indexOf("13 dry"))
         texts.hasNo("Notifications are off")
         compose.onNodeWithText("Not now").performScrollTo().performClick()
