@@ -115,7 +115,7 @@
     <string name="delete_server_failed">Everything on this phone is deleted. We could not delete what is on our server, so please try again later.</string>
 
     <string name="sky_wallpaper">The real sky as your wallpaper</string>
-    <string name="sky_wallpaper_about">Your home screen shows the sky over the place in this app, and your phone takes its colours from it.</string>
+    <string name="sky_wallpaper_about">Your home screen shows the sky over the place in this app, and your phone can take its colours from it.</string>
     <!-- In Android's own list of live wallpapers. -->
     <string name="sky_wallpaper_name">The sky over your place</string>
 

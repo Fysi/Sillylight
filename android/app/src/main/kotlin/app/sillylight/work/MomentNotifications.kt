@@ -70,17 +70,20 @@ internal class MomentNotifications(private val context: Context, private val clo
     @RequiresApi(Build.VERSION_CODES.BAKLAVA)
     @SuppressLint("MissingPermission") // `mayShowLive` has just been asked.
     fun showLive(moment: Moment, name: String?, says: LiveSays) {
-        val channel = NotificationChannel(LIVE_CHANNEL, context.getString(R.string.notify_live_channel), NotificationManager.IMPORTANCE_LOW)
+        // Android 17 leaves every channel below this importance off the lock screen, so it is this one without its sound.
+        val channel = NotificationChannel(LIVE_CHANNEL, context.getString(R.string.notify_live_channel), NotificationManager.IMPORTANCE_DEFAULT)
+        channel.setSound(null, null)
+        channel.enableVibration(false)
         channel.description = context.getString(R.string.notify_live_channel_about)
         manager.createNotificationChannel(channel)
         val notification = live(moment, title(moment, name), says)
         if (says.bar.isNotEmpty()) notification.setStyle(bar(moment, says))
         // The bar would tell a stranger how long it lasts.
         notification.setPublicVersion(live(moment, context.getString(R.string.notify_private_title), says).build())
-        manager.notify(LIVE_CHANNEL, 0, notification.build())
+        manager.notify(LIVE_TAG, 0, notification.build())
     }
 
-    fun removeLive() = manager.cancel(LIVE_CHANNEL, 0)
+    fun removeLive() = manager.cancel(LIVE_TAG, 0)
 
     @RequiresApi(Build.VERSION_CODES.BAKLAVA)
     private fun live(moment: Moment, title: String, says: LiveSays): NotificationCompat.Builder {
@@ -163,4 +166,5 @@ private fun Context.mayNotify(channel: String): Boolean {
 internal val HAS_LIVE_UPDATES = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
 
 private const val CHANNEL = "moments"
-private const val LIVE_CHANNEL = "moments-live"
+private const val LIVE_CHANNEL = "moments-while-on"
+private const val LIVE_TAG = "moments-live"

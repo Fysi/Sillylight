@@ -144,7 +144,10 @@ class LiveTest {
             assertEquals("nothing in the chip that could go out of date", null, one.shortCriticalText)
             assertFalse(one.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
         }
-        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(shown.channelId).importance)
+        val channel = manager.getNotificationChannel(shown.channelId)
+        assertEquals("a lower one is not on the lock screen", NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+        assertEquals(null, channel.sound)
+        assertEquals(false, channel.shouldVibrate())
         val left = shown.timeoutAfter.milliseconds
         assertTrue("three hours after we got it: $left", (3.hours - left).absoluteValue < 30.seconds)
     }

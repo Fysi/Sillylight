@@ -223,19 +223,20 @@ def a_moment_on_the_lock_screen():
             print(shell(f"dumpsys notification | grep '{APP}' | head -20"), flush=True)
             raise Lost("Android did not promote it")
         time.sleep(2)
-    shell("cmd statusbar expand-notifications")
-    find("Stop showing")
-    find("Forecast from 6am")
-    picture("14-live-shade")
-    shell("cmd statusbar collapse; locksettings set-pin 1234; input keyevent SLEEP")  # Without a PIN it never locks.
+    shell("locksettings set-pin 1234; input keyevent SLEEP")  # Without a PIN it never locks.
     try:
         time.sleep(8)
         shell("input keyevent WAKEUP")
-        find("Forecast from 6am")
-        picture("15-live-locked")
+        find("Dry for the new bike")
+        picture("14-live-locked")
     finally:
         shell("locksettings clear --old 1234; wm dismiss-keyguard")
         time.sleep(3)
+    shell("cmd statusbar expand-notifications")
+    find("Stop showing")
+    find("Forecast from 6am")
+    picture("15-live-shade")
+    shell("cmd statusbar collapse")
 
 
 def accents():
@@ -245,6 +246,9 @@ def accents():
 
 def wear_the_sky():
     """Only the system can set a wallpaper, and its buttons differ between versions of Android."""
+    # What a phone has once somebody has chosen its colours from the wallpaper. A new emulator has chosen nothing.
+    shell("""settings put secure theme_customization_overlay_packages '{"android.theme.customization.color_source":"home_wallpaper"}'""")
+    time.sleep(8)
     before = accents()
     shell(
         "am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER"
@@ -272,7 +276,10 @@ def wear_the_sky():
     time.sleep(5)
     shell("input keyevent WAKEUP; wm dismiss-keyguard")
     time.sleep(5)
-    print("colours of the phone:", before, "and with the sky:", accents(), flush=True)
+    after = accents()
+    print("colours of the phone:", before, "and with the sky:", after, flush=True)
+    if after == before:
+        raise Lost("the phone did not take the colours of the sky")
     start()
     tap("Now", exactly=True)
     find("The hours ahead.")
