@@ -483,7 +483,7 @@ class NowTest {
         val failed = Screen.Failed(SERVER_ERROR)
         show(everything.copy(forecast = failed, outlook = fresh(outlook.copy(mood = Mood.Hazard)), answers = failed), fresh(sky.copy(mood = Mood.Hazard)))
         compose.onNodeWithText("There is no forecast to show.").assertIsDisplayed()
-        compose.onNodeWithText("We have no recent check of the official warnings", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("We do not have up-to-date official warnings", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Read the official warnings").assertDoesNotExist()
         assertEquals(1, texts().count { it == "Try again" })
     }
@@ -547,12 +547,12 @@ class NowTest {
         state = state.copy(forecast = Screen.Stale(ending.forecast.shown!!, Fixtures.NOW, until, ApiError.Offline))
         doesNotRead("Yellow warning of wind")
         doesNotRead("in force")
-        reads("We have no recent check of the official warnings")
+        reads("We do not have up-to-date official warnings")
     }
 
     @Test fun `not being able to check for warnings is not the same as none`() {
         show(everything.copy(forecast = fresh(forecast.copy(warnings = forecast.warnings.copy(status = WarningStatus.Unknown)))))
-        reads("We have no recent check of the official warnings")
+        reads("We do not have up-to-date official warnings")
     }
 
     @Test fun `the server's sentence about that is enough, on a day like any other and on a serious one`() {
@@ -563,7 +563,7 @@ class NowTest {
         for (next in listOf(unchecked.copy(mood = Mood.Plain), unchecked.copy(mood = Mood.Hazard, officialFirst = true))) {
             state = next
             reads(line)
-            doesNotRead("We have no recent check")
+            doesNotRead("We do not have up-to-date")
         }
     }
 
@@ -577,7 +577,7 @@ class NowTest {
 
     @Test fun `an old copy does not promise that there are no warnings`() {
         show(everything.copy(forecast = stale(forecast)))
-        reads("We have no recent check of the official warnings")
+        reads("We do not have up-to-date official warnings")
         doesNotRead("No official warnings")
     }
 

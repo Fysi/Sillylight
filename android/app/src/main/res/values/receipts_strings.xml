@@ -11,7 +11,7 @@
     <string name="receipts_rained">rained</string>
     <string name="receipts_stayed_dry">stayed dry</string>
     <!-- What TalkBack says for one line -->
-    <string name="receipts_line">%1$s: we said a %2$d%% chance of rain. Then: %3$s.</string>
+    <string name="receipts_line">%1$s: the chance of rain we gave was %2$d%%. Then: %3$s.</string>
     <string name="receipts_line_missed">We got this one wrong.</string>
     <!-- The worst miss on an old copy: "Sat 19 Dec: said 15%, rained." -->
     <string name="receipts_worst">%1$s: said %2$d%%, %3$s.</string>

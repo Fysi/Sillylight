@@ -154,11 +154,11 @@ class ReceiptsTest {
     @Test fun `every line says what we said, what happened and whether we were wrong`() {
         show()
         val lines = spoken()
-        assertTrue("$lines", "Thu 24 Dec: we said a 30% chance of rain. Then: not measured yet." in lines)
-        assertTrue("$lines", "Wed 23 Dec: we said a 20% chance of rain. Then: stayed dry." in lines)
-        assertTrue("$lines", "Sun 20 Dec: we said a 10% chance of rain. Then: stayed dry. by rain radar, for 0.5 mm or more" in lines)
-        assertTrue("$lines", "Sat 19 Dec: we said a 15% chance of rain. Then: rained. We got this one wrong." in lines)
-        assertTrue("$lines", "Tue 15 Dec: we said a 35% chance of rain. Then: cannot tell." in lines)
+        assertTrue("$lines", "Thu 24 Dec: the chance of rain we gave was 30%. Then: not measured yet." in lines)
+        assertTrue("$lines", "Wed 23 Dec: the chance of rain we gave was 20%. Then: stayed dry." in lines)
+        assertTrue("$lines", "Sun 20 Dec: the chance of rain we gave was 10%. Then: stayed dry. by rain radar, for 0.5 mm or more" in lines)
+        assertTrue("$lines", "Sat 19 Dec: the chance of rain we gave was 15%. Then: rained. We got this one wrong." in lines)
+        assertTrue("$lines", "Tue 15 Dec: the chance of rain we gave was 35%. Then: cannot tell." in lines)
         assertEquals(3, lines.count { "wrong" in it })
     }
 

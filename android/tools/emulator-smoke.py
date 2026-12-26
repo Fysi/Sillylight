@@ -199,6 +199,10 @@ def killed_and_opened_again():
 def a_moment_on_the_lock_screen():
     """Saves one that is on today, from 10am. The invented clock starts at 9:12, so it is less than an hour away."""
     tap("Moments")
+    time.sleep(2)
+    if any(text == "Back" for text, _ in screen()):  # The tab still shows the moment from before.
+        tap("Back", exactly=True)
+        find("Moments")
     scroll_to("Another day")
     tap("Another day")
     find("What is it?")
@@ -242,7 +246,7 @@ def wear_the_sky():
     picture("16-wallpaper-preview")
     buttons = ("home and lock screens", "home screen and lock screen", "set wallpaper", "next", "apply", "set")
     for _ in range(6):
-        if "SkyWallpaper" in shell("dumpsys wallpaper"):
+        if re.search(r"mWallpaperComponent=\S*SkyWallpaper", shell("dumpsys wallpaper")):  # A preview is listed there too.
             break
         seen = {text.lower(): text for text, _ in screen()}
         button = next((seen[words] for words in buttons if words in seen), None)
@@ -252,8 +256,18 @@ def wear_the_sky():
     else:
         raise Lost("the system did not set it")
     shell("settings put global animator_duration_scale 1; input keyevent HOME")
+    find("Chrome")
+    time.sleep(8)  # It moves for a few seconds when it appears.
     picture("17-home-screen")
-    print(shell("dumpsys activity service com.android.systemui/.SystemUIService | grep mMainWallpaperColor | head -1"), flush=True)
+    # Android takes new colours while nobody is using the phone.
+    shell("input keyevent SLEEP")
+    time.sleep(5)
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    print("colours that Android took:", shell("settings get secure theme_customization_overlay_packages").strip(), flush=True)
+    print(shell("dumpsys wallpaper | grep -iE 'mWallpaperComponent|color' | head -8"), flush=True)
+    start()
+    find("The hours ahead.")
+    picture("18-in-its-colours")
 
 
 def main():

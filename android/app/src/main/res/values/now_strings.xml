@@ -64,7 +64,7 @@
     <string name="now_warnings_active">Official warnings in force</string>
     <string name="now_warnings_stale">Official warnings that were in force when we last managed to check</string>
     <string name="now_warnings_clear">No official warnings when we last checked.</string>
-    <string name="now_warnings_unknown">We have no recent check of the official warnings.</string>
+    <string name="now_warnings_unknown">We do not have up-to-date official warnings.</string>
     <string name="now_warnings_read">Read the official warnings</string>
 
     <!-- The rest -->
