@@ -114,6 +114,10 @@ Wind shelter and parking advice are out: the evidence is too weak and the cost o
 
 **Sky.** Live sky, rainbow, sunset, first frost. Rainbow only while the app is open, with the radar time shown.
 
+**Sky as wallpaper.** Material You takes a phone's colours from its wallpaper, so the app offers the sky over your place as a live one. It is drawn like the sky on Now, without words or numbers, from what is on the phone: the live sky if it is less than an hour old, then this hour of a forecast less than three hours old, then only the time of day. It costs no request beyond the widget's hourly one, draws once a minute while somebody can see it, and moves for a few seconds when it appears. The phone hears of new colours at most once an hour, never while it is in use, and once for each dawn, day, dusk and night, whatever the clouds do. Only the far north gets a second colour in a dusk or dawn that lasts for hours.
+
+Any app may read the colours of a wallpaper. These give away roughly how light and how cloudy it is at your place, and somebody who notes for days when they change learns roughly where the sun rises and sets at those times. That is why it is a choice, made in Settings and confirmed in Android's own preview, and never suggested anywhere else.
+
 Each answer carries a label: `good_estimate`, `rule_of_thumb` or `experimental`. `measured` and `just_for_fun` are in the contract, and nothing uses them yet.
 
 Left out of the first version: frizz, petrichor, garden evening, settling snow, wind shelter, scans of Wales, Northern Ireland and Orkney, landmarks and islands in place search, dialect copy, BigQuery access to WeatherNext, Play Integrity.
