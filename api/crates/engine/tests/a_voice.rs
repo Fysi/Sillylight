@@ -45,9 +45,9 @@ fn limits() -> Vec<(&'static str, [Edit; 4])> {
     let ten_mm = |h: &mut Hour, p| h.rain = RainOdds::new(1, vec![(0.1, 0.3), (10.0, p), (50.0, 0.0)]);
     vec![
         // A 1 in 20 chance is half as far again from the median of 5 as the 90th percentile. Gusts reach 20 when
-        // that is 15, it feels like 30 when it is 21.67, and like -8 when the 10th is -3.67.
+        // that is 15, and it feels like -8 when the 10th is -3.67.
         ("gusts of 20 m/s", edits([20.0, 19.9, 15.1, 14.9], |h, v| h.gust_ms = high(v))),
-        ("feels like 30", edits([30.0, 29.9, 21.7, 21.6], |h, v| h.feels_c = high(v))),
+        ("feels like 30", edits([30.0, 29.9, 26.0, 25.9], |h, v| h.feels_c = high(v))),
         ("feels like -8", edits([-8.0, -7.9, -3.7, -3.6], |h, v| h.feels_c = low(v, 5.0))),
         ("10 mm in an hour", edits([0.101, 0.099, 0.051, 0.049], ten_mm)),
         ("snow at 10%", edits([0.10, 0.09, 0.051, 0.049], |h, v| h.snow = chance(v))),
@@ -90,6 +90,15 @@ fn the_margin_is_as_wide_as_the_forecast_is_unsure() {
     for (p50, expected) in [(15.0, Mood::Witty), (12.0, Mood::Plain)] {
         assert_eq!(mood_of(&with_hour(|h| h.gust_ms = gusts(p50)), &nobody_checks), expected, "{p50}");
     }
+}
+
+#[test]
+fn a_heatwave_that_the_forecast_is_sure_of_is_not_funny() {
+    let nobody_checks = warnings(WarningStatus::NotConfigured, None);
+    // By hand, a chance of 1 in 20 is for 29.25, which is short of the limit.
+    let hot =
+        |h: &mut Hour| h.feels_c = Some(Spread { p10: 28.0, p25: 28.3, p50: 28.5, p75: 28.8, p90: 29.0 });
+    assert_eq!(mood_of(&with_hour(hot), &nobody_checks), Mood::Plain);
 }
 
 #[test]

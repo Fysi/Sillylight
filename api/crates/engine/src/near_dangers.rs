@@ -18,8 +18,8 @@ use sl_core::{
 const HAZARD_HOURS: usize = 24;
 /// "1 in 10 or more", for limits given as an amount.
 pub const CAUTIOUS: f64 = 0.10;
-/// When nobody checked the official warnings, jokes need every limit to be less than half as likely as a limit that is
-/// met. So the margin is as wide as the forecast is unsure.
+/// When nobody checked the official warnings, jokes need every limit but those for fog and heat to be less than half as
+/// likely as a limit that is met. So the margin is as wide as the forecast is unsure.
 const MARGIN: f64 = 0.5;
 /// How far ahead they need it. Our judgement: a danger later than this that does not meet its limit leaves time to
 /// look again, and the forecast is renewed every hour.
@@ -184,6 +184,8 @@ const SEVERE_HOUR_RAIN_MM: f64 = 20.0;
 const ICE_CHANCE: f64 = 0.30;
 /// Anything under this is fog (WMO International Cloud Atlas).
 const FOG_M: f64 = 1000.0;
+/// The Met Office calls three days of 25 to 28 °C a heatwave, depending on the county. Within that, our judgement.
+const HOT_C: f64 = 26.0;
 const DAY_RAIN_MM: f64 = 30.0;
 const DAY_RAIN: RainEvent = RainEvent { min_mm_e2: 3_000, period_h: 24 };
 const SEVERE_DAY_RAIN_MM: f64 = 50.0;
@@ -203,11 +205,14 @@ impl Check {
     /// Any fog is too close. The five percentiles we keep say little about how thick it gets: on 25 December 2026,
     /// where they gave 200 m less than a 1 in 20 chance in fog, the full files had more at 13% of the sites and hours.
     /// For wind they err towards caution 9 times in 10.
+    ///
+    /// Heat harms people below its limit too, and a forecast that is sure of 29 °C leaves hardly any margin.
     fn is_calm(&self, near: &NearForecast, slot: &Slot<'_>, value: f64) -> bool {
         let met = match self.danger {
             Danger::Fog => return value >= FOG_M,
+            Danger::Heat => return value < HOT_C,
             Danger::Snow | Danger::Thunder | Danger::Ice => self.limit,
-            Danger::HeavyRain | Danger::StrongWind | Danger::Heat | Danger::Cold => CAUTIOUS,
+            Danger::HeavyRain | Danger::StrongWind | Danger::Cold => CAUTIOUS,
         };
         self.chance(near, slot, value).is_some_and(|chance| f64::from(chance) < met * MARGIN)
     }

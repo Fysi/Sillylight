@@ -66,7 +66,7 @@ Three states, chosen for the whole screen:
 | `Plain` | The user asked for it, a warnings check is stale, or there is no warnings source and something in the next 12 hours comes close | Same facts, no jokes |
 | `Hazard` | Any warning, any hazard limit met in the next 24 hours, or an input needed to rule one out is missing | Plain, and every line that `Say::reassures` lists is dropped |
 
-Close is half as likely as a limit that is met: 1 in 20 where the limit counts from 1 in 10, 15% for ice. Any fog, less than 1,000 m, is close too, because the forecast says little about how thick it gets. So the margin is as wide as the forecast is unsure. A day's rain is one number for the whole 24 hours. After 12 hours, not meeting the limit is enough: a 20% chance that the ground freezes at 4am does not stop a joke about the washing at 1pm.
+Close is half as likely as a limit that is met: 1 in 20 where the limit counts from 1 in 10, 15% for ice. Any fog, less than 1,000 m, is close too, because the forecast says little about how thick it gets. So is a 1 in 10 chance that it feels like 26°C, because a heatwave hurts people below our limit of 30. Otherwise the margin is as wide as the forecast is unsure. A day's rain is one number for the whole 24 hours. After 12 hours, not meeting the limit is enough: a 20% chance that the ground freezes at 4am does not stop a joke about the washing at 1pm.
 
 Before, the margin was fixed amounts, such as 38 mph where the limit is 45, for all 24 hours. That silenced jokes on days that were only breezy. The share of the time, on the forecast of 25 December 2026 for four windy days, every three hours:
 
