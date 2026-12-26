@@ -41,7 +41,9 @@ pub(crate) struct SunDto {
     bearing_deg: f64,
     /// Degrees above the horizon. Negative when it is down.
     altitude_deg: f64,
+    /// Today's sunrise. Null when the sun stays up or down all day.
     rises: Option<Utc>,
+    /// Today's sunset. Null when the sun stays up or down all day.
     sets: Option<Utc>,
 }
 

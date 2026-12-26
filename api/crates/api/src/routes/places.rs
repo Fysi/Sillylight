@@ -18,7 +18,7 @@ pub(crate) struct PlaceSearch {
     /// A postcode, part of one, or a place name.
     #[schema(min_length = 2, max_length = 60, example = "SE10 8XJ")]
     text: String,
-    /// Which region to look in.
+    /// Which region to look in: an `id` from `/v1/regions`.
     #[schema(example = "gb")]
     region: String,
 }

@@ -98,6 +98,7 @@ pub(crate) struct Words {
     #[serde(default)]
     #[param(inline)]
     voice: Voice,
+    /// Language for sentences. Defaults to the region's own.
     #[param(example = "en-GB")]
     locale: Option<String>,
 }

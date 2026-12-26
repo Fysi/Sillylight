@@ -14,12 +14,17 @@ local.
 **Places** are rounded to 0.01 degrees, and more decimals are refused. An exact pin goes only in the body of
 `POST /v1/patches` and `POST /v1/patches/preview`. It is used once and is not kept.
 
-**Sentences** are ready to show. They hold until the next local midnight unless `valid_until` says otherwise. After
-that, show the numbers and their age.
+**Sentences** are ready to show. In a forecast they hold until `valid_until`. Elsewhere they hold until the next local
+midnight, or until the end of the `window` beside them if that comes first. What `/v1/sky` says about a rainbow is old
+after a few minutes. Do not show old sentences: show the numbers and their age.
+
+**`locale`** has to be one that we have words for, or the request is refused. Leave it out to get the `default_locale`
+of the region, which always works.
 
 **`mood`** is for your whole screen, not only for our sentences. On `witty`, show `text`. On `plain`, add no jokes of
-your own. On `hazard`, add no jokes and nothing that reassures, and link to the official warnings at `warnings.url`:
-right under the headline, or above everything when `official_first` is true.
+your own. On `hazard`, add no jokes and nothing that reassures, and link to the official warnings. A forecast has the
+address in `warnings.url`: put it right under the headline, or above everything when `official_first` is true. For other
+replies it is the `warnings_url` of the region.
 
 **Credits.** Every reply with data has `sources`, and clients must show each `credit` in it. The licence of the data is
 there too. Both can differ from one reply to the next.

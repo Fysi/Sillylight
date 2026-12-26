@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sillylight API",
-    "description": "Weather that says how sure it is, for the UK first. The forecast opens with one sentence and the chance behind it, and\nthe outlook goes on for two weeks. Receipts say how our forecasts turned out. Patches say where the sun falls in a\ngarden, worked out from laser scans. Moments watch a time that matters to you. `/v1/regions` lists where all this\nworks.\n\nThere is no address yet: it comes with the first deploy.\n\n**Chances** are percentages from 5 to 95 in steps of 5. Nothing is ever certain or impossible, and finer steps would\nclaim more than a forecast knows. A 5 can mean next to nothing.\n\n**Times** are UTC. `time_zone` is the IANA name of the time zone there, for showing them. A date without a time is\nlocal.\n\n**Places** are rounded to 0.01 degrees, and more decimals are refused. An exact pin goes only in the body of\n`POST /v1/patches` and `POST /v1/patches/preview`. It is used once and is not kept.\n\n**Sentences** are ready to show. They hold until the next local midnight unless `valid_until` says otherwise. After\nthat, show the numbers and their age.\n\n**`mood`** is for your whole screen, not only for our sentences. On `witty`, show `text`. On `plain`, add no jokes of\nyour own. On `hazard`, add no jokes and nothing that reassures, and link to the official warnings at `warnings.url`:\nright under the headline, or above everything when `official_first` is true.\n\n**Credits.** Every reply with data has `sources`, and clients must show each `credit` in it. The licence of the data is\nthere too. Both can differ from one reply to the next.\n\n**New things may come.** Within v1, replies may gain fields, enum values and union tags. Ignore the ones you do not\nknow, also inside lists. Where you cannot, take an unknown `mood` for `plain`, and go by the HTTP status when you do not\nknow the `code` of a problem.\n",
+    "description": "Weather that says how sure it is, for the UK first. The forecast opens with one sentence and the chance behind it, and\nthe outlook goes on for two weeks. Receipts say how our forecasts turned out. Patches say where the sun falls in a\ngarden, worked out from laser scans. Moments watch a time that matters to you. `/v1/regions` lists where all this\nworks.\n\nThere is no address yet: it comes with the first deploy.\n\n**Chances** are percentages from 5 to 95 in steps of 5. Nothing is ever certain or impossible, and finer steps would\nclaim more than a forecast knows. A 5 can mean next to nothing.\n\n**Times** are UTC. `time_zone` is the IANA name of the time zone there, for showing them. A date without a time is\nlocal.\n\n**Places** are rounded to 0.01 degrees, and more decimals are refused. An exact pin goes only in the body of\n`POST /v1/patches` and `POST /v1/patches/preview`. It is used once and is not kept.\n\n**Sentences** are ready to show. In a forecast they hold until `valid_until`. Elsewhere they hold until the next local\nmidnight, or until the end of the `window` beside them if that comes first. What `/v1/sky` says about a rainbow is old\nafter a few minutes. Do not show old sentences: show the numbers and their age.\n\n**`locale`** has to be one that we have words for, or the request is refused. Leave it out to get the `default_locale`\nof the region, which always works.\n\n**`mood`** is for your whole screen, not only for our sentences. On `witty`, show `text`. On `plain`, add no jokes of\nyour own. On `hazard`, add no jokes and nothing that reassures, and link to the official warnings. A forecast has the\naddress in `warnings.url`: put it right under the headline, or above everything when `official_first` is true. For other\nreplies it is the `warnings_url` of the region.\n\n**Credits.** Every reply with data has `sources`, and clients must show each `credit` in it. The licence of the data is\nthere too. Both can differ from one reply to the next.\n\n**New things may come.** Within v1, replies may gain fields, enum values and union tags. Ignore the ones you do not\nknow, also inside lists. Where you cannot, take an unknown `mood` for `plain`, and go by the HTTP status when you do not\nknow the `code` of a problem.\n",
     "license": {
       "name": ""
     },
@@ -81,7 +81,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -229,7 +229,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -388,7 +388,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -398,6 +398,7 @@
           {
             "name": "locale",
             "in": "query",
+            "description": "Language for sentences. Defaults to the region's own.",
             "required": false,
             "schema": {
               "type": "string"
@@ -460,7 +461,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -470,6 +471,7 @@
           {
             "name": "locale",
             "in": "query",
+            "description": "Language for sentences. Defaults to the region's own.",
             "required": false,
             "schema": {
               "type": "string"
@@ -580,7 +582,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -649,7 +651,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -659,6 +661,7 @@
           {
             "name": "locale",
             "in": "query",
+            "description": "Language for sentences. Defaults to the region's own.",
             "required": false,
             "schema": {
               "type": "string"
@@ -800,7 +803,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -1144,7 +1147,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -1313,7 +1316,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+              "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
               "enum": [
                 "witty",
                 "plain"
@@ -1485,6 +1488,7 @@
               "string",
               "null"
             ],
+            "description": "Language for sentences. Defaults to the region's own.",
             "example": "en-GB"
           },
           "patch": {
@@ -2984,7 +2988,7 @@
         "properties": {
           "region": {
             "type": "string",
-            "description": "Which region to look in.",
+            "description": "Which region to look in: an `id` from `/v1/regions`.",
             "example": "gb"
           },
           "text": {
@@ -3829,7 +3833,7 @@
       },
       "StandingOn": {
         "type": "string",
-        "description": "Where the pin is.\n\n- `ground`: on the ground, also when a roof or a tree is above it.\n- `roof`: on top of whatever the scan saw there, such as a roof terrace.",
+        "description": "Where the pin is.\n\n- `ground`: on the ground, also when a roof or a tree is above it. This is the default.\n- `roof`: on top of whatever the scan saw there, such as a roof terrace.",
         "enum": [
           "ground",
           "roof"
@@ -3897,7 +3901,8 @@
           "rises": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Utc"
+                "$ref": "#/components/schemas/Utc",
+                "description": "Today's sunrise. Null when the sun stays up or down all day."
               },
               {
                 "type": "null"
@@ -3907,7 +3912,8 @@
           "sets": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Utc"
+                "$ref": "#/components/schemas/Utc",
+                "description": "Today's sunset. Null when the sun stays up or down all day."
               },
               {
                 "type": "null"
@@ -3941,6 +3947,7 @@
               "string",
               "null"
             ],
+            "description": "Language for sentences. Defaults to the region's own.",
             "example": "en-GB"
           },
           "patch": {
@@ -4042,7 +4049,7 @@
       },
       "Voice": {
         "type": "string",
-        "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one.\n- `plain`: no jokes.",
+        "description": "How the sentences may sound.\n\n- `witty`: jokes where they fit. A hazard never has one. This is the default.\n- `plain`: no jokes.",
         "enum": [
           "witty",
           "plain"

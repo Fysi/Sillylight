@@ -105,7 +105,7 @@ pub struct Here {
 
 /// How the sentences may sound.
 ///
-/// - `witty`: jokes where they fit. A hazard never has one.
+/// - `witty`: jokes where they fit. A hazard never has one. This is the default.
 /// - `plain`: no jokes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

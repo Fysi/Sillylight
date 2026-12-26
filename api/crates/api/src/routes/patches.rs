@@ -373,6 +373,7 @@ pub(crate) struct SunRequest {
     date: Option<String>,
     #[serde(default)]
     voice: Voice,
+    /// Language for sentences. Defaults to the region's own.
     #[schema(example = "en-GB")]
     locale: Option<String>,
 }
