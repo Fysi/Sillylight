@@ -114,6 +114,7 @@
     <string name="delete_done">Everything that is tied to this phone is deleted. Our backups forget it within 30 days.</string>
     <string name="delete_server_failed">Everything on this phone is deleted. We could not delete what is on our server, so please try again later.</string>
 
+    <string name="sky_wallpaper">The real sky as your wallpaper</string>
     <string name="sky_wallpaper_about">Your home screen shows the sky over the place in this app, and your phone takes its colours from it.</string>
     <!-- In Android's own list of live wallpapers. -->
     <string name="sky_wallpaper_name">The sky over your place</string>
@@ -134,6 +135,7 @@
     <string name="privacy_moments">When you save a moment or send a report, the server makes a random code for this phone. With it, it keeps the rounded place and the time. What you call a moment stays on this phone. Moments are deleted a week after they pass and reports after 180 days.</string>
     <string name="privacy_delete">Delete my data, in the settings, removes everything that is tied to this phone. Our backups keep it for up to 30 more days. Weather that we fetched for a moment can name its rounded place for about a week, but not who asked.</string>
     <string name="privacy_backup">Your place, your patch and that code are left out of phone backups and do not move to a new phone. Only these settings do.</string>
+    <string name="privacy_wallpaper">If you make the sky your wallpaper, every app on this phone can read its colours, as with any wallpaper. They give away roughly how light and how cloudy it is at your place.</string>
     <string name="privacy_tracking">There are no adverts and no tracking.</string>
 
     <string name="about">About</string>
