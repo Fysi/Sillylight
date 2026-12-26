@@ -196,7 +196,7 @@ def a_moment_on_the_lock_screen():
     shell("input keyevent BACK")  # The keyboard.
     scroll_to("Change the day")
     tap("Change the day")
-    tap("Today")
+    tap("December 25, 2026")  # Not "Today": the calendar calls the emulator's own day that.
     tap("Done")
     find("Fri 25 Dec")
     scroll_to("Watch it")
