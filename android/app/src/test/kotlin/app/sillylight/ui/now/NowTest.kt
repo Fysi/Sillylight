@@ -499,6 +499,28 @@ class NowTest {
         assertEquals("35% chance of rain", row("Monday"))
     }
 
+    @Test fun `the likeliest hour is the one of what it stands behind`() {
+        // By the clock of the fixture, which is Greenwich in December: rain is likeliest at 2pm and snow at 6am.
+        val hours = forecast.hours.map {
+            when (it.at.toString().substringAfter('T').take(2)) {
+                "14" -> it.copy(rainPct = 60, snowPct = 40)
+                "06" -> it.copy(rainPct = 55, snowPct = 55)
+                else -> it.copy(rainPct = 5, snowPct = 5)
+            }
+        }
+        var rain by mutableStateOf(95)
+        compose.setContent {
+            val days = forecast.days.mapIndexed { n, day -> if (n == 1) day.copy(rainPct = rain, snowPct = 55) else day }
+            Now(everything.copy(forecast = fresh(forecast.copy(days = days, hours = hours))))
+        }
+        fun tomorrow() = compose.onNode(hasContentDescription("Tomorrow:", substring = true)).performScrollTo().fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription].single().substringAfter("degrees, ")
+        assertEquals("95% chance of rain, likeliest around 2pm, at least 55% chance of snow", tomorrow())
+        rain = 60
+        compose.waitForIdle()
+        assertEquals("at least 55% chance of snow, likeliest around 6am", tomorrow())
+    }
+
     @Test fun `without a forecast the outlook starts today`() {
         val today = outlook.parts.filter { it.from.toString().startsWith("2026-12-25") }.maxOf { it.rainPct!! }
         show(everything.copy(forecast = Screen.Failed(SERVER_ERROR)))

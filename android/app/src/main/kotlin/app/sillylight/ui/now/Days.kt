@@ -66,14 +66,13 @@ internal fun NextDays(shown: Screen.Shown<Forecast>) {
     val resources = LocalResources.current
     Heading(stringResource(R.string.now_days))
     DayRows(days, forecast.cell, times, shown.now) { day ->
-        val wettest = day.slots.filter { it.rainPct != null }.maxByOrNull { it.rainPct!! }?.takeIf { it.rainPct!! >= 30 }
+        val likeliest = day.likeliest?.let { stringResource(R.string.now_day_likeliest, times.clock(it.from)) }
         val rain = day.rainPct?.let { stringResource(R.string.now_day_rain, it) } ?: stringResource(R.string.now_rain_unknown)
         val snow = day.snowPct?.let { stringResource(R.string.now_day_snow, it) }
         val spokenSnow = day.snowPct?.let { stringResource(R.string.now_day_snow_chance, it) }
-        val likeliest = wettest?.let { stringResource(R.string.now_day_likeliest, times.clock(it.from)) }
         RainWords(
             listOfNotNull(rain.takeIf { day.rains }, snow).joinToString(),
-            listOfNotNull(resources.rainChance(day.rainPct).takeIf { day.rains }, spokenSnow, likeliest).joinToString(),
+            (if (day.rains) listOfNotNull(resources.rainChance(day.rainPct), likeliest, spokenSnow) else listOfNotNull(spokenSnow, likeliest)).joinToString(),
             snows = snow != null,
         )
     }
