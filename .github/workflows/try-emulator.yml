@@ -1,0 +1,76 @@
+# The app on a real Android, which the tests in `ci` only imitate. It uses invented weather, so it needs no server.
+name: try-emulator
+on:
+  push:
+    paths: [".github/workflows/try-emulator.yml", ".github/try.py"]
+
+permissions:
+  contents: read
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: true # `ci` saves it.
+      - run: android/gradlew -p android --console=plain --quiet assembleDebug -PsillylightApi=fixtures
+      - name: Start a phone
+        env:
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd # Or the tool that makes it and the one that runs it look in different places.
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin image='system-images;android-37.2;google_apis;x86_64'
+          { yes || true; } | "$tools/sdkmanager" --install emulator platform-tools "$image" >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device medium_phone
+          echo 'disk.dataPartition.size=8G' >>"$ANDROID_AVD_HOME/phone.avd/config.ini" # Android 17 leaves no room for an app in the usual size.
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+          # Android 17 cannot read a picture back without these two, and its display service crashes. The image asks for only one.
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator -memory 6144 -cores 4 >emulator.log 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
+          # And its services have stayed up for half a minute.
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" shell \
+            'same=0; while [ $same -lt 10 ]; do now=$(pidof system_server); [ -n "$now" ] && [ "$now" = "$was" ] && same=$((same+1)) || same=0; was=$now; sleep 3; done'
+      - run: |
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          python3 .github/try.py pictures
+      - if: failure()
+        run: |
+          timeout 30 adb logcat -d -b crash -t 200
+          timeout 30 adb logcat -d -b events -t 4000 | grep -E 'boot_progress|watchdog|am_crash|am_kill|am_low_memory|am_anr' | tail -40
+          timeout 30 adb logcat -d -t 400 '*:W'
+      - name: Small pictures in the log (for now)
+        if: always()
+        run: |
+          python3 -m venv /tmp/pictures && /tmp/pictures/bin/pip --quiet install pillow==12.0.0
+          /tmp/pictures/bin/python - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for name in sorted(glob.glob("pictures/*.png")):
+              small, out = Image.open(name).convert("RGB"), io.BytesIO()
+              small.thumbnail((900, 900))
+              small.save(out, "JPEG", quality=70)
+              print("PICTURE", name, base64.b64encode(out.getvalue()).decode())
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: emulator-pictures
+          path: pictures
+          retention-days: 14
