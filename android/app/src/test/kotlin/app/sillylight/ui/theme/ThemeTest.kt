@@ -37,10 +37,10 @@ class ThemeTest {
 
     @Test fun `sky colours follow the sky`() = assertNotEquals(dynamicLightColorScheme(app).primary, primary { skyColours(AMBER) })
 
-    @Test fun `text colours are readable in every sky theme and contrast level`() {
-        for (seed in listOf(0x3D4FA3, 0x4A56B0, 0x9A4F86, 0xC75B39, 0xB7791F, 0x2C6FB8, 0x1668C7, 0x3F6A94)) {
+    @Test fun `text colours are readable in every sky theme and in severe weather, at every contrast level`() {
+        for (seed in listOf(null, 0x3D4FA3, 0x4A56B0, 0x9A4F86, 0xC75B39, 0xB7791F, 0x2C6FB8, 0x1668C7, 0x3F6A94)) {
             for (dark in listOf(false, true)) for (contrast in listOf(0.0, 0.5, 1.0)) {
-                val s = skyColorScheme(seed or OPAQUE, dark, contrast)
+                val s = if (seed == null) severeColorScheme(dark, contrast) else skyColorScheme(seed or OPAQUE, dark, contrast)
                 val pairs = mapOf(
                     "surface" to (s.onSurface to s.surface),
                     "surface variant" to (s.onSurfaceVariant to s.surfaceContainerHighest),
@@ -51,7 +51,7 @@ class ThemeTest {
                 )
                 for ((name, pair) in pairs) {
                     val ratio = contrast(pair.first, pair.second)
-                    assertTrue("$name on %06x dark=$dark contrast=$contrast: $ratio".format(seed), ratio >= 4.5f)
+                    assertTrue("$name on ${seed?.toString(16) ?: "slate"} dark=$dark contrast=$contrast: $ratio", ratio >= 4.5f)
                 }
             }
         }
