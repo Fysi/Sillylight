@@ -5,9 +5,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only asked for when somebody taps a button that needs it: rough for the forecast, exact for a pin in a garden. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- From Android 17 only Android's own button can give the exact one, for that visit. Older versions ignore the flag and ask. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:usesPermissionFlags="onlyForLocationButton" />
+    <uses-permission android:name="android.permission.USE_LOCATION_BUTTON" />
     <!-- Only asked for once somebody has saved a moment, and only if they say that they want to be told. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- For the moment that is on now, on the lock screen from Android 16. Nobody is asked: the phone's settings have a switch. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
@@ -61,5 +67,9 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/sky_wallpaper" />
         </service>
+
+        <receiver
+            android:name=".work.LiveStopped"
+            android:exported="false" />
     </application>
 </manifest>

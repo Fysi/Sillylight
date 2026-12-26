@@ -58,7 +58,7 @@ class AppContainer(private val context: Context, backend: Backend) {
     val relief = FileCache(File(private, "relief"))
 
     val loader = Loader(replies, clock)
-    val watch = MomentWatch(context, clock, install, replies, loader, labels, settings, File(private, "following.json"))
+    val watch = MomentWatch(context, clock, install, api::forecast, replies, loader, labels, settings, File(private, "following.json"))
     val answered = Kept(File(private, "answered.json"), Answered.serializer(), Answered())
 
     /** Here and not in the settings, because on a slow line people leave those before the server has answered. */

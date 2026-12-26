@@ -123,7 +123,7 @@ class MomentsTest {
         assertEquals(listOf("GET /v1/moments/suggestions"), app.fixtures.asked)
 
         model.watch(suggestions.suggestions[0])
-        val state = model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 2 }
+        val state = model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 3 }
         assertEquals(listOf("POST /v1/installs", "POST /v1/moments", "GET /v1/moments"), app.fixtures.asked.drop(1))
         assertEquals(listOf(MomentLabel("New Year's Day", "Royal Observatory, Greenwich")), state.labels.values.toList())
     }
@@ -132,7 +132,7 @@ class MomentsTest {
         val model = MomentsViewModel(app.container)
         model.state.await("nothing yet") { it.suggestions is Screen.Fresh }
         model.watch(suggestions.suggestions[0])
-        model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 2 }
+        model.state.await("the moments") { (it.moments as? Screen.Fresh)?.value?.moments?.size == 3 }
         val settings = SettingsViewModel(app.container)
         settings.deleteMyData()
         settings.deletion.await("the end of it") { it == Deletion.Done }

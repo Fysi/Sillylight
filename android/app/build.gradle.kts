@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+    implementation(libs.androidx.locationbutton.compose)
     implementation(libs.androidx.work.runtime)
     implementation(libs.coroutines.android)
     implementation(libs.color.utilities)
@@ -114,6 +115,7 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.coroutines.test)
 }
 

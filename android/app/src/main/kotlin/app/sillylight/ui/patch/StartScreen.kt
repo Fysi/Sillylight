@@ -2,6 +2,7 @@ package app.sillylight.ui.patch
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -56,6 +57,7 @@ import app.sillylight.core.patch.SunDay
 import app.sillylight.core.patch.Terrain
 import app.sillylight.core.patch.exampleGarden
 import app.sillylight.core.time.LocalTimes
+import app.sillylight.ui.common.AndroidsLocationButton
 import app.sillylight.ui.common.Located
 import app.sillylight.ui.common.rememberLocate
 import kotlin.time.Duration.Companion.hours
@@ -139,6 +141,7 @@ private fun ExampleModel(maxHeight: Dp) {
 private fun Beginnings(place: Place?, onLookAround: (Pin, Float?) -> Unit, onSearch: () -> Unit) {
     var looking by remember { mutableStateOf(false) }
     var located by remember { mutableStateOf<Located?>(null) }
+    var noButton by remember { mutableStateOf(false) }
     val locate = rememberLocate(exactly = true) {
         looking = false
         located = it
@@ -160,12 +163,22 @@ private fun Beginnings(place: Place?, onLookAround: (Pin, Float?) -> Unit, onSea
                 LoadingIndicator(Modifier.size(32.dp))
                 Text(stringResource(R.string.patch_locating))
             }
+        } else if (noButton) {
+            Text(stringResource(R.string.patch_no_button), Modifier.padding(8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
         } else {
-            Big(stringResource(R.string.patch_locate), R.drawable.ic_patch_locate) {
-                looking = true
-                located = null
-                locate()
+            val look = {
+                if (!looking) { // A double tap.
+                    looking = true
+                    located = null
+                    locate()
+                }
             }
+            val words = stringResource(R.string.patch_locate)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) Big(words, R.drawable.ic_patch_locate, onClick = look)
+            else AndroidsLocationButton(
+                words, ButtonDefaults.MediumContainerHeight,
+                onAnswer = { allowed -> if (allowed) look() else located = Located.NotAllowed }, onBroken = { noButton = true },
+            )
         }
         located?.let { NotLocated(it) }
         TextButton({ onLookAround(OBSERVATORY, null) }, Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.patch_example)) }
@@ -195,8 +208,11 @@ private fun NotLocated(located: Located) {
     val context = LocalContext.current
     val (why, settings) = when (located) {
         is Located.At -> return
-        Located.NotAllowed -> R.string.patch_not_allowed to
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        Located.NotAllowed ->
+            // The settings have nothing to allow where Android's own button asks each time.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) R.string.patch_not_shared to null
+            else R.string.patch_not_allowed to
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         Located.SwitchedOff -> R.string.patch_switched_off to Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         Located.NotFound -> R.string.patch_not_found to null
     }

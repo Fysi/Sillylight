@@ -14,6 +14,8 @@
     <string name="patch_invented_described">A model of a row of houses with gardens, fences and trees, and the shade that they throw. The garden is invented.</string>
     <string name="patch_locating">Looking for this phone</string>
     <string name="patch_not_allowed">This app may not use your exact position. You can allow it in the phone\'s settings, or start from a postcode.</string>
+    <string name="patch_not_shared">Your phone did not give the app its exact position. Tap the button again, or start from a postcode.</string>
+    <string name="patch_no_button">The phone could not show its button for your exact position. Start from a postcode, and move the pin from there.</string>
     <string name="patch_switched_off">Location is switched off on this phone. Switch it on, or start from a postcode.</string>
     <string name="patch_not_found">The phone could not tell where it is, which is normal indoors. Try again by a window, or start from a postcode.</string>
 

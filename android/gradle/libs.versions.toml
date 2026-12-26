@@ -12,6 +12,7 @@ datetime = "0.9.1"
 okhttp = "5.5.1"
 colorUtilities = "6.1.0"
 glance = "1.2.0"
+locationButton = "1.0.0-alpha01"
 work = "2.12.0"
 junit = "4.13.2"
 androidxTestCore = "1.7.0"
@@ -28,6 +29,7 @@ androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runt
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 androidx-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
+androidx-locationbutton-compose = { module = "androidx.core.locationbutton:locationbutton-compose", version.ref = "locationButton" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }

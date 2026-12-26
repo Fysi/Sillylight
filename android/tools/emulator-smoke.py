@@ -121,6 +121,8 @@ def drag_the_day():
 
 def make_a_patch():
     tap("Patch")
+    find("Try it on the Royal Observatory")
+    picture("05-start")  # With Android's own button for the exact position, which no test on a computer can draw.
     tap("Try it on the Royal Observatory")
     find("Under the cross", seconds=60)
     picture("05-pin")
@@ -194,6 +196,42 @@ def killed_and_opened_again():
     picture("13-again")
 
 
+def a_moment_on_the_lock_screen():
+    """Saves one that is on today, from 10am. The invented clock starts at 9:12, so it is less than an hour away."""
+    tap("Moments")
+    scroll_to("Another day")
+    tap("Another day")
+    find("What is it?")
+    tap("What is it?")
+    shell("input text Barbecue")
+    shell("input keyevent BACK")  # The keyboard.
+    scroll_to("Change the day")
+    tap("Change the day")
+    tap("December 25, 2026")  # Not "Today": the calendar calls the emulator's own day that.
+    tap("Done")
+    find("Fri 25 Dec")
+    scroll_to("Watch it")
+    tap("Watch it")
+    find("13 of 18")
+    until = time.time() + 60
+    while "PROMOTED_ONGOING" not in shell(f"dumpsys notification | grep 'NotificationRecord.*{APP}' -A 12"):
+        if time.time() > until:
+            print(shell(f"dumpsys notification | grep '{APP}' | head -20"), flush=True)
+            raise Lost("Android did not promote it")
+        time.sleep(2)
+    shell("cmd statusbar expand-notifications")
+    find("Stop showing")
+    find("Forecast from 6am")
+    picture("14-live-shade")
+    shell("cmd statusbar collapse")
+    shell("input keyevent SLEEP")
+    time.sleep(3)
+    shell("input keyevent WAKEUP")
+    find("Forecast from 6am")
+    picture("15-live-locked")
+    shell("wm dismiss-keyguard")
+
+
 def wear_the_sky():
     """Only the system can set a wallpaper, and its buttons differ between versions of Android."""
     shell(
@@ -201,7 +239,7 @@ def wear_the_sky():
         f" --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT {APP}/app.sillylight.wallpaper.SkyWallpaper"
     )
     time.sleep(5)
-    picture("14-wallpaper-preview")
+    picture("16-wallpaper-preview")
     buttons = ("home and lock screens", "home screen and lock screen", "set wallpaper", "next", "apply", "set")
     for _ in range(6):
         if "SkyWallpaper" in shell("dumpsys wallpaper"):
@@ -214,7 +252,7 @@ def wear_the_sky():
     else:
         raise Lost("the system did not set it")
     shell("settings put global animator_duration_scale 1; input keyevent HOME")
-    picture("15-home-screen")
+    picture("17-home-screen")
     print(shell("dumpsys activity service com.android.systemui/.SystemUIService | grep mMainWallpaperColor | head -1"), flush=True)
 
 
@@ -225,7 +263,7 @@ def main():
     start()
     lost = []
     # Each goes on even if the one before lost its way, so that one run tells everything.
-    for part in (arrive, drag_the_day, make_a_patch, watch_a_moment, read_the_receipts, dark_and_large, on_its_side, killed_and_opened_again, wear_the_sky):
+    for part in (arrive, drag_the_day, make_a_patch, watch_a_moment, read_the_receipts, dark_and_large, on_its_side, killed_and_opened_again, a_moment_on_the_lock_screen, wear_the_sky):
         try:
             part()
             print(f"ok    {part.__name__}", flush=True)
