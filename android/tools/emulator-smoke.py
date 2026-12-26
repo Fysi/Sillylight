@@ -227,17 +227,25 @@ def a_moment_on_the_lock_screen():
     find("Stop showing")
     find("Forecast from 6am")
     picture("14-live-shade")
-    shell("cmd statusbar collapse")
-    shell("input keyevent SLEEP")
-    time.sleep(3)
-    shell("input keyevent WAKEUP")
-    find("Forecast from 6am")
-    picture("15-live-locked")
-    shell("wm dismiss-keyguard")
+    shell("cmd statusbar collapse; locksettings set-pin 1234; input keyevent SLEEP")  # Without a PIN it never locks.
+    try:
+        time.sleep(8)
+        shell("input keyevent WAKEUP")
+        find("Forecast from 6am")
+        picture("15-live-locked")
+    finally:
+        shell("locksettings clear --old 1234; wm dismiss-keyguard")
+        time.sleep(3)
+
+
+def accents():
+    """Three of the colours that Android offers to every app. It works them out from the wallpaper."""
+    return [shell(f"cmd overlay lookup android android:color/system_accent{n}_600").strip() for n in (1, 2, 3)]
 
 
 def wear_the_sky():
     """Only the system can set a wallpaper, and its buttons differ between versions of Android."""
+    before = accents()
     shell(
         "am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER"
         f" --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT {APP}/app.sillylight.wallpaper.SkyWallpaper"
@@ -263,9 +271,10 @@ def wear_the_sky():
     shell("input keyevent SLEEP")
     time.sleep(5)
     shell("input keyevent WAKEUP; wm dismiss-keyguard")
-    print("colours that Android took:", shell("settings get secure theme_customization_overlay_packages").strip(), flush=True)
-    print(shell("dumpsys wallpaper | grep -iE 'mWallpaperComponent|color' | head -8"), flush=True)
+    time.sleep(5)
+    print("colours of the phone:", before, "and with the sky:", accents(), flush=True)
     start()
+    tap("Now", exactly=True)
     find("The hours ahead.")
     picture("18-in-its-colours")
 
