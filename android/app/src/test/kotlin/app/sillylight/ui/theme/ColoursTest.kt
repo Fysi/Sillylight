@@ -14,18 +14,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import app.sillylight.core.api.Forecast
+import app.sillylight.core.api.Moments
+import app.sillylight.core.api.Receipts
+import app.sillylight.core.install.MomentLabel
 import app.sillylight.core.load.Screen
 import app.sillylight.core.patch.ReliefPaint
 import app.sillylight.core.receipts.Paper
 import app.sillylight.core.sky.Rgb
 import app.sillylight.ui.Dressed
-import app.sillylight.ui.SMALL_PHONE
 import app.sillylight.ui.FIXTURE_SKY
+import app.sillylight.ui.SMALL_PHONE
+import app.sillylight.ui.fixture
 import app.sillylight.ui.fresh
+import app.sillylight.ui.moments.MomentScreen
+import app.sillylight.ui.moments.MomentState
+import app.sillylight.ui.moments.letThemPaint
 import app.sillylight.ui.now.Knocks
 import app.sillylight.ui.now.NowScreen
 import app.sillylight.ui.now.WarningsButton
@@ -35,7 +48,10 @@ import app.sillylight.ui.now.forecast
 import app.sillylight.ui.now.severe
 import app.sillylight.ui.now.sky
 import app.sillylight.ui.patch.modelBase
+import app.sillylight.ui.receipts.ReceiptsScreen
+import app.sillylight.ui.receipts.ReceiptsState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,6 +96,40 @@ class ColoursTest {
     @Test @Config(qualifiers = "+night") fun `and those in the dark`() = assertEquals(1, looksOf { SevereParts() })
 
     @Test fun `an ordinary day does not, or this could not tell`() = assertEquals(EVERY_WALLPAPER.size, looksOf { Now(forecast) })
+
+    private fun SemanticsNodeInteraction.pixels(): IntArray =
+        captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).run { IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) } }
+
+    @Test fun `on a receipt only the name and the stripe wear the wallpaper`() {
+        var wallpaper by mutableStateOf(FOUR_WALLPAPERS[0])
+        compose.setContent { Dressed(wallpaper.colours(dark = false)) { ReceiptsScreen(ReceiptsState(fresh(fixture(Receipts.serializer(), "receipts"))), {}, { _, _ -> }, {}) } }
+        val (width, height) = compose.onRoot().fetchSemanticsNode().size.let { it.width to it.height }
+        val name = compose.onNodeWithText("SILLYLIGHT").fetchSemanticsNode().boundsInRoot
+        val record = compose.onNodeWithText("The last fortnight here").fetchSemanticsNode().boundsInRoot
+        val (one, other) = FOUR_WALLPAPERS.take(2).map { next ->
+            wallpaper = next
+            compose.waitForIdle()
+            compose.onRoot().pixels().also { assertTrue(next.name, next.colours(dark = false).primary.toArgb() in it) }
+        }
+        val changed = (name.top.toInt() until height).filter { y -> (name.left.toInt() until name.right.toInt()).any { x -> one[y * width + x] != other[y * width + x] } }
+        assertTrue("$changed", changed.isNotEmpty() && changed.last() < record.top)
+    }
+
+    @Test fun `the count of a moment and the frame of the chosen sky wear the wallpaper`() {
+        val wallpaper = FOUR_WALLPAPERS[1]
+        val moment = fixture(Moments.serializer(), "moments").moments[0]
+        compose.setContent { Dressed(wallpaper.colours(dark = false)) { MomentScreen(MomentState(fresh(moment), MomentLabel("Barbecue", "Greenwich"), answeredAboutNews = true), {}, {}, {}, {}) } }
+        compose.letThemPaint()
+        val primary = wallpaper.colours(dark = false).primary.toArgb()
+        assertTrue("the count", primary in compose.onNodeWithText("13 of 18 stay dry", substring = true).pixels())
+        val wall = hasContentDescription("versions of the forecast", substring = true)
+        compose.waitUntil(10_000) { compose.onAllNodes(wall).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(wall).performScrollTo()
+        assertFalse("nothing is chosen yet", primary in compose.onNode(wall).pixels())
+        compose.onNode(wall).performSemanticsAction(SemanticsActions.SetProgress) { choose -> check(choose(8f)) }
+        compose.letThemPaint()
+        assertTrue("the frame", primary in compose.onNode(wall).pixels())
+    }
 
     /** Of [mark] on what is under it, for every wallpaper in both themes, also for somebody who wants more contrast. */
     private fun weakest(onIt: (dark: Boolean) -> Rgb?, mark: (ColorScheme, dark: Boolean) -> Rgb) = listOf(false, true).minOf { dark ->
